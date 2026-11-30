@@ -448,6 +448,61 @@ Owner decisions: a no-show is marked **by hand** (never automatically: hospitals
 - Fixed: the appointment lists (patient, doctor, hospital) could show an old answer when reloads overlapped (switching to Past while live notifications arrive showed "No past appointments"). Only the newest request fills the list now.
 - Tests: `appointments/test_no_show.py` (12), report tests updated; e2e `no-show.spec.ts` (doctor marks + undoes, hospital marks, reports count it, the patient sees it). `e2e_setup` adds the patient "Mani Noshow" with a visit two days ago.
 
+### Chatbot answers by role (2026-11-26, all 3 phases)
+
+Owner request: the chatbot is on the patient, doctor, hospital and admin pages, and answers for the logged-in role. Owner decision: **read-only** (it explains where to do things; it never confirms, accepts, declines or deletes).
+- New `chatbot/roles.py`: per role, what the assistant is for, a short "how do I...?" guide with the real menu names, and the tools it may use. The chat loop offers only that role's tools, and `run_tool` refuses any other (a doctor's chat can't reach patient or hospital tools).
+- Patient: as before, plus `my_requests` (appointment requests: status, doctor, confirmed time or decline reason) and `my_payments` (pending/paid totals and slips); `search_doctors` also lists hospital-added doctors (not bookable online, with how to request).
+- Doctor: `my_schedule` (a day's appointments with the queue and who is next), `my_appointments` (requests the hospital hasn't passed on stay hidden, as in the app), `requests_waiting_for_me`, `my_working_hours`.
+- Hospital (phase 2): `chatbot/hospital_tools.py`, always limited to the account's own hospital and counted like its dashboard: `hospital_summary` (staff, patients, today's appointments, waiting now, to assign, waiting for doctors, requests for hospital-added doctors, monthly payroll), `hospital_appointments` (a day's list with counts per status and per doctor), `hospital_requests_waiting`, `hospital_doctors` (department, bookable online or added by the hospital, hours and appointments that day), `hospital_payments` (pending total, paid this month, latest unpaid). Checked against ABC Hospital's real data.
+- Platform admin (phase 3): `chatbot/platform_tools.py`, numbers from `analytics/services.py` like the platform dashboard; each tool re-checks `is_platform_admin`: `platform_summary` (hospital accounts, connected hospitals, patients, doctors, appointments this month, with growth, and what is waiting: connection requests, open support messages, website appointment requests), `platform_growth` (3–12 months), `connection_requests_waiting`, `support_messages_open`, `website_requests_waiting`. Checked against the real database.
+- Chat window: intro, example questions, subtitle and placeholder per role; "Share my location" only for patients.
+- Tests: `chatbot/test_roles.py` (7, incl. a hospital never seeing another hospital's data and a non-superuser getting no platform data); all 19 chatbot tests pass; 345 backend tests pass; e2e `chatbot.spec.ts` passes. Not yet tried with real OpenAI replies (tests use scripted ones).
+
+### Access history page for patients (2026-11-26)
+
+Owner request: "Who opened your records" grew long (one patient had 25 entries from just 2 accounts), so it moved to its own page with filters.
+- New page **Access history** (`/patient/records/access`): every time a doctor, hospital or the MediConnect admin opened the patient's records or a file, newest first, with filter chips **All · Doctors · Hospitals** (and **MediConnect admin** only if the admin ever looked), each with its count. Older hospital entries saved as "admin" count as hospitals.
+- **My records** keeps a short box: how many times the records were opened, who opened them last and when, and **View access history**.
+- `GET /api/records/access-log/` now returns the latest 200 entries (was 50). Logging is unchanged: every view is still recorded.
+- e2e `records.spec.ts` checks the summary, the page and the filters.
+
+### Treatment notes removed (2026-11-26)
+
+Owner decision: prescriptions and visit details are uploaded as files (PDF, JPG, PNG) in **Medical records** (type "Prescription"), so the separate treatment notes are removed completely.
+- Gone: the doctor's **Write note / Edit note** (appointments and queue), the patient's **Visit notes**, the **Treatment notes** panel on the hospital's patient page, and **Visit notes** in the doctor's patient-ID lookup and the queue's Patient details. API `/api/records/notes/` and the `notes` field in the lookups are gone.
+- Database: the `treatment_note` table is dropped (migration `records/0005_remove_treatment_note`). The one note in the dev database is kept only in the backup `mediconnect-before-removing-treatment-notes-2026-11-26-1623.dump`.
+- No-show: "the patient came" now means checked in or called in (a note no longer counts).
+- Tests: `records/test_notes.py` and e2e `notes.spec.ts` removed; 338 backend tests pass.
+
+### Requests for doctors added by the hospital (2026-11-26, phase 2 of 2)
+
+Owner decisions: the patient can **request an appointment** with a doctor the hospital added itself; the hospital may **give the visit to another doctor** (e.g. another neurologist) if one is available, and otherwise **declines with a valid reason**.
+- Built on the existing `AppointmentRequest` (never a reserved slot, "Pending – not confirmed" until answered). New fields (migration `0009_request_hospital_doctor`): `for_hospital` (answered by the hospital, not the platform admin), `staff_doctor` (asked for), `assigned_doctor`, `confirmed_date`, `confirmed_time`.
+- Patient: **Request appointment** on the doctor's card on the hospital page (preferred date, morning/afternoon/evening, reason, call-back phone). Only doctors patients can see may be requested.
+- Hospital: an **Appointment requests** box at the top of Appointments (hidden until there are any), with in-app notifications for new and cancelled requests. **Confirm** = doctor (the one asked for by default; same-department doctors listed first, then the others), date and time, optional note: `POST /api/appointment-requests/<id>/hospital-confirm/` `{doctor?, date?, time, note?}`. It refuses a doctor who doesn't work there that day, a time that has passed, and the same doctor twice at the same time (also against their online bookings when the doctor has a MediConnect account). **Decline** needs a reason of at least 5 characters: `hospital-decline/` `{reason}`.
+- Patient notifications: confirmed (doctor, department, date and time; "Dr. X isn't available, so another doctor will see you" when reassigned) or declined (with the reason). My appointments → Appointment requests shows the confirmed time, the assigned doctor and the reason.
+- The platform admin keeps answering only website-hospital requests; a hospital only sees its own. A connected hospital with only hospital-added doctors no longer shows the website-hospital request form.
+- Tests: `staff/test_listed_requests.py` (8); e2e `hospital-doctor-requests.spec.ts` (request → hospital gives it to another neurologist → patient sees why; decline needs a reason → patient reads it).
+
+### Doctors added by the hospital are shown to patients (2026-11-26, phase 1 of 2)
+
+Owner request: "all the doctors should be listed whether they have a doctor account in MediConnect or not". Shiva, a neurologist ABC Hospital added in Doctor management (no doctor account), didn't appear when patients searched "neurology", because the search only listed doctors with an account and working hours.
+- New `staff/listed.py`: working doctors (staff records) of **connected** hospitals who can't be booked online (no account, or an account without working hours). Doctors who have left, nurses and other staff are never shown; a doctor whose linked account is bookable is shown once, as bookable.
+- Only safe details are public: name, specialization, department, qualification, designation. Phone, email, salary and dates stay on the hospital's own pages.
+- Search (`/api/search/partner-hospitals/`): hospitals now also appear with only hospital-added doctors; each result has `bookable_count` and `matching_listed_doctors` (matched by name or specialty, with the word-root / everyday-word / typo matching of `search/specialties.py`: "neurology", "nerology", "brain" all find Shiva). A fee limit leaves them out (no fee known). The hospital page API (`/api/scraper/hospitals/<id>/`) adds `hospital_listed_doctors`.
+- Frontend: the search card says "Listed by the hospital · not bookable online" under such a doctor, and "Instant booking" only when the hospital has a bookable doctor. The hospital page has a "Doctors listed by the hospital" section with a "Not bookable online" badge and the hospital's phone number.
+- Phase 2: "Request appointment" on these doctors (see above).
+- Tests: `staff/test_listed.py` (13); 340 backend tests pass (1 opt-in live browser test skipped). Checked on the running server with ABC Hospital's real data.
+
+### Specialist search for website doctors (2026-11-26)
+
+Owner report: searching "gynecologist" among doctors read from hospital websites listed a cardiologist, a dermatologist and a neurologist. Cause: the typo-tolerant search compared letters, and almost every specialty ends in "-ologist".
+- New `search/specialties.py`: specialties are compared by their **word root** (the ending is cut off first: "gynecologist" → "gynec", "cardiologist" → "cardi"), with typo tolerance only for medical words.
+- It uses the **same everyday words** as the bookable search (`indexes.SYNONYMS`), so "women" and "pregnancy" find gynecologists too. Added "gynaecologist, obstetrics, obstetrician" to that list (run `manage.py search_index --rebuild` so Elasticsearch picks them up).
+- Typed text matches a specialty only from the start of a word ("urologist" no longer matches "Neurologist"). The doctor-name typo check ignores specialty words, because some websites put the specialty in the name.
+- Tests: `search/test_specialties.py` (21); 329 backend tests pass (1 opt-in live browser test skipped). Checked on the running server: "gynecologist", "gynocologist", "women" and "pregnancy" find only the SRM gynecologist; "urologist" finds nobody.
+
 ### Support inbox: Open / Closed only (2026-11-25)
 
 A message gets one reply (the sender can't write back on it), so "Answered" and "Closed" meant the same thing to the sender. Owner decision: keep only **Open / Closed / All**.

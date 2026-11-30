@@ -1,15 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { EmptyState, Panel, SkeletonRows } from "@/components/DashboardShell";
+import { Panel, SkeletonRows } from "@/components/DashboardShell";
 import Icon from "@/components/Icons";
 import RecordList from "@/components/RecordList";
 import RecordUploadForm from "@/components/RecordUploadForm";
-import { TreatmentNoteView } from "@/components/TreatmentNotes";
 import RoleGuard from "@/components/RoleGuard";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { timeAgo, type MedicalRecord, type RecordAccess, type TreatmentNote } from "@/lib/types";
+import { timeAgo, type MedicalRecord, type RecordAccess } from "@/lib/types";
 
 export default function PatientRecordsPage() {
   const [records, setRecords] = useState<MedicalRecord[] | null>(null);
@@ -53,36 +53,28 @@ export default function PatientRecordsPage() {
             )}
           </Panel>
 
-          <VisitNotes />
-
           <Panel title="Who opened your records">
             <p className="-mt-2 mb-4 text-xs text-slate-500">
-              Any doctor or hospital admin on MediConnect can open your records with your patient ID. Every time they do, it&apos;s listed here.
+              Any doctor or hospital on MediConnect can open your records with your patient ID. Every time they do, it&apos;s saved in your access history.
             </p>
+            {/* The full list lives on its own page with filters (owner request 2026-11-26). */}
             {log === null ? (
-              <SkeletonRows rows={2} />
-            ) : log.length === 0 ? (
-              <EmptyState icon="shield" title="No one has opened your records" />
+              <SkeletonRows rows={1} />
             ) : (
-              <ul className="divide-y divide-slate-100">
-                {log.map((e) => (
-                  <li key={e.id} className="flex items-start gap-3 py-2.5 text-sm first:pt-0 last:pb-0">
-                    <Icon name={e.action === "download" ? "file" : "eye"} className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-                    <span className="min-w-0 flex-1">
-                      <span className="font-[650] text-[#00295c]">{e.viewer_role === "doctor" ? `Dr. ${e.viewer_name}` : e.viewer_name}</span>
-                      {e.viewer_role !== "doctor" && <span className="text-slate-500"> ({e.viewer_role === "hospital" ? "hospital" : "MediConnect admin"})</span>}
-                      {e.hospital_name && <span className="text-slate-500"> · {e.hospital_name}</span>}
-                      <span className="block text-xs text-slate-500">
-                        {e.action_label}
-                        {e.record_title && `: ${e.record_title}`}
-                      </span>
-                    </span>
-                    <span className="shrink-0 text-xs text-slate-400" title={new Date(e.created_at).toLocaleString()}>
-                      {timeAgo(e.created_at)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <div className="flex flex-wrap items-center gap-3">
+                <Icon name="shield" className="h-5 w-5 shrink-0 text-slate-400" />
+                <p className="min-w-0 flex-1 text-sm text-slate-600">
+                  {log.length === 0 ? "No one has opened your records yet." : (
+                    <>
+                      Opened <b>{log.length >= 200 ? "200+" : log.length}</b> {log.length === 1 ? "time" : "times"}. Last by{" "}
+                      <b>{log[0].viewer_role === "doctor" ? `Dr. ${log[0].viewer_name}` : log[0].viewer_name}</b>, {timeAgo(log[0].created_at)}.
+                    </>
+                  )}
+                </p>
+                <Link href="/patient/records/access" className="btn-outline px-3 py-1.5 text-sm">
+                  View access history <Icon name="arrow" className="h-4 w-4" />
+                </Link>
+              </div>
             )}
           </Panel>
         </div>
@@ -127,25 +119,5 @@ function PatientIdCard() {
         Your general health ID: show it at any hospital, and any doctor there can see your medical history. You can see each time someone does.
       </p>
     </section>
-  );
-}
-
-/** The doctors' notes from your visits: diagnosis, medicines, advice, follow-up (reference design, Part 3). */
-function VisitNotes() {
-  const [notes, setNotes] = useState<TreatmentNote[] | null>(null);
-  useEffect(() => {
-    api<TreatmentNote[]>("/api/records/notes/").then(setNotes).catch(() => setNotes([]));
-  }, []);
-  return (
-    <Panel title={`Visit notes${notes ? ` (${notes.length})` : ""}`}>
-      <p className="-mt-2 mb-4 text-xs text-slate-500">What your doctors wrote after your visits on MediConnect.</p>
-      {notes === null ? (
-        <SkeletonRows rows={2} />
-      ) : notes.length === 0 ? (
-        <p className="text-sm text-slate-500">No visit notes yet. Your doctor adds one after your visit.</p>
-      ) : (
-        <div className="space-y-3">{notes.map((n) => <TreatmentNoteView key={n.id} note={n} />)}</div>
-      )}
-    </Panel>
   );
 }
