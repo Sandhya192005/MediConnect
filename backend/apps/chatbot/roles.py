@@ -65,7 +65,7 @@ GUIDE = {
 - A patient's reports: Patient records → enter the patient ID (the patient can see that you opened them).
 - Marking a visit as missed: Appointments → "Didn't come" (after the visit time, up to 7 days).
 - Your profile, fee, qualification and hospital: My hospital & profile.""",
-    HOSPITAL: """Sidebar: Dashboard · Hospital profile · Doctor management · Nurse management · Staff management · Patient management · Appointments · Staff & salary · Reports · Settings.
+    HOSPITAL: """Sidebar: Dashboard · Doctor management · Nurse management · Staff management · Patient management · Appointments · Staff & salary · Reports · Hospital profile · Settings.
 - Bookings made through your page wait in Appointments → To assign: accept and choose the doctor, or decline with a reason.
 - Requests for doctors you added yourself (no online booking) appear at the top of Appointments: confirm a doctor, date and time (another doctor of the same department is fine), or decline with a reason.
 - Add doctors, nurses or other staff: Doctor / Nurse / Staff management → Add. Doctors you add there are shown to patients as "Listed by the hospital · not bookable online".

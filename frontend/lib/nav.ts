@@ -33,7 +33,6 @@ export const NAV: Record<Role, NavItem[]> = {
   // Hospital account (role "hospital"): one hospital's staff and patients (Step 4).
   hospital: [
     { label: "Dashboard", icon: "grid", href: "/admin" },
-    { label: "Hospital profile", icon: "hospital", href: "/admin/hospital" },
     { label: "Doctor management", icon: "stethoscope", href: "/admin/doctors" },
     { label: "Nurse management", icon: "nurse", href: "/admin/nurses" },
     { label: "Staff management", icon: "user", href: "/admin/staff" },
@@ -42,6 +41,8 @@ export const NAV: Record<Role, NavItem[]> = {
     { label: "Appointments", icon: "calendar", href: "/admin/appointments" },
     { label: "Staff & salary", icon: "rupee", href: "/admin/salary" },
     { label: "Reports", icon: "chart", href: "/admin/reports" },
+    // The profile sits just above Settings, as on the lab and pharmacy menus (owner request 2026-11-30).
+    { label: "Hospital profile", icon: "hospital", href: "/admin/hospital" },
     { label: "Settings", icon: "settings", href: "/settings" },
   ],
   // Lab and pharmacy accounts (2026-11-30). Items without href arrive in later steps of the lab & pharmacy plan.
