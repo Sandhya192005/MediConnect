@@ -125,6 +125,14 @@ def collect_sample(order_id: int, lab: Provider, staff_id=None) -> LabOrder:
         order = _locked(order_id, lab)
         _expect(order, S.ORDERED)
         order.collected_by = _staff(lab, staff_id, "collected_by")
+        # A home visit (Step 4) is done now; its collector took the sample unless the lab says otherwise.
+        from .models import HomeCollection
+
+        visit = order.home_visits.filter(status=HomeCollection.Status.BOOKED).select_for_update().first()
+        if visit is not None:
+            visit.status = HomeCollection.Status.DONE
+            visit.save(update_fields=["status"])
+            order.collected_by = order.collected_by or visit.collector
         now = timezone.now()
         order.sample_id = next_sample_id(lab, timezone.localdate(now))
         order.status, order.sample_collected_at = S.SAMPLE_COLLECTED, now
@@ -247,6 +255,10 @@ def cancel(order: LabOrder, *, by, reason: str, as_lab: bool) -> LabOrder:
                 raise ValidationError({"detail": "The lab has already taken the sample: ask the lab to cancel it."})
         order.status, order.cancelled_at, order.cancel_reason = S.CANCELLED, timezone.now(), reason
         order.save()
+        from .models import HomeCollection  # a booked home visit goes with the order (Step 4)
+
+        order.home_visits.filter(status=HomeCollection.Status.BOOKED).update(
+            status=HomeCollection.Status.CANCELLED, cancel_reason="The order was cancelled.")
 
     names = test_names(order)
     if as_lab:

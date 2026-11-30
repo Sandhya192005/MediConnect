@@ -176,3 +176,64 @@ class LabResultValue(models.Model):
     def save(self, *args, **kwargs):
         self.flag = self.flag_for(self.value, self.normal_low, self.normal_high)
         super().save(*args, **kwargs)
+
+
+# ---- Home sample collection (owner request 2026-11-30, lab & pharmacy Step 4) ----
+
+class LabCollectionHours(models.Model):
+    """When the lab visits homes to collect samples, e.g. Monday 06:30–10:30. Several blocks per day are fine."""
+
+    lab = models.ForeignKey("providers.Provider", on_delete=models.CASCADE, related_name="collection_hours")
+    weekday = models.PositiveSmallIntegerField(help_text="0 = Monday … 6 = Sunday")
+    start_time = models.TimeField()
+    end_time = models.TimeField()
+
+    class Meta:
+        db_table = "lab_collection_hours"
+        ordering = ["weekday", "start_time"]
+        constraints = [
+            models.CheckConstraint(condition=Q(weekday__lte=6), name="lab_hours_weekday_0_to_6"),
+            models.CheckConstraint(condition=Q(end_time__gt=F("start_time")), name="lab_hours_end_after_start"),
+        ]
+
+    def __str__(self):
+        return f"{self.lab.name}: day {self.weekday} {self.start_time:%H:%M}–{self.end_time:%H:%M}"
+
+
+class HomeCollection(models.Model):
+    """
+    A home visit to take the sample for one order. A collector (phlebotomist or lab technician) is chosen when
+    it's booked; the database refuses the same collector twice in one slot while both visits are booked.
+    """
+
+    class Status(models.TextChoices):
+        BOOKED = "booked", "Booked"
+        DONE = "done", "Sample collected"
+        CANCELLED = "cancelled", "Cancelled"
+
+    order = models.ForeignKey(LabOrder, on_delete=models.CASCADE, related_name="home_visits")
+    collector = models.ForeignKey("providers.ProviderStaff", on_delete=models.PROTECT, related_name="home_visits")
+    slot_start = models.DateTimeField()
+    slot_end = models.DateTimeField()
+    address = models.CharField(max_length=300)
+    phone = models.CharField(max_length=20)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.BOOKED)
+    cancel_reason = models.CharField(max_length=300, blank=True)
+    booked_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "lab_home_collection"
+        ordering = ["slot_start"]
+        indexes = [models.Index(fields=["collector", "slot_start"])]
+        constraints = [
+            models.UniqueConstraint(fields=["collector", "slot_start"], condition=Q(status="booked"),
+                                    name="one_booked_home_visit_per_collector_slot"),
+            # One live visit per order (a cancelled one can be booked again).
+            models.UniqueConstraint(fields=["order"], condition=Q(status="booked"),
+                                    name="one_booked_home_visit_per_order"),
+            models.CheckConstraint(condition=Q(slot_end__gt=F("slot_start")), name="home_visit_end_after_start"),
+        ]
+
+    def __str__(self):
+        return f"Home visit for order {self.order_id} at {self.slot_start:%Y-%m-%d %H:%M}"

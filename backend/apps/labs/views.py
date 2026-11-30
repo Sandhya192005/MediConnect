@@ -18,7 +18,8 @@ Patients and doctors (connected labs only):
   GET   /api/labs/trends/                          the patient's own values over time, per value name
 """
 
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
+from django.utils import timezone
 from django.db.models import Prefetch, Q
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
@@ -34,8 +35,8 @@ from apps.providers.models import Provider
 from apps.records.models import RecordAccess
 from apps.records.services import log_access
 
-from . import services
-from .models import LabOrder, LabOrderItem, LabResultValue, LabTest
+from . import home, services
+from .models import HomeCollection, LabOrder, LabOrderItem, LabResultValue, LabTest
 from .serializers import LabOrderSerializer, LabTestSerializer, PublicLabTestSerializer
 
 
@@ -51,7 +52,8 @@ def _orders():
     return (LabOrder.objects.select_related("lab", "patient__patient_profile", "ordered_by", "collected_by",
                                             "verified_by", "report")
             .prefetch_related(Prefetch("items", queryset=LabOrderItem.objects.select_related("test")
-                                       .prefetch_related("results", "test__parameters"))))
+                                       .prefetch_related("results", "test__parameters")),
+                              Prefetch("home_visits", queryset=HomeCollection.objects.select_related("collector"))))
 
 
 # ---------------- The lab's side ----------------
@@ -137,6 +139,62 @@ class LabOrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets
         order = self.get_object()
         return self._out(services.cancel(order, by=request.user, reason=request.data.get("reason"), as_lab=True))
 
+    @action(detail=True, methods=["post"], url_path="home-cancel")
+    def home_cancel(self, request, pk=None):
+        """The lab can't make the visit: the order stays open; the patient books another time or comes in."""
+        order = self.get_object()
+        visit = home.booked_visit(order)
+        if visit is None:
+            raise NotFound("This order has no booked home visit.")
+        home.cancel_home(visit, reason=request.data.get("reason"), by_lab=True)
+        return self._out(order)
+
+
+class LabHomeHoursView(APIView):
+    """GET / PUT {hours: [{weekday, start_time, end_time}]}: the lab's weekly home-collection hours."""
+
+    permission_classes = [IsLab]
+
+    def _out(self, lab):
+        hours = [{"weekday": h.weekday, "start_time": h.start_time.strftime("%H:%M"), "end_time": h.end_time.strftime("%H:%M")}
+                 for h in lab.collection_hours.all()]
+        people = home.collectors(lab, timezone.localdate())
+        return Response({"hours": hours,
+                         "collectors": [{"id": p.id, "name": p.full_name, "kind": p.get_kind_display()} for p in people]})
+
+    def get(self, request):
+        return self._out(request.provider)
+
+    def put(self, request):
+        home.set_hours(request.provider, request.data.get("hours"))
+        return self._out(request.provider)
+
+
+class LabHomeVisitsView(APIView):
+    """GET ?when=upcoming|past: the lab's home visits, with the order and the patient's address and phone."""
+
+    permission_classes = [IsLab]
+
+    def get(self, request):
+        qs = (HomeCollection.objects.filter(order__lab=request.provider)
+              .select_related("collector", "order__patient__patient_profile").prefetch_related("order__items"))
+        now = timezone.now()
+        if request.query_params.get("when") == "past":
+            qs = qs.filter(Q(slot_start__lt=now) | ~Q(status=HomeCollection.Status.BOOKED)).order_by("-slot_start")
+        else:
+            qs = qs.filter(status=HomeCollection.Status.BOOKED, slot_start__gte=now - home.SLOT).order_by("slot_start")
+        out = []
+        for v in qs[:200]:
+            o = v.order
+            profile = getattr(o.patient, "patient_profile", None)
+            out.append({"id": v.id, "order": o.id, "slot_start": v.slot_start, "slot_end": v.slot_end,
+                        "status": v.status, "status_label": v.get_status_display(), "collector_name": v.collector.full_name,
+                        "address": v.address, "phone": v.phone, "cancel_reason": v.cancel_reason,
+                        "patient": {"name": o.patient.get_full_name() or o.patient.email,
+                                    "patient_id": profile.patient_id if profile else None},
+                        "tests": [i.name for i in o.items.all()], "order_status": o.status})
+        return Response(out)
+
 
 # ---------------- Patients and doctors ----------------
 
@@ -154,6 +212,7 @@ class ConnectedLabsView(APIView):
         return Response([
             {"id": lab.id, "name": lab.name, "city": lab.city, "address": lab.address, "phone": lab.phone,
              "hospital_name": lab.hospital.name if lab.hospital else None,
+             "home_collection": lab.collection_hours.exists(),  # Step 4: it has home-collection hours
              "tests": PublicLabTestSerializer(lab.lab_tests.all(), many=True).data}
             for lab in labs[:50]
         ])
@@ -183,10 +242,31 @@ class MyLabOrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewse
             patient, source = user, LabOrder.Source.PATIENT
         else:
             patient, source = _patient_by_id(request.data.get("patient_id")), LabOrder.Source.DOCTOR
-        order = services.create_order(lab=lab, patient=patient, source=source, by=user,
-                                      test_ids=request.data.get("tests"), notes=request.data.get("notes", ""))
+        visit = request.data.get("home") if user.role == "patient" else None
+        with transaction.atomic():  # with a home visit: both or neither
+            order = services.create_order(lab=lab, patient=patient, source=source, by=user,
+                                          test_ids=request.data.get("tests"), notes=request.data.get("notes", ""))
+            if isinstance(visit, dict):
+                home.book_home(order, slot_start=visit.get("slot_start"), address=visit.get("address"),
+                               phone=visit.get("phone"), by=user)
         return Response(LabOrderSerializer(_orders().get(pk=order.pk), context={"request": request}).data,
                         status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post", "delete"])
+    def home(self, request, pk=None):
+        """The patient books (POST {slot_start, address, phone}) or cancels (DELETE) the home visit."""
+        order = self.get_object()
+        if order.patient_id != request.user.id:
+            raise ValidationError({"detail": "Only the patient can book or cancel a home visit."})
+        if request.method == "DELETE":
+            visit = home.booked_visit(order)
+            if visit is None:
+                raise NotFound("No home visit is booked for this order.")
+            home.cancel_home(visit, by_lab=False)
+        else:
+            home.book_home(order, slot_start=request.data.get("slot_start"), address=request.data.get("address"),
+                           phone=request.data.get("phone"), by=request.user)
+        return Response(LabOrderSerializer(_orders().get(pk=order.pk), context={"request": request}).data)
 
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
@@ -223,3 +303,21 @@ class MyTrendsView(APIView):
             last = s["points"][-1]
             s["latest"] = last
         return Response(out)
+
+
+class HomeSlotsView(APIView):
+    """GET /api/labs/<lab_id>/home-slots/?date=YYYY-MM-DD: free home-visit times at a connected lab."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, lab_id):
+        from datetime import date
+
+        lab = Provider.objects.filter(pk=lab_id, kind=Provider.Kind.LAB, is_approved=True).first()
+        if lab is None:
+            raise NotFound("No such lab on MediConnect.")
+        try:
+            day = date.fromisoformat(request.query_params.get("date", ""))
+        except ValueError:
+            raise ValidationError({"date": "Use a date like 2026-12-01."})
+        return Response([{"start": s["start"], "end": s["end"]} for s in home.home_slots(lab, day) if s["free"] > 0])

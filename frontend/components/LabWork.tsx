@@ -14,7 +14,7 @@ import {
 } from "@/lib/types";
 import { EmptyState, IconTile, Panel, SkeletonRows } from "./DashboardShell";
 import Icon from "./Icons";
-import { LabStatusPill, LabSteps, num, ResultsTable } from "./LabOrders";
+import { HomeVisitLine, LabStatusPill, LabSteps, num, ResultsTable } from "./LabOrders";
 import PageHeader from "./PageHeader";
 import RoleGuard from "./RoleGuard";
 
@@ -338,6 +338,8 @@ function LabOrderRow({ order, staff, onChange }: { order: LabOrder; staff: Provi
   const [verifier, setVerifier] = useState("");
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState("");
+  const [homeCancelling, setHomeCancelling] = useState(false);
+  const [homeReason, setHomeReason] = useState("");
   const file = useRef<HTMLInputElement>(null);
 
   async function step(task: () => Promise<unknown>) {
@@ -387,6 +389,19 @@ function LabOrderRow({ order, staff, onChange }: { order: LabOrder; staff: Provi
       {open && (
         <div className="mt-4 space-y-4 border-t border-slate-100 pt-4">
           <LabSteps order={order} />
+          <HomeVisitLine order={order} />
+          {order.home_visit?.status === "booked" && order.status === "ordered" && !homeCancelling && (
+            <button onClick={() => setHomeCancelling(true)} className="text-xs font-medium text-red-700 hover:underline">Can&apos;t make the home visit</button>
+          )}
+          {homeCancelling && (
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <input className="input flex-1" maxLength={300} aria-label="Reason for cancelling the home visit" placeholder="Reason (the patient sees it; the order stays open)"
+                     value={homeReason} onChange={(e) => setHomeReason(e.target.value)} />
+              <button disabled={busy || !homeReason.trim()} onClick={() => step(() => post("home-cancel", { reason: homeReason }))}
+                      className="btn border border-red-200 bg-white px-4 py-2 text-red-700 hover:bg-red-50">Cancel home visit</button>
+              <button onClick={() => setHomeCancelling(false)} className="btn-ghost px-4 py-2">Keep it</button>
+            </div>
+          )}
           {(order.collected_by_name || order.verified_by_name) && (
             <p className="text-xs text-slate-500">
               {order.collected_by_name && `Sample by ${order.collected_by_name}. `}{order.verified_by_name && `Checked by ${order.verified_by_name}.`}
@@ -401,7 +416,7 @@ function LabOrderRow({ order, staff, onChange }: { order: LabOrder; staff: Provi
               <label className="block text-sm font-medium text-slate-700 sm:w-64">
                 Collected by <span className="font-normal text-slate-400">(optional)</span>
                 <select className="input mt-1" value={collector} onChange={(e) => setCollector(e.target.value)}>
-                  <option value="">Not recorded</option>
+                  <option value="">{order.home_visit?.status === "booked" ? `${order.home_visit.collector_name} (home visit)` : "Not recorded"}</option>
                   {staff.map((s) => <option key={s.id} value={s.id}>{s.full_name} · {s.kind_label}</option>)}
                 </select>
               </label>

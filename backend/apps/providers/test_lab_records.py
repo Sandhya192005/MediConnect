@@ -193,6 +193,6 @@ def test_reports_list_and_dashboard_counts(world):
         [("Thyroid profile", w["pid"], "Nila R"), ("CBC", w["pid"], "Nila R")]
     assert c.get("/api/provider/reports/?q=thyroid").json()["count"] == 1
     assert c.get(f"/api/provider/reports/?q={w['pid']}").json()["count"] == 2
-    assert c.get("/api/provider/overview/").json()["reports"] == {"total": 2, "this_month": 2, "patients": 1, "orders_open": 0}
+    assert c.get("/api/provider/overview/").json()["reports"] == {"total": 2, "this_month": 2, "patients": 1, "orders_open": 0, "home_today": 0}
     pharmacy, pharmacy_user = make("pharmacy", "Lake Pharmacy")
     assert client_for(pharmacy_user).get("/api/provider/overview/").json()["reports"] is None

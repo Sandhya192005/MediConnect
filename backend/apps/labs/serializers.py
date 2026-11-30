@@ -119,13 +119,38 @@ class LabOrderSerializer(serializers.ModelSerializer):
     verified_by_name = serializers.CharField(source="verified_by.full_name", read_only=True, default=None)
     report_id = serializers.IntegerField(source="report.id", read_only=True, default=None)
     can_cancel = serializers.SerializerMethodField()
+    # Step 4: the latest home visit (booked, done or cancelled), and whether the patient may book one now.
+    home_visit = serializers.SerializerMethodField()
+    home_possible = serializers.SerializerMethodField()
 
     class Meta:
         model = LabOrder
         fields = ["id", "lab", "patient", "source", "source_label", "ordered_by_name", "status", "status_label",
                   "sample_id", "notes", "items", "total", "collected_by_name", "verified_by_name", "report_id",
                   "cancel_reason", "can_cancel", "created_at", "sample_collected_at", "processing_at",
-                  "report_ready_at", "cancelled_at"]
+                  "report_ready_at", "cancelled_at", "home_visit", "home_possible"]
+
+    def get_home_visit(self, o):
+        visits = sorted(o.home_visits.all(), key=lambda v: v.created_at)
+        if not visits:
+            return None
+        v = visits[-1]
+        request = self.context.get("request")
+        private = not self._viewer_is_lab() and not (request and request.user.id == o.patient_id)
+        return {"id": v.id, "slot_start": v.slot_start, "slot_end": v.slot_end, "status": v.status,
+                "status_label": v.get_status_display(), "collector_name": v.collector.full_name,
+                "cancel_reason": v.cancel_reason,
+                # The address and phone are the patient's: only the lab and the patient see them.
+                "address": None if private else v.address, "phone": None if private else v.phone}
+
+    def get_home_possible(self, o):
+        """Every test allows it, the lab is connected, and the sample isn't taken yet (and no visit is booked)."""
+        if o.status != LabOrder.Status.ORDERED or not o.lab.is_approved:
+            return False
+        if any(v.status == "booked" for v in o.home_visits.all()):
+            return False
+        items = list(o.items.all())
+        return bool(items) and all(i.test is not None and i.test.home_collection for i in items)
 
     def _viewer_is_lab(self):
         return bool(self.context.get("as_lab"))
