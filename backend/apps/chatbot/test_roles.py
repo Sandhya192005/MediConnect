@@ -80,8 +80,11 @@ def test_a_role_cannot_run_another_roles_tool(people):
     assert "isn't available" in run_tool(ToolContext(people["platform"]), "hospital_payments", "{}")
 
 
-def test_doctor_schedule_queue_and_requests(people):
+def test_doctor_schedule_queue_and_requests(people, monkeypatch):
     p, today = people, timezone.localdate()
+    # Run at 12:00 noon today, so the 10:00 and 11:00 visits are always in the past (as in test_queue.py).
+    noon = at(today, 12)
+    monkeypatch.setattr(timezone, "now", lambda: noon)
     second = User.objects.create_user("p2@x.com", "pw", role="patient", first_name="Ravi")
     Appointment.objects.create(patient=p["patient"], doctor=p["doctor"], start=at(today, 10), end=at(today, 10, 15),
                                status="confirmed", checked_in_at=timezone.now(), token=2)
