@@ -180,11 +180,41 @@ Owner decisions: labs and pharmacies are **their own businesses** (own sign-up; 
 - [x] Step 3 — Lab test catalog, orders, result values and trends (below)
 - [x] Step 4 — Home sample collection (below)
 - [x] Step 5 — Lab bills and dashboard (below)
-- [ ] Step 6 — Pharmacy medicines, shelves and batches
+- [x] Step 6 — Pharmacy medicines, shelves and batches (below)
 - [ ] Step 7 — Pharmacy sales, bills, expiry and low-stock alerts
 - [ ] Step 8 — Prescription fill
 - [ ] Step 9 — Medicine finder for patients
 - [ ] Step 10 — Chatbot tools for labs and pharmacies
+
+#### Step 6: pharmacy medicines, shelves and stock batches (2026-11-30)
+
+New app `pharmacy` (migration `pharmacy 0001`; API under `/api/pharmacy/`, pharmacy accounts only, each limited to its own data).
+- **Racks** (Shelves page, `/pharmacy/shelves`):
+  - A name (e.g. A, Fridge) and its size in rows × columns of boxes (1–30 each).
+  - A place is written **rack-row-column**, e.g. `A-3-2` = rack A, 3rd row from the top, 2nd box from the left. Several medicines may share a box.
+  - The page draws the rack **box by box**. Clicking a box lists what's in it; boxes with low stock say so.
+  - **Find a medicine on the shelves** searches brand, generic name or maker, and "Show on rack" **lights up the box**.
+  - A rack can't shrink below a medicine on it, or be deleted while it holds medicines.
+- **Medicines** (`/pharmacy/medicines`):
+  - Each has a brand name, generic name, strength, form, maker, what one unit is (tablet, strip, bottle…), price per unit, a "warn when stock is at" level, **needs a prescription** (shown as **Rx**), stocked or not, and its place.
+  - The same name + strength + form can't be added twice.
+  - Filters: Low stock, Expiring in 30 days, Expired stock, No place yet, Not stocked.
+  - A medicine with stock left can't be deleted; switch it off instead.
+- **Stock batches**:
+  - **Receive stock** with the batch number, expiry date, units, cost per unit and supplier. Batches are listed first-to-expire first, ready for Step 7's sales.
+  - **Stock counts only unexpired batches.** Expired units are shown separately and never count.
+  - A count can be corrected, e.g. after a stock check, but units left can never exceed units received.
+- **Database checks**:
+  - a rack's name is unique per pharmacy, and its size is 1–30;
+  - a medicine is unique per pharmacy (name, strength, form), its price is ≥ 0, and its place is all three parts or none;
+  - a batch number is unique per medicine, and units left ≤ units received.
+  - Medicines **restrict** deleting their rack, but deleting the pharmacy removes everything together.
+- **Pharmacy dashboard** (`/api/pharmacy/dashboard/`): medicines stocked (and how many have no place), low and out of stock, units expiring in 30 days, expired units.
+- **Menu**: Medicines and Shelves replace "Medicines & shelves (Soon)". The chatbot's pharmacy guide explains them.
+- **Tests**:
+  - `pharmacy/tests.py`: 6 tests, covering racks and places, the box grid, batches/stock/expiry and filters, find + dashboard, privacy between pharmacies and roles, and the database checks.
+  - The full backend suite passes (394, 1 skipped).
+  - New e2e `pharmacy.spec.ts`: add a rack, a medicine at A-3-2 and a batch of 100; "paracet" lights up box A-3-2; the dashboard counts it.
 
 #### Step 5: lab bills and the lab dashboard (2026-11-30)
 

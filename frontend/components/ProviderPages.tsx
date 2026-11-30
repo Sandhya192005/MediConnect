@@ -17,6 +17,7 @@ import {
 import DashboardShell, { EmptyState, IconTile, Panel, SkeletonRows, StatCard } from "./DashboardShell";
 import Icon from "./Icons";
 import { LabDashboardBlocks } from "./LabBills";
+import { PharmacyDashboardBlocks } from "./Pharmacy";
 import PageHeader from "./PageHeader";
 import RoleGuard from "./RoleGuard";
 
@@ -35,7 +36,6 @@ const WORDS: Record<ProviderKind, { one: string; icon: string; soon: { icon: str
     one: "pharmacy",
     icon: "pill",
     soon: [
-      { icon: "pill", label: "Medicines & shelves", step: "Step 6", text: "Stock by batch and expiry, and each medicine's rack, row and column." },
       { icon: "rupee", label: "Sales & bills", step: "Step 7", text: "Counter sales that take stock off the shelf, with expiry alerts." },
       { icon: "file", label: "Prescriptions", step: "Step 8", text: "Open a patient's prescriptions by patient ID and mark medicines given." },
     ],
@@ -65,6 +65,7 @@ export function ProviderDashboard({ kind }: { kind: ProviderKind }) {
       ) : (
         <>
           {kind === "lab" && <LabDashboardBlocks />}
+          {kind === "pharmacy" && <PharmacyDashboardBlocks />}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <StatCard icon="users" label="Employees working now" value={data.staff.active}
                       detail={data.staff.left ? `${data.staff.left} have left` : undefined}

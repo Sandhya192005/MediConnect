@@ -857,3 +857,66 @@ export const LAB_STEPS: { status: LabOrderStatus; label: string }[] = [
   { status: "processing", label: "Processing" },
   { status: "report_ready", label: "Report ready" },
 ];
+
+/* ---------- Pharmacy medicines, shelves and stock (2026-11-30, lab & pharmacy Step 6) ---------- */
+
+export type Rack = { id: number; name: string; rows: number; columns: number; notes: string; medicine_count: number };
+
+export type MedicineForm = "tablet" | "capsule" | "syrup" | "injection" | "ointment" | "drops" | "inhaler" | "powder" | "other";
+export const MEDICINE_FORMS: [MedicineForm, string][] = [
+  ["tablet", "Tablet"], ["capsule", "Capsule"], ["syrup", "Syrup"], ["injection", "Injection"], ["ointment", "Ointment / cream"],
+  ["drops", "Drops"], ["inhaler", "Inhaler"], ["powder", "Powder / sachet"], ["other", "Other"],
+];
+
+export type Medicine = {
+  id: number;
+  brand_name: string;
+  generic_name: string;
+  strength: string;
+  form: MedicineForm;
+  form_label: string;
+  manufacturer: string;
+  unit: string;
+  prescription_required: boolean;
+  reorder_level: number;
+  sale_price: number | string;
+  rack: number | null;
+  rack_name: string | null;
+  shelf_row: number | null;
+  shelf_column: number | null;
+  /** e.g. "A-3-2" (rack A, row 3, column 2); "" = no place yet. */
+  place: string;
+  is_active: boolean;
+  /** Unexpired units; expired units are counted separately and never sold. */
+  stock: number;
+  expired_stock: number;
+  next_expiry: string | null;
+  low_stock: boolean;
+};
+
+export type StockBatch = {
+  id: number;
+  batch_no: string;
+  expiry_date: string;
+  quantity: number;
+  received_quantity: number;
+  purchase_price: number | string | null;
+  supplier: string;
+  received_on: string;
+  expired: boolean;
+};
+
+export type RackGrid = {
+  rack: Rack;
+  cells: { row: number; column: number; medicines: { id: number; name: string; generic_name: string; stock: number; low: boolean; active: boolean }[] }[];
+};
+
+export type FoundMedicine = {
+  id: number; name: string; generic_name: string; form: string; place: string; rack: number | null; row: number | null;
+  column: number | null; stock: number; unit: string; active: boolean; prescription_required: boolean;
+};
+
+export type PharmacyDashboard = {
+  medicines: number; low_stock: number; out_of_stock: number; expiring_batches: number; expiring_units: number;
+  expired_units: number; no_place: number; racks: number;
+};
