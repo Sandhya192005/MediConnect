@@ -39,8 +39,13 @@ class MedicalRecord(models.Model):
     # hides its own copy; the row and file go when neither side keeps it (records/services.delete_for_*).
     uploaded_by_hospital = models.ForeignKey("hospitals.Hospital", on_delete=models.SET_NULL, null=True, blank=True,
                                              related_name="uploaded_records")
+    # Uploaded by a lab (owner request 2026-11-30, lab & pharmacy Step 2): same two-copy rule as a hospital's
+    # upload. Any signed-up lab may upload by patient ID (owner decision: labs keep their own records here).
+    uploaded_by_provider = models.ForeignKey("providers.Provider", on_delete=models.SET_NULL, null=True, blank=True,
+                                             related_name="uploaded_records")
     hidden_for_patient = models.BooleanField(default=False)
     hidden_for_hospital = models.BooleanField(default=False)
+    hidden_for_provider = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -63,7 +68,8 @@ class RecordAccess(models.Model):
 
     patient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="record_access_log")
     viewer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
-    viewer_role = models.CharField(max_length=10, default="doctor", help_text="doctor, hospital (hospital account) or admin (platform admin)")
+    viewer_role = models.CharField(max_length=10, default="doctor",
+                                   help_text="doctor, hospital (hospital account), lab, pharmacy or admin (platform admin)")
     viewer_name = models.CharField(max_length=150)
     hospital = models.ForeignKey("hospitals.Hospital", on_delete=models.SET_NULL, null=True, related_name="+")
     hospital_name = models.CharField(max_length=200, blank=True)

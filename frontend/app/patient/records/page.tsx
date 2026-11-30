@@ -55,7 +55,7 @@ export default function PatientRecordsPage() {
 
           <Panel title="Who opened your records">
             <p className="-mt-2 mb-4 text-xs text-slate-500">
-              Any doctor or hospital on MediConnect can open your records with your patient ID. Every time they do, it&apos;s saved in your access history.
+              Any doctor or hospital on MediConnect can open your records with your patient ID. A lab sees only the reports it uploaded. Every time anyone opens them, it&apos;s saved in your access history.
             </p>
             {/* The full list lives on its own page with filters (owner request 2026-11-26). */}
             {log === null ? (

@@ -28,7 +28,6 @@ const WORDS: Record<ProviderKind, { one: string; icon: string; soon: { icon: str
     one: "lab",
     icon: "flask",
     soon: [
-      { icon: "file", label: "Patient reports", step: "Step 2", text: "Upload a report and it appears in the patient's medical records." },
       { icon: "flask", label: "Test orders", step: "Step 3", text: "Your tests, orders from doctors and patients, and results." },
       { icon: "pin", label: "Home collection", step: "Step 4", text: "Patients book a time for a sample to be collected at home." },
     ],
@@ -66,6 +65,16 @@ export function ProviderDashboard({ kind }: { kind: ProviderKind }) {
         !error && <SkeletonRows rows={3} />
       ) : (
         <>
+          {data.reports && (
+            <div className="grid gap-4 sm:grid-cols-3">
+              <StatCard icon="file" tone="rose" label="Reports uploaded this month" value={data.reports.this_month}
+                        link={{ href: "/lab/reports", label: "Upload a report" }} />
+              <StatCard icon="folder" tone="blue" label="Reports in total" value={data.reports.total}
+                        detail="Your lab's copies (deleted ones not counted)" />
+              <StatCard icon="user" tone="teal" label="Patients served" value={data.reports.patients}
+                        detail="Patients with a report from your lab" />
+            </div>
+          )}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <StatCard icon="users" label="Employees working now" value={data.staff.active}
                       detail={data.staff.left ? `${data.staff.left} have left` : undefined}
@@ -91,7 +100,7 @@ export function ProviderDashboard({ kind }: { kind: ProviderKind }) {
               </ul>
             )}
           </Panel>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className={`grid gap-4 ${w.soon.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
             {w.soon.map((s) => <StatCard key={s.label} icon={s.icon} tone="blue" label={s.label} soon={s.step} detail={s.text} />)}
           </div>
         </>
@@ -159,7 +168,9 @@ function ConnectProvider({ kind, onChange }: { kind: ProviderKind; onChange: () 
           <p className="text-sm text-slate-500">
             {pending
               ? `You asked on ${fmtDate(req!.created_at)}. You'll get a notification when MediConnect answers.`
-              : `You can manage your employees now. Connect your ${w.one} so patients can find it.`}
+              : kind === "lab"
+                ? "You can manage employees and upload patients' reports now. Connect your lab so patients can find it."
+                : `You can manage your employees now. Connect your ${w.one} so patients can find it.`}
           </p>
           {(declined || disconnected) && (
             <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">

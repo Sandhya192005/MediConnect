@@ -112,11 +112,12 @@ class RecordFileView(APIView):
         if user.role == "patient" and record.patient_id == user.id:
             if record.hidden_for_patient:
                 raise Http404
-        elif may_open_records(user):
+        elif may_open_records(user) or user.role == "lab":  # a lab: only its own uploads (records_visible_to)
             if not records_visible_to(user, record.patient).filter(pk=record.pk).exists():
                 raise Http404
+            place = record.uploaded_by_provider.name if user.role == "lab" else ""
             log_access(viewer=user, patient=record.patient, hospital=staff_hospital(user),
-                       action=RecordAccess.Action.DOWNLOAD, record=record)
+                       action=RecordAccess.Action.DOWNLOAD, record=record, place=place)
         else:
             raise Http404
 

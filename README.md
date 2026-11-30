@@ -176,7 +176,7 @@ Owner request: two new roles. A **lab** keeps its employees and uploads patients
 Owner decisions: labs and pharmacies are **their own businesses** (own sign-up; the platform admin approves them, like hospitals; they may say which hospital they belong to). **Limited record access**: a lab sees only the reports it uploaded, a pharmacy only prescriptions, and every view is logged.
 
 - [x] Step 1 — Roles and accounts (below)
-- [ ] Step 2 — Lab reports into the patient's medical records
+- [x] Step 2 — Lab reports into the patient's medical records (below)
 - [ ] Step 3 — Lab test catalog, orders, result values and trends
 - [ ] Step 4 — Home sample collection
 - [ ] Step 5 — Lab bills and dashboard
@@ -185,6 +185,32 @@ Owner decisions: labs and pharmacies are **their own businesses** (own sign-up; 
 - [ ] Step 8 — Prescription fill
 - [ ] Step 9 — Medicine finder for patients
 - [ ] Step 10 — Chatbot tools for labs and pharmacies
+
+#### Step 2: lab reports into the patient's medical records (2026-11-30)
+
+Owner decision: **any signed-up lab may upload**, connected with MediConnect or not, because labs keep their own records here.
+- **Patient reports** page (`/lab/reports`):
+  - The lab enters a patient ID and sees only the patient's name, ID, age and gender, so it can check it's the right person. It never sees health details or other records.
+  - It uploads a PDF, JPG or PNG as a lab report, scan, X-ray or other (never a prescription or discharge summary).
+  - It sees only the reports it uploaded itself, and can delete its own copy.
+  - **Recent uploads** lists all of the lab's reports, with search by title, patient name or patient ID.
+- **The patient**:
+  - Sees the report in My medical records ("Uploaded by <lab>") and gets a "New medical record" notification.
+  - Their doctors and hospitals can open it like any other record.
+  - Each side deletes only its own copy, the same rule as hospital uploads.
+  - Every lab lookup and every file it opens is in the patient's **Access history**, under a new **Labs** filter.
+- **Lab dashboard**: real counts of reports this month, reports in total, and patients served.
+- **Backend**:
+  - `MedicalRecord.uploaded_by_provider` and `hidden_for_provider` (migration `records 0006`).
+  - `records_visible_to` limits a lab to its own uploads; pharmacies see nothing yet.
+  - `delete_for_provider`, and `log_access(place=…)`.
+  - API: `/api/provider/patients/<patient_id>/` (lookup, logged, throttled like doctors' lookups), `.../records/` (upload), `.../records/<id>/` (delete), `/api/provider/reports/`.
+- **Chatbot**: the lab guide explains Patient reports.
+- **Tests**:
+  - `providers/test_lab_records.py`: 8 tests, including a lab never seeing the patient's own records or another lab's, prescriptions being refused, and each side's delete.
+  - The full backend suite passes (366, 1 skipped).
+  - New e2e `lab.spec.ts`: a fresh lab adds an employee and uploads a report by patient ID; the patient sees it and the lab's visit, then removes it while the lab keeps its copy.
+  - `records.spec.ts` and `patient-management.spec.ts` still pass.
 
 #### Step 1: roles and accounts (2026-11-30)
 

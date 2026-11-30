@@ -27,16 +27,21 @@ export function e2e(): E2EData {
   return cached!;
 }
 
-/** On the login page, pick a role: a role card (Patient / Doctor / Hospital), or "Admin" = the small "Team sign-in" link. */
-export async function chooseLoginRole(page: Page, role: "Patient" | "Doctor" | "Hospital" | "Admin") {
+export type LoginRole = "Patient" | "Doctor" | "Hospital" | "Lab" | "Pharmacy" | "Admin";
+
+/** On the login page, pick a role: a role card (Patient / Doctor / Hospital / Lab / Pharmacy), or "Admin" = the small "Team sign-in" link. */
+export async function chooseLoginRole(page: Page, role: LoginRole) {
   if (role === "Admin") await page.getByRole("button", { name: "Team sign-in" }).click();
   else await page.getByRole("tab", { name: role }).click();
 }
 
-/** Log in through the real login form (with the role that matches the account) and wait for the dashboard. */
-export async function login(page: Page, email: string, password = e2e().password) {
+/**
+ * Log in through the real login form (with the role that matches the account) and wait for the dashboard.
+ * Accounts made by a test itself (e.g. a fresh lab) pass their `role`.
+ */
+export async function login(page: Page, email: string, password = e2e().password, role?: LoginRole) {
   const d = e2e();
-  const tab = email === d.doctor.email ? "Doctor" : email === d.admin.email ? "Hospital" : email === d.platform.email ? "Admin" : "Patient";
+  const tab = role ?? (email === d.doctor.email ? "Doctor" : email === d.admin.email ? "Hospital" : email === d.platform.email ? "Admin" : "Patient");
   await page.goto("/login");
   await chooseLoginRole(page, tab);
   await page.getByLabel("Email").fill(email);

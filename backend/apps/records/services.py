@@ -77,7 +77,8 @@ def may_open_records(user) -> bool:
 LOG_REPEAT_WINDOW = timedelta(minutes=1)
 
 
-def log_access(*, viewer, patient, hospital: Hospital | None, action: str, record: MedicalRecord | None = None):
+def log_access(*, viewer, patient, hospital: Hospital | None, action: str, record: MedicalRecord | None = None,
+               place: str = ""):
     """
     Writes one access-log line. The same doctor repeating the same action within a minute
     (a page reload, a double click) is one visit, so it isn't written twice.
@@ -94,7 +95,7 @@ def log_access(*, viewer, patient, hospital: Hospital | None, action: str, recor
         viewer_role=viewer.role,
         viewer_name=viewer.get_full_name() or viewer.email,
         hospital=hospital,
-        hospital_name=hospital.name if hospital else "",
+        hospital_name=hospital.name if hospital else place,  # place: a lab's or pharmacy's name
         record=record,
         record_title=record.title if record else "",
         action=action,
@@ -115,6 +116,15 @@ def records_visible_to(viewer, patient):
     qs = MedicalRecord.objects.filter(patient=patient)
     if viewer.pk == patient.pk:
         return qs.filter(hidden_for_patient=False)
+    if viewer.role in ("lab", "pharmacy"):
+        # Limited access (owner decision 2026-11-30): a lab sees only the reports it uploaded itself.
+        # Pharmacies see nothing here yet (prescriptions come in the prescription-fill step).
+        from apps.accounts.permissions import account_provider
+
+        provider = account_provider(viewer)
+        if provider is None or provider.kind != "lab":
+            return qs.none()
+        return qs.filter(uploaded_by_provider=provider, hidden_for_provider=False)
     hospital = admin_hospital(viewer) if viewer.role == "hospital" else None
     if hospital is not None:
         own = Q(uploaded_by_hospital=hospital)
@@ -124,8 +134,10 @@ def records_visible_to(viewer, patient):
 
 
 def delete_for_patient(record: MedicalRecord) -> None:
-    if record.uploaded_by_hospital_id and not record.hidden_for_hospital:
-        record.hidden_for_patient = True  # the hospital keeps its copy
+    uploader_keeps = ((record.uploaded_by_hospital_id and not record.hidden_for_hospital)
+                      or (record.uploaded_by_provider_id and not record.hidden_for_provider))
+    if uploader_keeps:
+        record.hidden_for_patient = True  # the hospital or lab keeps its copy
         record.save(update_fields=["hidden_for_patient"])
     else:
         record.delete()  # the file goes too (signals.py)
@@ -135,5 +147,14 @@ def delete_for_hospital(record: MedicalRecord) -> None:
     if not record.hidden_for_patient:
         record.hidden_for_hospital = True  # the patient keeps their copy
         record.save(update_fields=["hidden_for_hospital"])
+    else:
+        record.delete()
+
+
+def delete_for_provider(record: MedicalRecord) -> None:
+    """A lab deletes its own upload: the patient keeps their copy (same rule as delete_for_hospital)."""
+    if not record.hidden_for_patient:
+        record.hidden_for_provider = True
+        record.save(update_fields=["hidden_for_provider"])
     else:
         record.delete()
