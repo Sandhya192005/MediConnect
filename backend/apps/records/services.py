@@ -117,13 +117,15 @@ def records_visible_to(viewer, patient):
     if viewer.pk == patient.pk:
         return qs.filter(hidden_for_patient=False)
     if viewer.role in ("lab", "pharmacy"):
-        # Limited access (owner decision 2026-11-30): a lab sees only the reports it uploaded itself.
-        # Pharmacies see nothing here yet (prescriptions come in the prescription-fill step).
+        # Limited access (owner decision 2026-11-30): a lab sees only the reports it uploaded itself;
+        # a pharmacy sees only the patient's prescriptions (the ones the patient keeps), to fill them (Step 8).
         from apps.accounts.permissions import account_provider
 
         provider = account_provider(viewer)
-        if provider is None or provider.kind != "lab":
+        if provider is None:
             return qs.none()
+        if provider.kind == "pharmacy":
+            return qs.filter(record_type=MedicalRecord.Type.PRESCRIPTION, hidden_for_patient=False)
         return qs.filter(uploaded_by_provider=provider, hidden_for_provider=False)
     hospital = admin_hospital(viewer) if viewer.role == "hospital" else None
     if hospital is not None:

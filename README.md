@@ -182,9 +182,33 @@ Owner decisions: labs and pharmacies are **their own businesses** (own sign-up; 
 - [x] Step 5 — Lab bills and dashboard (below)
 - [x] Step 6 — Pharmacy medicines, shelves and batches (below)
 - [x] Step 7 — Pharmacy sales, bills, expiry and low-stock alerts (below)
-- [ ] Step 8 — Prescription fill
+- [x] Step 8 — Prescription fill (below)
 - [ ] Step 9 — Medicine finder for patients
 - [ ] Step 10 — Chatbot tools for labs and pharmacies
+
+#### Step 8: prescription fill (2026-11-30)
+
+Migration `pharmacy 0003` (`Sale.prescription`).
+- **Prescriptions page** (`/pharmacy/prescriptions`):
+  - The pharmacy enters a patient ID and sees **only that patient's prescriptions**: the ones the patient keeps, never their other records or health details. This follows the owner's "limited access" decision.
+  - The patient's name, ID, age and gender are shown, to be sure it's the right person.
+  - **Open** shows a prescription in the page.
+  - Every lookup and every file opened is in the patient's **Access history**, under a new **Pharmacies** filter. Lookups are throttled like doctors' lookups.
+- **Fill this prescription** opens the counter with the patient and the prescription linked (a "Filling … for patient …" banner, with **Unlink**).
+  - **Rx medicines need no "prescription seen" note when a prescription is linked.** The written note still works for paper prescriptions.
+  - The bill names the prescription and appears in the patient's My payments.
+  - The prescription then shows **"Filled here"** with the bill number, the medicines and the amount. Each pharmacy sees only its own fills.
+- **Rules**:
+  - Only a prescription-type record the patient keeps can be linked.
+  - It must belong to the sale's patient; with a linked prescription, the sale's patient is taken from it.
+  - `records_visible_to` gives a pharmacy only prescriptions; labs still never see them.
+- **API**: `/api/pharmacy/patients/<patient_id>/prescriptions/`; `POST /api/pharmacy/sales/` takes `prescription`.
+- **Chatbot**: the pharmacy guide explains filling prescriptions; the patient guide says a pharmacy sees only prescriptions.
+- **Tests**:
+  - `pharmacy/test_prescriptions.py`: 4 tests, covering prescriptions only (no scans, no hidden records, no health details) with logging, linking the sale and "filled here" per pharmacy, the link rules, and labs still blind to prescriptions.
+  - The full backend suite passes (405, 1 skipped).
+  - New e2e `pharmacy-prescription.spec.ts`: the patient uploads a prescription, the pharmacy finds it by ID, fills it without a note, it shows "Filled here", and the patient sees the pharmacy's look and the bill.
+  - **The whole e2e suite passes: 54/54.** The lab results test and this test now delete, at the end, the records they add to the shared E2E patient, which `records.spec.ts` expects to have none.
 
 #### Step 7: counter sales, bills and daily stock alerts (2026-11-30)
 

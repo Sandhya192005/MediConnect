@@ -234,7 +234,7 @@ from apps.accounts.permissions import role_required  # noqa: E402
 from . import sales  # noqa: E402
 from .models import Sale, SaleItem  # noqa: E402
 
-SALE_QS = Sale.objects.select_related("pharmacy", "patient__patient_profile").prefetch_related(
+SALE_QS = Sale.objects.select_related("pharmacy", "patient__patient_profile", "prescription").prefetch_related(
     Prefetch("items", queryset=SaleItem.objects.prefetch_related("taken__batch")))
 
 
@@ -278,6 +278,15 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
             if profile is None:
                 raise ValidationError({"patient_id": "No patient with this ID."})
             data["_patient"] = profile.user
+        if rx := request.data.get("prescription"):
+            from apps.records.models import MedicalRecord
+
+            # Only a prescription the patient keeps (what records_visible_to gives a pharmacy).
+            found = MedicalRecord.objects.filter(pk=rx, record_type=MedicalRecord.Type.PRESCRIPTION,
+                                                 hidden_for_patient=False).select_related("patient").first()
+            if found is None:
+                raise ValidationError({"prescription": "That prescription isn't available."})
+            data["_prescription"] = found
         sale = sales.sell(request.provider, request.user, data)
         return Response(sales.sale_data(SALE_QS.get(pk=sale.pk)), status=status.HTTP_201_CREATED)
 
@@ -302,3 +311,47 @@ class MyPharmacyBillsView(APIView):
                 raise NotFound()
             return Response(sales.sale_data(sale))
         return Response({"sales": [sales.sale_data(s) for s in qs[:200]]})
+
+
+# ---------------- Prescription fill (Step 8) ----------------
+
+from rest_framework.throttling import ScopedRateThrottle  # noqa: E402
+
+from apps.records.models import RecordAccess  # noqa: E402
+from apps.records.serializers import MedicalRecordSerializer  # noqa: E402
+from apps.records.services import log_access, records_visible_to  # noqa: E402
+
+
+class PatientPrescriptionsView(APIView):
+    """
+    GET /api/pharmacy/patients/<patient_id>/prescriptions/ — who it is (name, ID, age, gender) and the patient's
+    prescriptions, each with what THIS pharmacy already sold against it. Limited access (owner decision): never the
+    patient's other records or health details. Every lookup is in the patient's access history; throttled like
+    doctors' lookups.
+    """
+
+    permission_classes = [IsPharmacy]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "record_lookup"
+
+    def get(self, request, patient_id):
+        profile = (PatientProfile.objects.select_related("user")
+                   .filter(patient_id=str(patient_id).strip().upper(), user__role="patient", user__is_active=True).first())
+        if profile is None:
+            from rest_framework.exceptions import NotFound
+
+            raise NotFound("No patient with this ID.")
+        patient, shop = profile.user, request.provider
+        log_access(viewer=request.user, patient=patient, hospital=None, action=RecordAccess.Action.VIEW_LIST, place=shop.name)
+        records = records_visible_to(request.user, patient).select_related("uploaded_by_hospital", "uploaded_by_provider") \
+            .order_by("-record_date", "-created_at")
+        filled = {}
+        for s in SALE_QS.filter(pharmacy=shop, prescription__in=records):
+            filled.setdefault(s.prescription_id, []).append(
+                {"id": s.id, "number": s.number, "sold_at": s.sold_at, "status": s.status, "total": s.total,
+                 "items": [f"{i.name} ×{i.quantity}" for i in s.items.all()]})
+        return Response({
+            "patient": {"patient_id": profile.patient_id, "name": patient.get_full_name() or patient.email,
+                        "age": profile.age, "gender": profile.get_gender_display() if profile.gender else ""},
+            "prescriptions": [{**MedicalRecordSerializer(r).data, "filled": filled.get(r.id, [])} for r in records],
+        })

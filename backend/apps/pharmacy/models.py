@@ -136,7 +136,10 @@ class Sale(models.Model):
     total = models.DecimalField(max_digits=12, decimal_places=2)
     method = models.CharField(max_length=10)  # the same choices as billing.PaymentSlip.Method
     rx_note = models.CharField(max_length=300, blank=True,
-                               help_text="For prescription medicines: whose prescription was seen (Step 8 links the record)")
+                               help_text="For prescription medicines without a linked prescription: whose prescription was seen")
+    # Step 8: the patient's prescription (a MedicalRecord) this sale fills. Prescription medicines then need no note.
+    prescription = models.ForeignKey("records.MedicalRecord", on_delete=models.SET_NULL, null=True, blank=True,
+                                     related_name="pharmacy_sales")
     notes = models.CharField(max_length=300, blank=True)
     sold_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
     sold_at = models.DateTimeField(auto_now_add=True)

@@ -112,10 +112,14 @@ class RecordFileView(APIView):
         if user.role == "patient" and record.patient_id == user.id:
             if record.hidden_for_patient:
                 raise Http404
-        elif may_open_records(user) or user.role == "lab":  # a lab: only its own uploads (records_visible_to)
+        elif may_open_records(user) or user.role in ("lab", "pharmacy"):
+            # A lab: only its own uploads; a pharmacy: only prescriptions (records_visible_to decides).
             if not records_visible_to(user, record.patient).filter(pk=record.pk).exists():
                 raise Http404
-            place = record.uploaded_by_provider.name if user.role == "lab" else ""
+            from apps.accounts.permissions import account_provider
+
+            provider = account_provider(user) if user.role in ("lab", "pharmacy") else None
+            place = provider.name if provider else ""
             log_access(viewer=user, patient=record.patient, hospital=staff_hospital(user),
                        action=RecordAccess.Action.DOWNLOAD, record=record, place=place)
         else:
