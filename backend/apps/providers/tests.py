@@ -315,3 +315,51 @@ def test_one_place_for_each_fact_business_name_and_phone_live_on_the_profile(dja
     patient = User.objects.create_user("p@x.com", "pw", first_name="Nila")
     r = client_for(patient).patch("/api/auth/me/", {"first_name": "Nila R", "phone": "98400 12345"}, format="json")
     assert r.status_code == 200 and r.json()["phone"] == "98400 12345"
+
+
+@pytest.mark.django_db
+def test_the_platform_admin_opens_a_connected_lab_and_pharmacy():
+    """Owner request 2026-11-30: Connected labs / Connected pharmacies, each with its own details page."""
+    from datetime import timedelta
+
+    from django.contrib.gis.geos import Point
+    from django.utils import timezone
+
+    from apps.labs.models import LabOrder, LabTest
+    from apps.pharmacy.models import Medicine, StockBatch
+
+    boss = User.objects.create_superuser("boss@example.com", "pw")
+    admin = client_for(boss)
+    lab, lab_user = make("lab")
+    lab.is_approved, lab.location, lab.location_verified, lab.phone = True, Point(80.215, 13.092, srid=4326), True, "044 1"
+    lab.save()
+    ProviderStaff.objects.create(provider=lab, kind="pathologist", full_name="Dr. Rao", join_date="2026-01-01", monthly_salary=90000)
+    ProviderStaff.objects.create(provider=lab, kind="lab_technician", full_name="Priya", join_date="2026-01-01", monthly_salary=20000)
+    LabTest.objects.create(lab=lab, name="CBC", price=400)
+    patient = User.objects.create_user("p@x.com", "pw")
+    LabOrder.objects.create(lab=lab, patient=patient, source="lab")
+
+    d = admin.get(f"/api/platform/connected-providers/{lab.id}/").json()
+    assert (d["kind"], d["name"], d["phone"], d["latitude"], d["longitude"]) == ("lab", "City Diagnostics", "044 1", 13.092, 80.215)
+    assert d["employees"]["total"] == 2 and {r["role"] for r in d["employees"]["by_role"]} == {"Pathologist", "Lab technician"}
+    assert d["work"] == {"tests_offered": 1, "orders_to_do": 1, "orders_this_month": 1, "reports_this_month": 0,
+                         "home_collection": False, "patients_served": 1}
+    assert "90000" not in str(d) and "salary" not in str(d)
+
+    shop, shop_user = make("pharmacy", "Lake Pharmacy")
+    shop.is_approved = True
+    shop.save()
+    m = Medicine.objects.create(pharmacy=shop, brand_name="Dolo", sale_price=2, reorder_level=10)
+    StockBatch.objects.create(medicine=m, batch_no="B", expiry_date=timezone.localdate() + timedelta(days=10), quantity=5,
+                              received_quantity=5, received_on=timezone.localdate())
+    d = admin.get(f"/api/platform/connected-providers/{shop.id}/").json()
+    assert (d["kind"], d["work"]["medicines_stocked"], d["work"]["low_stock"], d["work"]["expiring_in_30_days"]) == ("pharmacy", 1, 1, 1)
+    assert d["latitude"] is None  # no pin yet: never invented
+
+    # Lists can be filtered by kind (Connected labs / Connected pharmacies pages).
+    assert [x["name"] for x in admin.get("/api/platform/connected-providers/?kind=lab").json()] == ["City Diagnostics"]
+    assert [x["name"] for x in admin.get("/api/platform/connected-providers/?kind=pharmacy").json()] == ["Lake Pharmacy"]
+    # Only the platform admin; only connected ones.
+    assert client_for(lab_user).get(f"/api/platform/connected-providers/{lab.id}/").status_code == 403
+    hidden, _ = make("lab", "Hidden Lab")
+    assert admin.get(f"/api/platform/connected-providers/{hidden.id}/").status_code == 404

@@ -82,6 +82,65 @@ class ConnectedProviderSerializer(serializers.ModelSerializer):
         return [a.user.email for a in p.accounts.all()]
 
 
+def provider_detail(p: Provider) -> dict:
+    """
+    One connected lab or pharmacy, as the platform admin sees it (owner request 2026-11-30, like hospitals): its
+    details and exact map pin as it registered them, employees by role, and real counts of its work. Counts only:
+    never salaries, employees' phone numbers, patients' details or individual sales.
+    """
+    from decimal import Decimal
+
+    from django.db.models import Sum
+
+    from .models import ProviderStaff
+
+    today = timezone.localdate()
+    month_start = today.replace(day=1)
+    working = ProviderStaff.objects.filter(provider=p).active()
+    labels = dict(ProviderStaff.Kind.choices)
+    by_kind = {r["kind"]: r["n"] for r in working.order_by().values("kind").annotate(n=Count("id"))}
+    loc = p.location
+    data = {
+        "id": p.id, "kind": p.kind, "kind_label": p.get_kind_display(), "name": p.name, "email": p.email,
+        "phone": p.phone, "address": p.address, "city": p.city,
+        "latitude": loc.y if loc else None, "longitude": loc.x if loc else None, "location_verified": p.location_verified,
+        "hospital_name": p.hospital.name if p.hospital else None, "hospital_id": p.hospital_id,
+        "connected": p.is_approved, "approved_at": p.approved_at,
+        "account_emails": [a.user.email for a in p.accounts.select_related("user")],
+        "employees": {"total": sum(by_kind.values()),
+                      "by_role": [{"role": labels[k], "count": n} for k, n in sorted(by_kind.items())]},
+        "history": [{"status": r.get_status_display(), "message": r.message, "note": r.admin_note,
+                     "asked": r.created_at, "decided": r.decided_at}
+                    for r in p.connection_requests.order_by("-created_at")[:5]],
+    }
+    if p.kind == Provider.Kind.LAB:
+        from apps.labs.models import LabOrder
+
+        orders = LabOrder.objects.filter(lab=p)
+        data["work"] = {
+            "tests_offered": p.lab_tests.filter(is_active=True).count(),
+            "orders_to_do": orders.filter(status__in=["ordered", "sample_collected", "processing"]).count(),
+            "orders_this_month": orders.filter(created_at__date__gte=month_start).exclude(status="cancelled").count(),
+            "reports_this_month": orders.filter(report_ready_at__date__gte=month_start).count(),
+            "home_collection": p.collection_hours.exists(),
+            "patients_served": orders.exclude(status="cancelled").values("patient").distinct().count(),
+        }
+    else:
+        from apps.pharmacy.models import Sale
+        from apps.pharmacy.views import pharmacy_dashboard
+
+        d = pharmacy_dashboard(p)
+        month = Sale.objects.filter(pharmacy=p, status=Sale.Status.COMPLETED, sold_at__date__gte=month_start)
+        data["work"] = {
+            "medicines_stocked": d["medicines"], "low_stock": d["low_stock"], "out_of_stock": d["out_of_stock"],
+            "expiring_in_30_days": d["expiring_batches"], "expired_units": d["expired_units"],
+            "sales_this_month": month.count(),
+            "sales_total_this_month": float(month.aggregate(t=Sum("total"))["t"] or Decimal("0")),
+            "racks": d["racks"],
+        }
+    return data
+
+
 class ConnectedProviderViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     serializer_class = ConnectedProviderSerializer
     permission_classes = [IsPlatformAdmin]
@@ -98,6 +157,11 @@ class ConnectedProviderViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         if q := params.get("q", "").strip():
             qs = qs.filter(Q(name__icontains=q) | Q(city__icontains=q))
         return qs
+
+    def retrieve(self, request, pk=None):
+        """GET /api/platform/connected-providers/<id>/ — one connected lab's or pharmacy's details and counts."""
+        p = get_object_or_404(Provider.objects.select_related("hospital"), pk=pk, is_approved=True)
+        return Response(provider_detail(p))
 
     @action(detail=True, methods=["post"])
     def disconnect(self, request, pk=None):

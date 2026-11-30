@@ -78,7 +78,8 @@ const PLATFORM: NavItem[] = [
   { label: "Reports & analytics", icon: "chart", href: "/admin/reports" },
   { label: "Connection requests", icon: "hospital", href: "/admin/connections" },
   { label: "Connected hospitals", icon: "hospital", href: "/admin/hospitals" },
-  { label: "Labs & pharmacies", icon: "flask", href: "/admin/providers" },
+  { label: "Connected labs", icon: "flask", href: "/admin/labs" }, // separate pages, like hospitals (2026-11-30)
+  { label: "Connected pharmacies", icon: "pill", href: "/admin/pharmacies" },
   { label: "Appointment requests", icon: "calendar", href: "/admin/requests" },
   { label: "Support inbox", icon: "chat", href: "/admin/support" },
   { label: "Django admin", icon: "external", href: `${API_URL}/admin/`, external: true },
