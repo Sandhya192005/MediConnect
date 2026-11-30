@@ -51,7 +51,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { label: "Test catalog", icon: "folder", href: "/lab/tests" },
     { label: "Patient reports", icon: "file", href: "/lab/reports" },
     { label: "Home collection", icon: "pin", href: "/lab/home" },
-    { label: "Bills", icon: "rupee", soon: "Step 5" },
+    { label: "Bills", icon: "rupee", href: "/lab/bills" },
     { label: "Employees", icon: "users", href: "/lab/staff" },
     { label: "Lab profile", icon: "flask", href: "/lab/profile" },
     { label: "Settings", icon: "settings", href: "/settings" },

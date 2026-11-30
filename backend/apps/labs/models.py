@@ -237,3 +237,70 @@ class HomeCollection(models.Model):
 
     def __str__(self):
         return f"Home visit for order {self.order_id} at {self.slot_start:%Y-%m-%d %H:%M}"
+
+
+# ---- Lab bills (owner request 2026-11-30, lab & pharmacy Step 5) ----
+# The same rules as a hospital's payment slip (apps/billing): lines, an optional discount, a total the server
+# works out; Pending → Completed (method + date) with reopen-with-reason and cancel; numbered per lab and year.
+
+class LabBill(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        COMPLETED = "completed", "Completed"
+        CANCELLED = "cancelled", "Cancelled"
+
+    # RESTRICT (not PROTECT): an order or lab with a bill can't be deleted on its own, but deleting a patient
+    # still removes their orders and bills together.
+    lab = models.ForeignKey("providers.Provider", on_delete=models.RESTRICT, related_name="lab_bills")
+    order = models.ForeignKey(LabOrder, on_delete=models.RESTRICT, related_name="bills")
+    patient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="lab_bills")
+    number = models.CharField(max_length=30)
+    issued_on = models.DateField()
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    subtotal = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0"))
+    discount = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0"))
+    total = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0"))
+    notes = models.CharField(max_length=500, blank=True)
+    method = models.CharField(max_length=10, blank=True)  # the same choices as billing.PaymentSlip.Method
+    paid_on = models.DateField(null=True, blank=True)
+    reopen_reason = models.CharField(max_length=300, blank=True)
+    cancel_reason = models.CharField(max_length=300, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "lab_bill"
+        ordering = ["-issued_on", "-id"]
+        constraints = [
+            models.UniqueConstraint(fields=["lab", "number"], name="one_bill_number_per_lab"),
+            # One live bill per order: cancel it to make a new one.
+            models.UniqueConstraint(fields=["order"], condition=~Q(status="cancelled"), name="one_live_bill_per_order"),
+            models.CheckConstraint(condition=Q(discount__gte=0) & Q(subtotal__gte=0) & Q(total__gte=0),
+                                   name="lab_bill_amounts_not_negative"),
+            models.CheckConstraint(condition=~Q(status="completed") | (~Q(method="") & Q(paid_on__isnull=False)),
+                                   name="completed_lab_bill_has_method_and_date"),
+        ]
+
+    def __str__(self):
+        return f"{self.number} · ₹{self.total} ({self.status})"
+
+
+class LabBillItem(models.Model):
+    bill = models.ForeignKey(LabBill, on_delete=models.CASCADE, related_name="items")
+    description = models.CharField(max_length=150)
+    quantity = models.PositiveSmallIntegerField(default=1)
+    unit_price = models.DecimalField(max_digits=12, decimal_places=2)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    position = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        db_table = "lab_bill_item"
+        ordering = ["position", "id"]
+        constraints = [
+            models.CheckConstraint(condition=Q(unit_price__gte=0) & Q(amount__gte=0) & Q(quantity__gte=1),
+                                   name="lab_bill_item_amounts_valid"),
+        ]
+
+    def __str__(self):
+        return f"{self.description} ×{self.quantity} = ₹{self.amount}"

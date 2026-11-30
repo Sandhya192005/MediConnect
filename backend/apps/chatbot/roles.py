@@ -51,7 +51,7 @@ GUIDE = {
 - Doctors marked "Listed by the hospital · not bookable online" have no free slots online: open the hospital's page and press Request appointment; the hospital confirms a time, may offer another doctor of the same department, or declines with a reason.
 - Cancel or check in: My appointments.
 - Reports, scans, prescriptions: My medical records → upload a PDF, JPG or PNG; Open shows a file without downloading it. Your patient ID is on that page; doctors and hospitals use it to open your records, and every time they do it is listed in Access history.
-- Bills from hospitals: My payments (each slip can be opened and printed).
+- Bills from hospitals and labs: My payments (each slip or lab bill can be opened and printed).
 - Health details, password, notifications: Profile & settings.""",
     DOCTOR: """Sidebar: Dashboard · My hospital & profile · Duty schedule · Appointments · Patient queue · Patient records · Lab orders · Profile & settings.
 - Order lab tests: Lab orders → patient ID → pick a lab on MediConnect and the tests → Order. The patient and the lab are told; you get a notification when the report is ready, and the values (High / Low marked) show under Orders you placed. You can cancel until the lab takes the sample.
@@ -69,7 +69,9 @@ GUIDE = {
 - Bills: Patient management → open a patient → Payments → New payment slip; Mark as paid when they pay.
 - Name, address, phone, departments, map pin: Hospital profile.
 - Numbers and trends: Dashboard and Reports.""",
-    LAB: """Sidebar: Dashboard · Test orders · Test catalog · Patient reports · Home collection · Employees · Lab profile · Settings. Bills are coming soon.
+    LAB: """Sidebar: Dashboard · Test orders · Test catalog · Patient reports · Home collection · Bills · Employees · Lab profile · Settings.
+- Bills: open an order on Test orders → Make bill (one line per test at the order's price). Then Bills → Edit / mark paid: add lines (e.g. Home collection), a discount and a note, Save changes; Mark as paid with the method (cash, UPI, card, insurance, other). A paid bill is locked: Set back to pending needs a reason (shown on the bill). Cancel bill works while pending; then a new bill can be made. Print opens a printable bill (Save as PDF). The patient sees it in My payments.
+- Dashboard: orders to do, today's samples and reports, home visits today, average time from sample to report (last 30 days), money paid this month and waiting, finished orders not billed yet, reports per day and the most ordered tests.
 - Home visits: Home collection → Collection hours (days and times; Save hours). Patients book 30-minute times; a free phlebotomist or lab technician (from Employees) is assigned automatically, so add them first. Upcoming visits are listed by day with the address and phone. After the visit press Sample collected on the order (the collector is filled in). "Can't make the home visit" on the order cancels just the visit, with a reason the patient sees.
 - In the Test catalog, tick "Sample can be collected at home" for tests that allow it.
 - Your tests: Test catalog → Add test (name, sample, price, hours to result, preparation) and the values it measures with their normal ranges (used to mark results High / Low). Switch a test off to stop new orders.
