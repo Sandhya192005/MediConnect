@@ -710,7 +710,7 @@ export type ProviderOverview = {
   request: ProviderConnectionRequest | null;
   staff: { active: number; left: number; monthly_salary: number; by_kind: { kind: string; label: string; count: number }[] };
   /** Labs only (Step 2): the lab's own uploads. Null for pharmacies. */
-  reports: { total: number; this_month: number; patients: number } | null;
+  reports: { total: number; this_month: number; patients: number; orders_open: number } | null;
 };
 
 /** What a lab sees about a patient: enough to know it's the right person, never health details. */
@@ -752,3 +752,97 @@ export type ConnectedProvider = {
   account_emails: string[];
   staff_count: number;
 };
+
+/* ---------- Lab tests, orders and results (2026-11-30, lab & pharmacy Step 3) ---------- */
+
+export type LabParameter = { id?: number; name: string; unit: string; normal_low: string | null; normal_high: string | null };
+
+export type SampleType = "blood" | "urine" | "stool" | "swab" | "imaging" | "other";
+export const SAMPLE_TYPES: { value: SampleType; label: string }[] = [
+  { value: "blood", label: "Blood" },
+  { value: "urine", label: "Urine" },
+  { value: "stool", label: "Stool" },
+  { value: "swab", label: "Swab" },
+  { value: "imaging", label: "Imaging (no sample)" },
+  { value: "other", label: "Other" },
+];
+
+export type LabTest = {
+  id: number;
+  name: string;
+  code: string;
+  sample_type: SampleType;
+  sample_type_label: string;
+  price: string;
+  turnaround_hours: number;
+  home_collection: boolean;
+  preparation: string;
+  is_active?: boolean;
+  parameters?: LabParameter[];
+};
+
+export type LabResult = {
+  id: number;
+  parameter: number | null;
+  name: string;
+  unit: string;
+  value: string;
+  normal_low: string | null;
+  normal_high: string | null;
+  flag: "" | "low" | "normal" | "high";
+  flag_label: string;
+};
+
+export type LabOrderStatus = "ordered" | "sample_collected" | "processing" | "report_ready" | "cancelled";
+
+export type LabOrder = {
+  id: number;
+  lab: { id: number; name: string; city: string; phone: string; address: string };
+  patient: { patient_id: string | null; name: string };
+  source: "lab" | "doctor" | "patient";
+  source_label: string;
+  ordered_by_name: string | null;
+  status: LabOrderStatus;
+  status_label: string;
+  sample_id: string;
+  notes: string;
+  /** results: the lab always; patients and doctors once the report is ready. parameters: the lab only. */
+  items: { id: number; test: number | null; name: string; price: string; results?: LabResult[]; parameters?: LabParameter[] }[];
+  total: string;
+  collected_by_name: string | null;
+  verified_by_name: string | null;
+  report_id: number | null;
+  cancel_reason: string;
+  can_cancel: boolean;
+  created_at: string;
+  sample_collected_at: string | null;
+  processing_at: string | null;
+  report_ready_at: string | null;
+  cancelled_at: string | null;
+};
+
+/** A connected lab and its tests (GET /api/labs/). */
+export type ConnectedLab = {
+  id: number;
+  name: string;
+  city: string;
+  address: string;
+  phone: string;
+  hospital_name: string | null;
+  tests: LabTest[];
+};
+
+export type LabTrend = {
+  name: string;
+  unit: string;
+  points: { date: string; value: string; flag: LabResult["flag"]; normal_low: string | null; normal_high: string | null; test: string; lab: string }[];
+  latest: LabTrend["points"][number];
+};
+
+/** The order's steps, for the progress line. */
+export const LAB_STEPS: { status: LabOrderStatus; label: string }[] = [
+  { status: "ordered", label: "Ordered" },
+  { status: "sample_collected", label: "Sample collected" },
+  { status: "processing", label: "Processing" },
+  { status: "report_ready", label: "Report ready" },
+];

@@ -62,7 +62,9 @@ class ProviderOverviewView(APIView):
             mine = p.uploaded_records.filter(hidden_for_provider=False)
             month_start = timezone.localdate().replace(day=1)
             reports = {"total": mine.count(), "this_month": mine.filter(created_at__date__gte=month_start).count(),
-                       "patients": mine.values("patient").distinct().count()}
+                       "patients": mine.values("patient").distinct().count(),
+                       # Step 3: orders still to do (ordered, sample collected or processing)
+                       "orders_open": p.lab_orders.filter(status__in=["ordered", "sample_collected", "processing"]).count()}
         return Response({
             "reports": reports,
             "provider": ProviderSerializer(p).data,

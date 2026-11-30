@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     "apps.analytics",
     "apps.billing",
     "apps.providers",
+    "apps.labs",
 ]
 
 MIDDLEWARE = [

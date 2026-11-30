@@ -1,0 +1,178 @@
+"""
+Lab tests, orders and results (owner request 2026-11-30, lab & pharmacy Step 3).
+
+- `LabTest`: the lab's own catalog (price, sample, time to result), each with the values it measures
+  (`LabTestParameter`: name, unit, normal range).
+- `LabOrder`: tests ordered for one patient at one lab, by the lab itself (walk-in), a doctor or the patient.
+  It moves ordered → sample collected → processing → report ready (or cancelled), with a timestamp for each
+  step. "Report ready" needs the report file: it becomes a MedicalRecord in the patient's records (Step 2).
+- `LabResultValue`: a measured value, with the unit and normal range COPIED from the catalog at the time,
+  so a later catalog change never rewrites an old result. The flag (low / normal / high) is computed here.
+Prices are copied onto `LabOrderItem` for the same reason (bills come in Step 5).
+"""
+
+from decimal import Decimal
+
+from django.conf import settings
+from django.db import models
+from django.db.models import F, Q
+
+
+class LabTest(models.Model):
+    class Sample(models.TextChoices):
+        BLOOD = "blood", "Blood"
+        URINE = "urine", "Urine"
+        STOOL = "stool", "Stool"
+        SWAB = "swab", "Swab"
+        IMAGING = "imaging", "Imaging (no sample)"
+        OTHER = "other", "Other"
+
+    lab = models.ForeignKey("providers.Provider", on_delete=models.CASCADE, related_name="lab_tests")
+    name = models.CharField(max_length=120)
+    code = models.CharField(max_length=20, blank=True, help_text="The lab's own short code, e.g. CBC")
+    sample_type = models.CharField(max_length=10, choices=Sample.choices, default=Sample.BLOOD)
+    price = models.DecimalField(max_digits=9, decimal_places=2)
+    turnaround_hours = models.PositiveSmallIntegerField(default=24, help_text="Usual time from sample to report")
+    home_collection = models.BooleanField(default=False, help_text="Sample can be collected at home (Step 4)")
+    preparation = models.CharField(max_length=300, blank=True, help_text="e.g. Fasting for 10–12 hours")
+    is_active = models.BooleanField(default=True, help_text="Off = no new orders; old orders keep it")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "lab_test"
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(fields=["lab", "name"], name="lab_test_name_unique_per_lab"),
+            models.CheckConstraint(condition=Q(price__gte=0), name="lab_test_price_not_negative"),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.lab.name})"
+
+
+class LabTestParameter(models.Model):
+    """One value a test measures, e.g. Haemoglobin in g/dL, normal 12–16."""
+
+    test = models.ForeignKey(LabTest, on_delete=models.CASCADE, related_name="parameters")
+    name = models.CharField(max_length=80)
+    unit = models.CharField(max_length=20, blank=True)
+    normal_low = models.DecimalField(max_digits=10, decimal_places=3, null=True, blank=True)
+    normal_high = models.DecimalField(max_digits=10, decimal_places=3, null=True, blank=True)
+    position = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        db_table = "lab_test_parameter"
+        ordering = ["position", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["test", "name"], name="lab_parameter_name_unique_per_test"),
+            models.CheckConstraint(
+                condition=Q(normal_low__isnull=True) | Q(normal_high__isnull=True) | Q(normal_low__lte=F("normal_high")),
+                name="lab_parameter_range_in_order"),
+        ]
+
+    def __str__(self):
+        return f"{self.test.name}: {self.name}"
+
+
+class LabOrder(models.Model):
+    class Status(models.TextChoices):
+        ORDERED = "ordered", "Ordered"
+        SAMPLE_COLLECTED = "sample_collected", "Sample collected"
+        PROCESSING = "processing", "Processing"
+        REPORT_READY = "report_ready", "Report ready"
+        CANCELLED = "cancelled", "Cancelled"
+
+    class Source(models.TextChoices):
+        LAB = "lab", "Added by the lab"
+        DOCTOR = "doctor", "Ordered by a doctor"
+        PATIENT = "patient", "Booked by the patient"
+
+    lab = models.ForeignKey("providers.Provider", on_delete=models.PROTECT, related_name="lab_orders")
+    patient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="lab_orders")
+    source = models.CharField(max_length=10, choices=Source.choices)
+    ordered_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.ORDERED)
+    sample_id = models.CharField(max_length=30, blank=True, help_text="Given when the sample is collected")
+    notes = models.CharField(max_length=500, blank=True, help_text="From whoever ordered (e.g. the doctor's reason)")
+    collected_by = models.ForeignKey("providers.ProviderStaff", on_delete=models.SET_NULL, null=True, blank=True,
+                                     related_name="+")
+    verified_by = models.ForeignKey("providers.ProviderStaff", on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name="+", help_text="Usually the pathologist who signed the report")
+    report = models.ForeignKey("records.MedicalRecord", on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name="+")
+    cancel_reason = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    sample_collected_at = models.DateTimeField(null=True, blank=True)
+    processing_at = models.DateTimeField(null=True, blank=True)
+    report_ready_at = models.DateTimeField(null=True, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "lab_order"
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["lab", "status"]), models.Index(fields=["patient", "-created_at"])]
+        constraints = [
+            # A sample ID is unique within its lab (empty until the sample is collected).
+            models.UniqueConstraint(fields=["lab", "sample_id"], condition=~Q(sample_id=""),
+                                    name="lab_sample_id_unique_per_lab"),
+        ]
+
+    def __str__(self):
+        return f"Order {self.pk} at {self.lab.name} ({self.get_status_display()})"
+
+    @property
+    def total(self) -> Decimal:
+        return sum((i.price for i in self.items.all()), Decimal("0"))
+
+
+class LabOrderItem(models.Model):
+    order = models.ForeignKey(LabOrder, on_delete=models.CASCADE, related_name="items")
+    test = models.ForeignKey(LabTest, on_delete=models.SET_NULL, null=True, related_name="+")
+    name = models.CharField(max_length=120)  # copied: the catalog may change later
+    price = models.DecimalField(max_digits=9, decimal_places=2)
+
+    class Meta:
+        db_table = "lab_order_item"
+        ordering = ["id"]
+
+    def __str__(self):
+        return self.name
+
+
+class LabResultValue(models.Model):
+    class Flag(models.TextChoices):
+        NONE = "", "No range"
+        LOW = "low", "Low"
+        NORMAL = "normal", "Normal"
+        HIGH = "high", "High"
+
+    item = models.ForeignKey(LabOrderItem, on_delete=models.CASCADE, related_name="results")
+    parameter = models.ForeignKey(LabTestParameter, on_delete=models.SET_NULL, null=True, related_name="+")
+    name = models.CharField(max_length=80)
+    unit = models.CharField(max_length=20, blank=True)
+    value = models.DecimalField(max_digits=12, decimal_places=3)
+    normal_low = models.DecimalField(max_digits=10, decimal_places=3, null=True, blank=True)
+    normal_high = models.DecimalField(max_digits=10, decimal_places=3, null=True, blank=True)
+    flag = models.CharField(max_length=6, choices=Flag.choices, blank=True)
+
+    class Meta:
+        db_table = "lab_result_value"
+        ordering = ["id"]
+        constraints = [models.UniqueConstraint(fields=["item", "name"], name="lab_result_one_value_per_name")]
+
+    def __str__(self):
+        return f"{self.name}: {self.value} {self.unit}"
+
+    @staticmethod
+    def flag_for(value, low, high) -> str:
+        if low is None and high is None:
+            return ""
+        if low is not None and value < low:
+            return "low"
+        if high is not None and value > high:
+            return "high"
+        return "normal"
+
+    def save(self, *args, **kwargs):
+        self.flag = self.flag_for(self.value, self.normal_low, self.normal_high)
+        super().save(*args, **kwargs)

@@ -37,7 +37,11 @@ class Command(BaseCommand):
             # accounts go, because deleting an account only deletes its link to the business.
             providers = Provider.objects.filter(Q(name__startswith="E2E ") | Q(accounts__user__in=users)).distinct()
             n_providers = providers.count()
-            providers.delete()  # their employees and connection requests go too
+            # A lab's orders protect it from deletion (they are patients' history), so remove a test lab's orders first.
+            from apps.labs.models import LabOrder
+
+            LabOrder.objects.filter(lab__in=providers).delete()
+            providers.delete()  # their employees, tests and connection requests go too
             users.delete()  # cascades: profiles, admin links, appointments, records, notifications, chats
             hospitals = Hospital.objects.filter(name__startswith="E2E ")
             n_hospitals = hospitals.count()

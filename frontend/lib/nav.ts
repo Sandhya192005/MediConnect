@@ -15,6 +15,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { label: "Book appointment", icon: "stethoscope", href: "/doctors" },
     { label: "My appointments", icon: "calendar", href: "/patient/appointments" },
     { label: "My medical records", icon: "folder", href: "/patient/records" },
+    { label: "Lab tests", icon: "flask", href: "/patient/lab-tests" }, // lab orders and results (2026-11-30)
     { label: "My payments", icon: "rupee", href: "/patient/payments" }, // payment slips from hospitals (2026-11-21)
     { label: "Profile & settings", icon: "settings", href: "/settings" },
   ],
@@ -25,6 +26,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { label: "Appointments", icon: "calendar", href: "/doctor/appointments" },
     { label: "Patient queue", icon: "queue", href: "/doctor/queue" },
     { label: "Patient records", icon: "file", href: "/doctor/records" },
+    { label: "Lab orders", icon: "flask", href: "/doctor/lab-orders" }, // 2026-11-30
     { label: "Profile & settings", icon: "settings", href: "/settings" },
   ],
   // Hospital account (role "hospital"): one hospital's staff and patients (Step 4).
@@ -45,7 +47,8 @@ export const NAV: Record<Role, NavItem[]> = {
   // Keep in step with the chatbot's GUIDE (backend/apps/chatbot/roles.py).
   lab: [
     { label: "Dashboard", icon: "grid", href: "/lab" },
-    { label: "Test orders", icon: "flask", soon: "Step 3" },
+    { label: "Test orders", icon: "flask", href: "/lab/orders" },
+    { label: "Test catalog", icon: "folder", href: "/lab/tests" },
     { label: "Patient reports", icon: "file", href: "/lab/reports" },
     { label: "Home collection", icon: "pin", soon: "Step 4" },
     { label: "Bills", icon: "rupee", soon: "Step 5" },

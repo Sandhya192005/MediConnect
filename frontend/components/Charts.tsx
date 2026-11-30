@@ -213,3 +213,95 @@ function Marker({ shape, color, x, y, svg = false, small = false }: { shape: "ci
     : <rect x={x - r} y={y - r} width={r * 2} height={r * 2} rx={1.5} fill={color} stroke="#fff" strokeWidth={2} />;
   return svg ? <svg width={r * 2 + 4} height={r * 2 + 4} viewBox={`${x - r - 2} ${y - r - 2} ${r * 2 + 4} ${r * 2 + 4}`}>{mark}</svg> : mark;
 }
+
+/** A "nice" axis step for any size of value (0.2, 0.5, 1, 2, 5, 10, 20 …), so 0.9 mg/dL and 180 mg/dL both read well. */
+function niceStep(range: number) {
+  const raw = range / 4;
+  const mag = 10 ** Math.floor(Math.log10(raw || 1));
+  const f = raw / mag;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * mag;
+}
+
+export type TrendPoint = { label: string; value: number; flag: "" | "low" | "normal" | "high"; detail?: string };
+
+/**
+ * One lab result over time (e.g. fasting sugar), with the normal range as a quiet shaded band (owner request
+ * 2026-11-30, lab Step 3). One series, so no legend: the caption names it. The band is a neutral tint with a
+ * text label, never a series or status colour; High/Low is said in words in the tooltip and the table, so
+ * nothing depends on colour alone. The scale always includes the band, so in-range values look in range.
+ */
+export function TrendChart({ points, unit, low, high, ariaLabel }: {
+  points: TrendPoint[]; unit: string; low: number | null; high: number | null; ariaLabel: string;
+}) {
+  const [hover, setHover] = useState<number | null>(null);
+  const { box, W } = useWidth();
+  const style = SERIES_STYLE[0];
+  const values = points.map((p) => p.value);
+  const lo = Math.min(...values, low ?? Infinity, high ?? Infinity);
+  const hi = Math.max(...values, low ?? -Infinity, high ?? -Infinity);
+  const step = niceStep(Math.max(hi - Math.min(0, lo), hi * 0.1 || 1));
+  const bottom = lo >= 0 ? 0 : Math.floor(lo / step) * step;
+  const top = Math.max(bottom + step * 4, Math.ceil(hi / step) * step);
+  const ticks = Array.from({ length: Math.round((top - bottom) / step) + 1 }, (_, t) => +(bottom + t * step).toFixed(6));
+  const fmt = (v: number) => (Math.abs(v) >= 100 ? String(Math.round(v)) : String(+v.toFixed(2)));
+  const left = Math.max(PAD.left, 14 + Math.max(...ticks.map((t) => fmt(t).length)) * 6.5);
+  const right = 70;
+  const plotW = W - left - right;
+  const n = points.length;
+  const x = (i: number) => (n === 1 ? left + plotW / 2 : left + (i * plotW) / (n - 1));
+  const y = (v: number) => PAD.top + (1 - (v - bottom) / (top - bottom)) * (H - PAD.top - PAD.bottom);
+  const every = Math.max(1, Math.ceil((n * 46) / plotW));
+  const colW = plotW / Math.max(1, n - 1 || 1);
+  const bandTop = high ?? top;
+  const bandBottom = low ?? bottom;
+  const word = (f: TrendPoint["flag"]) => (f === "high" ? "High" : f === "low" ? "Low" : f === "normal" ? "Normal" : "");
+  const range = low !== null && high !== null ? `${fmt(low)}–${fmt(high)}` : low !== null ? `≥ ${fmt(low)}` : high !== null ? `≤ ${fmt(high)}` : "";
+
+  return (
+    <div>
+      <div className="relative" ref={box}>
+        <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block max-w-full" role="img" aria-label={ariaLabel}>
+          {(low !== null || high !== null) && (
+            <g>
+              <rect x={left} width={plotW} y={y(bandTop)} height={Math.max(1, y(bandBottom) - y(bandTop))} fill="#1f4f9e" fillOpacity={0.07} />
+              <text x={W - right + 8} y={y(bandTop) + 12} fontSize={11} fill="#475569">Normal</text>
+              <text x={W - right + 8} y={y(bandTop) + 25} fontSize={11} fill="#64748b">{range}</text>
+            </g>
+          )}
+          {ticks.map((t) => (
+            <g key={t}>
+              <line x1={left} x2={W - right} y1={y(t)} y2={y(t)} stroke="#e2e8f0" />
+              <text x={left - 8} y={y(t) + 4} textAnchor="end" fontSize={11} fill="#64748b">{fmt(t)}</text>
+            </g>
+          ))}
+          {points.map((p, i) =>
+            i % every === 0 || i === n - 1 ? (
+              <text key={i} x={x(i)} y={H - 8} textAnchor="middle" fontSize={11} fill="#64748b">{p.label}</text>
+            ) : null,
+          )}
+          {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={H - PAD.bottom} stroke="#94a3b8" />}
+          {n > 1 && (
+            <polyline points={points.map((p, i) => `${x(i)},${y(p.value)}`).join(" ")} fill="none" stroke={style.color}
+                      strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          )}
+          {points.map((p, i) => <Marker key={i} {...style} x={x(i)} y={y(p.value)} />)}
+          {points.map((p, i) => (
+            <rect key={i} x={x(i) - colW / 2} y={0} width={colW} height={H} fill="transparent"
+                  onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} />
+          ))}
+        </svg>
+        {hover !== null && (
+          <Tooltip left={(x(hover) / W) * 100} flip={hover > (n - 1) / 2} title={points[hover].detail ?? points[hover].label}
+                   rows={[{ label: word(points[hover].flag) || "Value", value: `${fmt(points[hover].value)} ${unit}`, style }]} />
+        )}
+      </div>
+      <div className="sr-only">
+        <table>
+          <caption>{ariaLabel}{range && ` (normal ${range} ${unit})`}</caption>
+          <thead><tr><th>Date</th><th>Value ({unit})</th><th>Result</th></tr></thead>
+          <tbody>{points.map((p, i) => <tr key={i}><td>{p.detail ?? p.label}</td><td>{fmt(p.value)}</td><td>{word(p.flag)}</td></tr>)}</tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

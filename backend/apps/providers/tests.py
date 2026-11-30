@@ -267,9 +267,15 @@ def test_e2e_cleanup_removes_test_labs_and_pharmacies_only(settings):
     by_account, by_account_user = make("pharmacy", "Lake Pharmacy", email="e2e.pharmacy@mediconnect.dev")
     ProviderStaff.objects.create(provider=test_lab, kind="lab_technician", full_name="A", join_date="2026-01-01",
                                  monthly_salary=1)
+    # A test lab with an order for a REAL patient: the order goes, the patient stays.
+    from apps.labs.models import LabOrder
+
+    real_patient = User.objects.create_user("real.patient@example.com", "pw")
+    LabOrder.objects.create(lab=test_lab, patient=real_patient, source="lab")
     boss = User.objects.create_superuser("boss@example.com", "pw")
     Notification.objects.create(user=boss, kind="provider_connect_request", title="t", message="E2E Lab, Chennai asked")
     call_command("e2e_cleanup", stdout=__import__("io").StringIO())
     assert list(Provider.objects.values_list("name", flat=True)) == ["City Diagnostics"]
     assert User.objects.filter(pk=real_user.pk).exists() and not User.objects.filter(pk=test_user.pk).exists()
     assert not ProviderStaff.objects.exists() and not Notification.objects.exists()
+    assert not LabOrder.objects.exists() and User.objects.filter(pk=real_patient.pk).exists()
