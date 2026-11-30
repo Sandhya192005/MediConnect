@@ -12,6 +12,7 @@ import {
   type LabTest,
   type ProviderStaffMember,
 } from "@/lib/types";
+import Link from "next/link";
 import { EmptyState, IconTile, Panel, SkeletonRows } from "./DashboardShell";
 import Icon from "./Icons";
 import { HomeVisitLine, LabStatusPill, LabSteps, num, ResultsTable } from "./LabOrders";
@@ -449,6 +450,19 @@ function LabOrderRow({ order, staff, onChange }: { order: LabOrder; staff: Provi
             </div>
           )}
 
+          {order.status !== "cancelled" && (
+            order.bill ? (
+              <p className="text-sm text-slate-600">
+                Bill <Link href="/lab/bills" className="font-mono font-[650] text-teal-700 hover:underline">{order.bill.number}</Link>
+                {" "}· {fmtRupees(order.bill.total)} · {order.bill.status_label}
+              </p>
+            ) : (
+              <button disabled={busy} onClick={() => step(() => api("/api/lab/bills/", { method: "POST", body: JSON.stringify({ order: order.id }) }))}
+                      className="btn-outline px-3 py-1.5 text-xs">
+                <Icon name="rupee" className="h-3.5 w-3.5" /> Make bill
+              </button>
+            )
+          )}
           {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
           {order.can_cancel && !cancelling && (
             <button onClick={() => setCancelling(true)} className="text-xs font-medium text-red-700 hover:underline">Cancel this order</button>

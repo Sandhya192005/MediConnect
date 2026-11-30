@@ -53,7 +53,8 @@ def _orders():
                                             "verified_by", "report")
             .prefetch_related(Prefetch("items", queryset=LabOrderItem.objects.select_related("test")
                                        .prefetch_related("results", "test__parameters")),
-                              Prefetch("home_visits", queryset=HomeCollection.objects.select_related("collector"))))
+                              Prefetch("home_visits", queryset=HomeCollection.objects.select_related("collector")),
+                              "bills"))
 
 
 # ---------------- The lab's side ----------------
@@ -321,3 +322,137 @@ class HomeSlotsView(APIView):
         except ValueError:
             raise ValidationError({"date": "Use a date like 2026-12-01."})
         return Response([{"start": s["start"], "end": s["end"]} for s in home.home_slots(lab, day) if s["free"] > 0])
+
+
+# ---------------- Bills and the dashboard (Step 5) ----------------
+
+from decimal import Decimal  # noqa: E402
+
+from django.db.models import Count, Sum  # noqa: E402
+
+from . import billing  # noqa: E402
+from .models import LabBill  # noqa: E402
+
+BILL_QS = LabBill.objects.select_related("lab", "patient__patient_profile").prefetch_related("items")
+
+
+def _bill_totals(qs) -> dict:
+    def total(status):
+        return qs.filter(status=status).aggregate(t=Sum("total"))["t"] or Decimal("0")
+    return {"pending": total(LabBill.Status.PENDING), "completed": total(LabBill.Status.COMPLETED)}
+
+
+class LabBillViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
+    """
+    The lab's bills (its own only).
+      GET  /api/lab/bills/?status=&q=        list + totals
+      POST /api/lab/bills/ {order, items?, discount?, notes?, status?, method?, paid_on?}   (no items = one line per test)
+      GET/PATCH /api/lab/bills/<id>/          (PATCH: pending bills only)
+      POST …/<id>/complete/ {method, paid_on?} · …/<id>/reopen/ {reason} · …/<id>/cancel/ {reason?}
+    """
+
+    permission_classes = [IsLab]
+
+    def get_queryset(self):
+        qs = BILL_QS.filter(lab=self.request.provider)
+        p = self.request.query_params
+        if s := p.get("status"):
+            qs = qs.filter(status=s)
+        if q := p.get("q", "").strip():
+            qs = qs.filter(Q(number__icontains=q) | Q(patient__patient_profile__patient_id__iexact=q)
+                           | Q(patient__first_name__icontains=q) | Q(patient__last_name__icontains=q))
+        if order := p.get("order"):
+            qs = qs.filter(order_id=order)
+        return qs
+
+    def list(self, request):
+        qs = self.get_queryset()
+        return Response({"totals": _bill_totals(qs), "bills": [billing.bill_data(b) for b in qs[:200]]})
+
+    def retrieve(self, request, pk=None):
+        return Response(billing.bill_data(self.get_object()))
+
+    def create(self, request):
+        bill = billing.create(request.provider, request.data.get("order"), request.user, request.data)
+        return Response(billing.bill_data(BILL_QS.get(pk=bill.pk)), status=status.HTTP_201_CREATED)
+
+    def partial_update(self, request, pk=None):
+        return Response(billing.bill_data(billing.update(self.get_object(), request.data)))
+
+    @action(detail=True, methods=["post"])
+    def complete(self, request, pk=None):
+        return Response(billing.bill_data(billing.complete(self.get_object(), request.data)))
+
+    @action(detail=True, methods=["post"])
+    def reopen(self, request, pk=None):
+        return Response(billing.bill_data(billing.reopen(self.get_object(), request.data)))
+
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        return Response(billing.bill_data(billing.cancel(self.get_object(), request.data)))
+
+
+class MyLabBillViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
+    """The patient's own lab bills, read-only (GET /api/labs/bills/ and /api/labs/bills/<id>/)."""
+
+    permission_classes = [role_required("patient")]
+
+    def get_queryset(self):
+        return BILL_QS.filter(patient=self.request.user)
+
+    def list(self, request):
+        qs = self.get_queryset()
+        return Response({"totals": _bill_totals(qs), "bills": [billing.bill_data(b) for b in qs[:200]]})
+
+    def retrieve(self, request, pk=None):
+        return Response(billing.bill_data(self.get_object()))
+
+
+class LabDashboardView(APIView):
+    """
+    GET /api/lab/dashboard/ — the lab's numbers, from its own tables only (never invented):
+    today's work, open orders by step, average time from sample to report (last 30 days), money,
+    reports ready per day (last 14 days) and the most ordered tests this month.
+    """
+
+    permission_classes = [IsLab]
+
+    def get(self, request):
+        lab = request.provider
+        now = timezone.now()
+        today = timezone.localdate(now)
+        month_start = today.replace(day=1)
+        orders = LabOrder.objects.filter(lab=lab)
+        S = LabOrder.Status
+
+        ready_30 = orders.filter(status=S.REPORT_READY, report_ready_at__gte=now - timezone.timedelta(days=30),
+                                 sample_collected_at__isnull=False).values_list("sample_collected_at", "report_ready_at")
+        hours = [(done - taken).total_seconds() / 3600 for taken, done in ready_30]
+        days = [today - timezone.timedelta(days=n) for n in range(13, -1, -1)]
+        per_day = dict(orders.filter(status=S.REPORT_READY, report_ready_at__date__gte=days[0])
+                       .values_list("report_ready_at__date").annotate(n=Count("id")).values_list("report_ready_at__date", "n"))
+        bills = LabBill.objects.filter(lab=lab)
+        top = (LabOrderItem.objects.filter(order__lab=lab, order__created_at__date__gte=month_start)
+               .exclude(order__status=S.CANCELLED).values("name").annotate(n=Count("id")).order_by("-n", "name")[:5])
+        return Response({
+            "today": {
+                "orders": orders.filter(created_at__date=today).count(),
+                "samples": orders.filter(sample_collected_at__date=today).count(),
+                "reports": orders.filter(report_ready_at__date=today).count(),
+                "home_visits": HomeCollection.objects.filter(order__lab=lab, status=HomeCollection.Status.BOOKED,
+                                                             slot_start__date=today).count(),
+            },
+            "open": {s: orders.filter(status=s).count() for s in (S.ORDERED, S.SAMPLE_COLLECTED, S.PROCESSING)},
+            "avg_report_hours": round(sum(hours) / len(hours), 1) if hours else None,
+            "reports_counted": len(hours),
+            "money": {
+                "paid_this_month": bills.filter(status=LabBill.Status.COMPLETED, paid_on__gte=month_start)
+                                        .aggregate(t=Sum("total"))["t"] or Decimal("0"),
+                "pending": bills.filter(status=LabBill.Status.PENDING).aggregate(t=Sum("total"))["t"] or Decimal("0"),
+                # Finished orders nobody has billed yet (a reminder, not money).
+                "unbilled_orders": orders.filter(status=S.REPORT_READY)
+                                         .exclude(bills__status__in=[LabBill.Status.PENDING, LabBill.Status.COMPLETED]).count(),
+            },
+            "daily_reports": {"labels": [f"{d:%d %b}" for d in days], "values": [per_day.get(d, 0) for d in days]},
+            "top_tests": [{"name": t["name"], "count": t["n"]} for t in top],
+        })

@@ -122,13 +122,24 @@ class LabOrderSerializer(serializers.ModelSerializer):
     # Step 4: the latest home visit (booked, done or cancelled), and whether the patient may book one now.
     home_visit = serializers.SerializerMethodField()
     home_possible = serializers.SerializerMethodField()
+    bill = serializers.SerializerMethodField()  # Step 5: the live bill, for the lab and the patient
 
     class Meta:
         model = LabOrder
         fields = ["id", "lab", "patient", "source", "source_label", "ordered_by_name", "status", "status_label",
                   "sample_id", "notes", "items", "total", "collected_by_name", "verified_by_name", "report_id",
                   "cancel_reason", "can_cancel", "created_at", "sample_collected_at", "processing_at",
-                  "report_ready_at", "cancelled_at", "home_visit", "home_possible"]
+                  "report_ready_at", "cancelled_at", "home_visit", "home_possible", "bill"]
+
+    def get_bill(self, o):
+        request = self.context.get("request")
+        if not self._viewer_is_lab() and not (request and request.user.id == o.patient_id):
+            return None  # a doctor doesn't see the patient's money
+        live = [b for b in o.bills.all() if b.status != "cancelled"]
+        if not live:
+            return None
+        b = live[0]
+        return {"id": b.id, "number": b.number, "status": b.status, "status_label": b.get_status_display(), "total": b.total}
 
     def get_home_visit(self, o):
         visits = sorted(o.home_visits.all(), key=lambda v: v.created_at)

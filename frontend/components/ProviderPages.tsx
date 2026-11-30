@@ -16,6 +16,7 @@ import {
 } from "@/lib/types";
 import DashboardShell, { EmptyState, IconTile, Panel, SkeletonRows, StatCard } from "./DashboardShell";
 import Icon from "./Icons";
+import { LabDashboardBlocks } from "./LabBills";
 import PageHeader from "./PageHeader";
 import RoleGuard from "./RoleGuard";
 
@@ -63,20 +64,7 @@ export function ProviderDashboard({ kind }: { kind: ProviderKind }) {
         !error && <SkeletonRows rows={3} />
       ) : (
         <>
-          {data.reports && (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <StatCard icon="flask" tone="orange" label="Test orders to do" value={data.reports.orders_open}
-                        link={{ href: "/lab/orders", label: "Open test orders" }} />
-              <StatCard icon="pin" tone="teal" label="Home visits today" value={data.reports.home_today}
-                        link={{ href: "/lab/home", label: "See home visits" }} />
-              <StatCard icon="file" tone="rose" label="Reports uploaded this month" value={data.reports.this_month}
-                        link={{ href: "/lab/reports", label: "Upload a report" }} />
-              <StatCard icon="folder" tone="blue" label="Reports in total" value={data.reports.total}
-                        detail="Your lab's copies (deleted ones not counted)" />
-              <StatCard icon="user" tone="teal" label="Patients served" value={data.reports.patients}
-                        detail="Patients with a report from your lab" />
-            </div>
-          )}
+          {kind === "lab" && <LabDashboardBlocks />}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <StatCard icon="users" label="Employees working now" value={data.staff.active}
                       detail={data.staff.left ? `${data.staff.left} have left` : undefined}

@@ -164,6 +164,11 @@ function OrderCard({ order, viewer, onChange }: { order: LabOrder; viewer: "pati
           </p>
         </div>
       )}
+      {order.bill && viewer === "patient" && (
+        <p className="text-xs text-slate-500">
+          Bill <span className="font-mono">{order.bill.number}</span> · {fmtRupees(order.bill.total)} · {order.bill.status_label} (see My payments)
+        </p>
+      )}
       {order.notes && <p className="text-xs text-slate-500">Note: {order.notes}</p>}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       {order.can_cancel && (

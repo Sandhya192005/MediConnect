@@ -4,10 +4,13 @@ from rest_framework.routers import SimpleRouter
 from .views import (
     ConnectedLabsView,
     HomeSlotsView,
+    LabBillViewSet,
+    LabDashboardView,
     LabHomeHoursView,
     LabHomeVisitsView,
     LabOrderViewSet,
     LabTestViewSet,
+    MyLabBillViewSet,
     MyLabOrderViewSet,
     MyTrendsView,
 )
@@ -16,15 +19,18 @@ from .views import (
 lab_router = SimpleRouter()
 lab_router.register("tests", LabTestViewSet, basename="lab-test")
 lab_router.register("orders", LabOrderViewSet, basename="lab-order")
+lab_router.register("bills", LabBillViewSet, basename="lab-bill")  # Step 5
 lab_urlpatterns = [
     path("home-hours/", LabHomeHoursView.as_view(), name="lab-home-hours"),  # Step 4
     path("home-visits/", LabHomeVisitsView.as_view(), name="lab-home-visits"),
+    path("dashboard/", LabDashboardView.as_view(), name="lab-dashboard"),  # Step 5
     *lab_router.urls,
 ]
 
 # /api/labs/ — patients and doctors
 public_router = SimpleRouter()
 public_router.register("orders", MyLabOrderViewSet, basename="my-lab-order")
+public_router.register("bills", MyLabBillViewSet, basename="my-lab-bill")  # Step 5
 public_urlpatterns = [
     path("", ConnectedLabsView.as_view(), name="connected-labs"),
     path("trends/", MyTrendsView.as_view(), name="lab-trends"),

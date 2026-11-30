@@ -179,12 +179,37 @@ Owner decisions: labs and pharmacies are **their own businesses** (own sign-up; 
 - [x] Step 2 — Lab reports into the patient's medical records (below)
 - [x] Step 3 — Lab test catalog, orders, result values and trends (below)
 - [x] Step 4 — Home sample collection (below)
-- [ ] Step 5 — Lab bills and dashboard
+- [x] Step 5 — Lab bills and dashboard (below)
 - [ ] Step 6 — Pharmacy medicines, shelves and batches
 - [ ] Step 7 — Pharmacy sales, bills, expiry and low-stock alerts
 - [ ] Step 8 — Prescription fill
 - [ ] Step 9 — Medicine finder for patients
 - [ ] Step 10 — Chatbot tools for labs and pharmacies
+
+#### Step 5: lab bills and the lab dashboard (2026-11-30)
+
+Migration `labs 0003`; rules in `labs/billing.py`.
+- **Bills** follow the hospital payment-slip rules and reuse their money checks and line cleaning (`billing/services.py`):
+  - **Make bill** on an order creates a pending bill with one line per test, at the price copied onto the order.
+  - On the new **Bills** page (`/lab/bills`) the lab adds lines (e.g. Home collection), a discount and a note, then marks it **paid** with a method (cash, UPI, card, insurance, other).
+  - A paid bill is locked; **Set back to pending** needs a reason, which stays on the bill. A pending bill can be cancelled, and then a new one can be made.
+  - Numbers run per lab and year, e.g. `CD-2026-0001`, made under a lab-row lock.
+- **Database checks**: a number is unique per lab; one live (not cancelled) bill per order; amounts ≥ 0; a paid bill has a method and a date.
+  - A bill **restricts** deleting its order or lab on their own, but deleting a patient still removes their orders and bills together. `e2e_cleanup` deletes test bills first.
+- **Printing**: the API returns a bill in the same shape as a hospital slip, so the slip view prints it unchanged (`/lab/bills/<id>`, `/patient/payments/lab/<id>`).
+- **Patients**: **My payments** now has a **Lab bills** list, and each order shows its bill. Patients are notified when a bill is made and when it's paid. A doctor never sees the patient's bills.
+- **Lab dashboard** (`/api/lab/dashboard/`), counted from the lab's own rows only:
+  - orders to do (waiting for a sample / in the lab), today's samples, reports and new orders, home visits today;
+  - **average time from sample to report** (last 30 days);
+  - paid this month, waiting to be paid, finished orders not billed yet;
+  - reports ready per day (last 14 days, a `BarChart`) and the 5 most ordered tests this month.
+  - This replaces Step 2's small row of report counts.
+- **Chatbot**: the lab guide covers Bills and the dashboard; the patient guide mentions lab bills.
+- **Tests**:
+  - `labs/test_bills.py`: 5 tests, covering the default lines and the patient's view, edit / pay / reopen / cancel / new number, privacy and input checks, the database guards (including deleting a patient), and dashboard numbers from real rows.
+  - The full backend suite passes (388, 1 skipped).
+  - New e2e `lab-bills.spec.ts`: make a bill from an order, add a line and a discount, mark it paid by UPI, print it, the dashboard counts it, the patient sees it in My payments.
+  - `lab.spec.ts`, `lab-home.spec.ts` and `payments.spec.ts` still pass.
 
 #### Step 4: home sample collection (2026-11-30)
 

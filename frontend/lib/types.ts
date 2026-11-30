@@ -826,6 +826,8 @@ export type LabOrder = {
   } | null;
   /** The patient may book a home visit now (every test allows it, sample not taken, none booked). */
   home_possible: boolean;
+  /** Step 5: the order's live bill (the lab and the patient only; null for a doctor). */
+  bill: { id: number; number: string; status: "pending" | "completed"; status_label: string; total: number } | null;
 };
 
 /** A connected lab and its tests (GET /api/labs/). */
