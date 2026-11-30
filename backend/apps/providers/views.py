@@ -55,7 +55,16 @@ class ProviderOverviewView(APIView):
         by_kind = {row["kind"]: row["n"] for row in active.order_by().values("kind").annotate(n=Count("id"))}
         labels = dict(ProviderStaff.Kind.choices)
         latest = p.connection_requests.first()
+        reports = None
+        if p.kind == "lab":  # Step 2: the lab's own uploads (its copies), real counts only
+            from django.utils import timezone
+
+            mine = p.uploaded_records.filter(hidden_for_provider=False)
+            month_start = timezone.localdate().replace(day=1)
+            reports = {"total": mine.count(), "this_month": mine.filter(created_at__date__gte=month_start).count(),
+                       "patients": mine.values("patient").distinct().count()}
         return Response({
+            "reports": reports,
             "provider": ProviderSerializer(p).data,
             "connected": p.is_approved,
             "request": ProviderConnectionRequestSerializer(latest).data if latest else None,

@@ -281,6 +281,8 @@ export type MedicalRecord = {
   created_at: string;
   /** Uploaded by a hospital (2026-11-21); null = the patient uploaded it. */
   uploaded_by_hospital_name: string | null;
+  /** Uploaded by a lab (2026-11-30); null = not a lab's upload. */
+  uploaded_by_provider_name: string | null;
   /** Hospital's patient page only: whether this hospital may delete it (its own upload). */
   can_delete?: boolean;
 };
@@ -288,8 +290,8 @@ export type MedicalRecord = {
 export type RecordAccess = {
   id: number;
   viewer_name: string;
-  /** "doctor", "hospital" (a hospital account) or "admin" (the platform admin). Older entries by hospitals say "admin". */
-  viewer_role: "doctor" | "hospital" | "admin";
+  /** "doctor", "hospital" (a hospital account), "lab", "pharmacy" or "admin" (the platform admin). Older entries by hospitals say "admin". */
+  viewer_role: "doctor" | "hospital" | "lab" | "pharmacy" | "admin";
   hospital_name: string;
   record_title: string;
   action: "view_list" | "download";
@@ -707,7 +709,18 @@ export type ProviderOverview = {
   connected: boolean;
   request: ProviderConnectionRequest | null;
   staff: { active: number; left: number; monthly_salary: number; by_kind: { kind: string; label: string; count: number }[] };
+  /** Labs only (Step 2): the lab's own uploads. Null for pharmacies. */
+  reports: { total: number; this_month: number; patients: number } | null;
 };
+
+/** What a lab sees about a patient: enough to know it's the right person, never health details. */
+export type LabPatient = {
+  patient: { patient_id: string; name: string; age: number | null; gender: string };
+  records: MedicalRecord[];
+};
+
+/** One of the lab's uploads, with the patient it belongs to (GET /api/provider/reports/). */
+export type LabReport = MedicalRecord & { patient_id: string | null; patient_name: string };
 
 export type ProviderStaffMember = {
   id: number;

@@ -34,8 +34,8 @@ PURPOSE = {
     HOSPITAL: "You help a HOSPITAL account use MediConnect to run the hospital: its numbers (today's appointments, "
               "what is waiting to be assigned or answered, doctors on duty, staff and patient counts, payments) and "
               "how to do things on its pages. You only ever see this one hospital's data.",
-    LAB: "You help a LAB account use MediConnect to run the lab: its profile, its employees and its connection "
-         "with MediConnect. You only ever see this one lab's data.",
+    LAB: "You help a LAB account use MediConnect to run the lab: uploading patients' reports into their medical "
+         "records, its employees, its profile and its connection with MediConnect. You only ever see this one lab's data.",
     PHARMACY: "You help a PHARMACY (medical shop) account use MediConnect: its profile, its employees and its "
               "connection with MediConnect. You only ever see this one pharmacy's data.",
     PLATFORM: "You help the MediConnect PLATFORM ADMIN: platform totals and growth (hospitals, patients, doctors, "
@@ -66,7 +66,10 @@ GUIDE = {
 - Bills: Patient management → open a patient → Payments → New payment slip; Mark as paid when they pay.
 - Name, address, phone, departments, map pin: Hospital profile.
 - Numbers and trends: Dashboard and Reports.""",
-    LAB: """Sidebar: Dashboard · Lab profile · Employees · Settings. Test orders, patient reports, home collection and bills are coming soon.
+    LAB: """Sidebar: Dashboard · Patient reports · Employees · Lab profile · Settings. Test orders, home collection and bills are coming soon.
+- Add a report to a patient's records: Patient reports → enter the patient ID (the patient finds it on My medical records) → check the name → Upload a report (PDF, JPG or PNG; lab report, scan, X-ray or other). The patient is notified and sees "Uploaded by" your lab; their doctors and hospitals can open it too.
+- The lab sees only the reports it uploaded, never the patient's other records. Every lookup is in the patient's access history.
+- Delete removes only the lab's copy; the patient keeps theirs. Recent uploads (Patient reports page) lists every report the lab uploaded, with search.
 - Patients can't find the lab until it is connected: Dashboard → Connect with MediConnect (address and phone needed); the platform admin approves or declines with a note.
 - Name, phone, address, city and the hospital the lab belongs to: Lab profile.
 - Add, edit or mark as left: Employees → Add employee (lab technicians, phlebotomists, pathologists, receptionists, delivery, other).""",
