@@ -15,7 +15,7 @@ Feature history lives in `README.md` → Progress (keep it up to date). Machine-
 
 ## Current state
 
-Last results (2026-11-26): 345 backend tests pass (1 opt-in live browser test skipped); 47 Playwright e2e tests (22 files) pass. The OpenAI key works and is used only by the chatbot (not yet tried by hand with real replies). The scraper is rules-only.
+Last results (2026-11-30): 366 backend tests pass (1 opt-in live browser test skipped). The 47 Playwright e2e tests (22 files) last passed as a full run on 2026-11-26; since then only `auth`, `records`, `patient-management` and the new `lab.spec.ts` were rerun (all pass). The OpenAI key works and is used only by the chatbot (not yet tried by hand with real replies). The scraper is rules-only.
 
 ## Gotchas (read first)
 
@@ -29,8 +29,8 @@ Last results (2026-11-26): 345 backend tests pass (1 opt-in live browser test sk
 
 - **Never create a branch, merge, or `git push` without asking the owner first**, for each push (owner rule 2026-11-26). Commit locally, then ask; propose a branch name and wait for a yes. Only the owner merges into `main`, through pull requests (for GitHub badges).
 - New work: a new `feature_*` branch from `origin/main`, **one pull request per finished feature**. Once allowed, push it to a remote branch of the same name and give the compare link `https://github.com/Sandhya192005/MediConnect/compare/main...<branch>` (`gh` isn't installed).
-- `main` contains all earlier branches (PRs #1–#5 merged).
-- **Current branch: `feature_specialist_search`** (from `main` at `9717b7b`; the owner keeps adding to it). **Don't merge yet: more changes are coming** (owner, 2026-11-26).
+- `main` contains all earlier branches (PRs #1–#6 merged; #6 = `feature_specialist_search`).
+- **Current branch: `feature_lab_pharmacy`** (the lab & pharmacy plan, Steps 1–10; plan file in `CLAUDE.local.md`). Push this work **only to `origin/feature_lab_pharmacy`**, asking before **every** push (owner, 2026-11-30). One pull request when all steps are done.
 - `CLAUDE.md` is committed only when the owner asks.
 - GitHub Actions (`.github/workflows/tests.yml`) runs backend `pytest` on every push and on PRs to `main`. Run the full backend suite after changing `e2e_setup` too (`test_e2e_setup.py` checks its output).
 
@@ -75,14 +75,15 @@ Demo data for a project review: `manage.py demo_setup` / `demo_cleanup` (5 made-
 
 ### Roles and permissions
 
-- `accounts.User` logs in by email and has a `role`: patient / doctor / hospital / admin.
+- `accounts.User` logs in by email and has a `role`: patient / doctor / hospital / lab / pharmacy / admin.
   - `hospital` = a hospital's own account (logs in with `Hospital.email`), linked to one hospital by `staff.HospitalAdmin`. Code still uses the old "admin" names for it: `admin_hospital(user)`, `IsHospitalAdmin` (sets `request.admin_hospital`), `/api/hospital-admin/`, the `/admin/*` pages.
   - `admin` + superuser = platform admin (`is_platform_admin`, `IsPlatformAdmin`): connection approvals, departments, appointment requests, any scrape job, support inbox, analytics.
+  - `lab` / `pharmacy` (2026-11-30) = a lab's or pharmacy's own account, like a hospital: the business's email is the login, linked by `providers.ProviderAccount` to one `providers.Provider` (`kind` lab/pharmacy, `is_approved` = connected; unapproved = invisible to patients). `account_provider(user)` (None unless the role matches the business's kind), `IsProvider` / `IsLab` / `IsPharmacy` (set `request.provider`). API `/api/provider/*`, pages `/lab/*` and `/pharmacy/*` (shared components `ProviderPages.tsx`). Sign-up `POST /api/auth/register-provider/`; connection approval mirrors hospitals (`providers/platform.py`: `/api/platform/provider-requests/`, `/api/platform/connected-providers/`). Employees are `ProviderStaff` (no login; allowed kinds per business in `STAFF_KINDS_FOR`).
   - Nurses and other staff are `StaffMember` records without a login.
 - `accounts/permissions.py`: `role_required`, `IsPatient`, `IsDoctor`, `IsAdminRole`, `ReadOnlyOrAdmin` (writes: platform admin only), plus the above.
-- Login roles are strict (`LoginTab`, `fitsTab`, `tabFor` in `lib/auth.tsx`): Patient / Doctor / Hospital are role cards (`role="tab"`); the platform admin signs in through the small "Team sign-in" link. The chosen role must match `user.role` exactly, or `login()` throws `WrongRoleError` before storing tokens; the page then offers a "Log in as X" button. "Remember me" picks `localStorage` vs `sessionStorage` (`tokens.set` in `lib/api.ts`).
+- Login roles are strict (`LoginTab`, `fitsTab`, `tabFor` in `lib/auth.tsx`): Patient / Doctor / Hospital / Lab / Pharmacy are role cards (`role="tab"`); the platform admin signs in through the small "Team sign-in" link. The chosen role must match `user.role` exactly, or `login()` throws `WrongRoleError` before storing tokens; the page then offers a "Log in as X" button. "Remember me" picks `localStorage` vs `sessionStorage` (`tokens.set` in `lib/api.ts`).
 - Frontend: `RoleGuard` accepts a role, a list (`/admin` = `["hospital","admin"]`), or nothing (any logged-in user). `navFor(role, user)` in `lib/nav.ts` builds the menus; `/admin` shows the hospital overview, the platform overview, or a "not linked" message.
-- Table names are set via `db_table`: `users`, `patient_profile`, `doctor_profile`, `hospital_profile` (= `staff.HospitalAdmin`), `all_hospitals` (every hospital: map, signed-up, manual; M2M `all_hospitals_departments`), `staff_member`, `payment_slip`, `payment_item`, `hospital_patient`, `doctor_rejection`, `support_request`. Others keep Django's `app_model` names.
+- Table names are set via `db_table`: `users`, `patient_profile`, `doctor_profile`, `hospital_profile` (= `staff.HospitalAdmin`), `all_hospitals` (every hospital: map, signed-up, manual; M2M `all_hospitals_departments`), `staff_member`, `payment_slip`, `payment_item`, `hospital_patient`, `doctor_rejection`, `support_request`, `provider`, `provider_account`, `provider_connection_request`, `provider_staff`. Others keep Django's `app_model` names.
 
 ### Patients and records
 
@@ -91,6 +92,7 @@ Demo data for a project review: `manage.py demo_setup` / `demo_cleanup` (5 made-
   - `check_upload`: PDF/JPG/PNG by magic bytes, `RECORD_MAX_BYTES`.
   - `may_open_records`: **general patient ID** (owner decision): any doctor or hospital/admin account may open any patient's records by ID, no appointment needed, including unverified self-registered doctors and unconnected signed-up hospitals. Every view is logged (`log_access` → `RecordAccess`, identical repeats within a minute skipped; `viewer_role` + `staff_hospital` for the log). Only an unknown ID gives 404; lookups are throttled (scope `record_lookup`, 30/min).
   - Hospital uploads: `uploaded_by_hospital`; each side deletes only its own view (`hidden_for_patient` / `hidden_for_hospital`, `records_visible_to`, `delete_for_patient`, `delete_for_hospital`). Deleting a record deletes its file on commit.
+  - Lab uploads (2026-11-30): `uploaded_by_provider` + `hidden_for_provider`, same two-copy rule (`delete_for_provider`). **Any signed-up lab** may upload by patient ID, connected or not (owner decision). **Limited access**: a lab is not in `RECORD_VIEWER_ROLES`; `records_visible_to` gives it only its own uploads, and its lookup (`providers/records.py`, `/api/provider/patients/<id>/`) shows name, ID, age and gender only. A lab may upload lab report / scan / X-ray / other, never prescription or discharge. Logged with `log_access(place=<lab name>)`; pharmacies see no records until the prescription-fill step.
   - Patients only ever see their own records. `MedicalRecord` is intentionally not in Django admin.
 - **Treatment notes were removed on purpose** (prescriptions are uploaded as record PDFs). Don't bring them back without asking.
 - Frontend: `RecordList` **Open** fetches the file with the token (`api.fetchFile`) into an in-page viewer (PDF in a blob-URL `<iframe>`, images as `<img>`), logged like Download. Headless Chromium downloads PDFs instead, so e2e only checks the dialog + blob iframe. Patient access history is `/patient/records/access`. Doctors look patients up at `/doctor/records`; hospitals use Patient management.
@@ -123,7 +125,7 @@ Email (`emails.py` + templates), in-app `Notification`, WebSocket consumer (`/ws
 
 ### Chatbot
 
-OpenAI chat loop (`chatbot/service.py`) with tools that call our own code. **Read-only**: it never confirms, accepts, declines, cancels or deletes; `propose_booking` only returns a card, and the user's Confirm calls the normal booking API. `roles.py` maps the user to patient / doctor / hospital / platform_admin (`role_of`), each with a purpose, a how-to `GUIDE` using the real menu names (**keep it in step with `lib/nav.ts`**) and a tool list. `service.chat` offers only that role's tools, and `run_tool` refuses any other. Tools: `tools.py` (patient, doctor), `hospital_tools.py` (always `admin_hospital(user)`), `platform_tools.py` (each re-checks `is_platform_admin`). Tests use a scripted fake OpenAI and never call the real one.
+OpenAI chat loop (`chatbot/service.py`) with tools that call our own code. **Read-only**: it never confirms, accepts, declines, cancels or deletes; `propose_booking` only returns a card, and the user's Confirm calls the normal booking API. `roles.py` maps the user to patient / doctor / hospital / lab / pharmacy / platform_admin (`role_of`; lab and pharmacy have no data tools yet, only a guide), each with a purpose, a how-to `GUIDE` using the real menu names (**keep it in step with `lib/nav.ts`**) and a tool list. `service.chat` offers only that role's tools, and `run_tool` refuses any other. Tools: `tools.py` (patient, doctor), `hospital_tools.py` (always `admin_hospital(user)`), `platform_tools.py` (each re-checks `is_platform_admin`). Tests use a scripted fake OpenAI and never call the real one.
 
 ### Scraper and hospital directory
 
@@ -169,7 +171,7 @@ Node `@playwright/test` 1.49.1, separate from the Python Playwright in the scrap
 - `global-setup.ts` runs `manage.py e2e_setup` (in `doctors/management/commands/`), which resets only the `e2e.*` users, "E2E Partner Hospital" (doctor works daily 06:00–22:00, calendar wiped), "E2E Mock Website Hospital" (website `http://mockhospital/`), `E2E Signup Hospital …` and the no-show patient. Ids go to `e2e/.e2e-data.json`; read them with `e2e()` from `tests/helpers.ts`. Test logins: `CLAUDE.local.md`; hospital account `e2e.admin@…`, platform admin `e2e.platform@…`.
 - `workers: 1`: the tests share one database. Tests share the E2E patient, so use `cancelPatientBookings`, `bookAsPatient` (auto-accepts as the doctor unless `{ accept: false }` / `{ source: "hospital" }`), `patientToken` and `today()`; for "never booked here", register a fresh `e2e.new.*` patient through the API (see `records.spec.ts`). Tests that count notifications call `clearNotifications()` first.
 - No test may call a real hospital website or OpenAI (the chatbot reply is faked with `page.route`). Password tests read Mailpit's API (`/api/v1/search`, `/api/v1/message/<id>`).
-- `login()` needs a desktop viewport (it waits for the sidebar's "Log out") and picks the matching role; tests that log in by hand must pick it too, with `chooseLoginRole(page, "Patient" | "Doctor" | "Hospital" | "Admin")` from `tests/helpers.ts`. The password field is `getByLabel("Password", { exact: true })` (there's a "Show password" button). `window.confirm` dialogs must be accepted with `page.once("dialog", …)`.
+- `login()` needs a desktop viewport (it waits for the sidebar's "Log out") and picks the matching role; tests that log in by hand must pick it too, with `chooseLoginRole(page, role)` from `tests/helpers.ts`. Accounts a test creates itself pass the role: `login(page, email, password, "Lab")`. Lab tests sign up a fresh `e2e.lab.*` account each run (`lab.spec.ts`); `e2e_cleanup` removes labs/pharmacies named "E2E …" or run by an `e2e.*` account. The password field is `getByLabel("Password", { exact: true })` (there's a "Show password" button). `window.confirm` dialogs must be accepted with `page.once("dialog", …)`.
 - Selectors to keep: day buttons in `div.overflow-x-auto` and slots as `.grid button` on the doctor page; `article[aria-label=<hospital>]` cards in the "MediConnect hospitals" region; "Log out" visible on desktop and the user's email in the top bar; `data-testid="unread-count"`; `data-testid="staff-role"`; "Delete notification: <title>" buttons.
 
 ## Working rules from the project owner
