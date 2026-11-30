@@ -58,7 +58,8 @@ export const NAV: Record<Role, NavItem[]> = {
   ],
   pharmacy: [
     { label: "Dashboard", icon: "grid", href: "/pharmacy" },
-    { label: "Medicines & shelves", icon: "pill", soon: "Step 6" },
+    { label: "Medicines", icon: "pill", href: "/pharmacy/medicines" },
+    { label: "Shelves", icon: "grid", href: "/pharmacy/shelves" },
     { label: "Sales & bills", icon: "rupee", soon: "Step 7" },
     { label: "Prescriptions", icon: "file", soon: "Step 8" },
     { label: "Employees", icon: "users", href: "/pharmacy/staff" },

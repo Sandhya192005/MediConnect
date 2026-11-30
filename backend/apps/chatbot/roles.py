@@ -37,8 +37,9 @@ PURPOSE = {
     LAB: "You help a LAB account use MediConnect to run the lab: its test catalog, test orders and results, uploading "
          "patients' reports into their medical records, its employees, its profile and its connection with MediConnect. "
          "You only ever see this one lab's data.",
-    PHARMACY: "You help a PHARMACY (medical shop) account use MediConnect: its profile, its employees and its "
-              "connection with MediConnect. You only ever see this one pharmacy's data.",
+    PHARMACY: "You help a PHARMACY (medical shop) account use MediConnect: its medicines, stock batches and expiry, "
+              "where each medicine sits on the shelves, its employees, its profile and its connection with MediConnect. "
+              "You only ever see this one pharmacy's data.",
     PLATFORM: "You help the MediConnect PLATFORM ADMIN: platform totals and growth (hospitals, patients, doctors, "
               "appointments), connection requests, open support messages, appointment requests for website "
               "hospitals, and how to handle them on the platform pages.",
@@ -82,7 +83,10 @@ GUIDE = {
 - Patients can't find the lab until it is connected: Dashboard → Connect with MediConnect (address and phone needed); the platform admin approves or declines with a note.
 - Name, phone, address, city and the hospital the lab belongs to: Lab profile.
 - Add, edit or mark as left: Employees → Add employee (lab technicians, phlebotomists, pathologists, receptionists, delivery, other).""",
-    PHARMACY: """Sidebar: Dashboard · Pharmacy profile · Employees · Settings. Medicines and shelves, sales and bills, and prescriptions are coming soon.
+    PHARMACY: """Sidebar: Dashboard · Medicines · Shelves · Employees · Pharmacy profile · Settings. Sales and bills, and prescriptions are coming soon.
+- Shelves: Add rack (a name like A, and how many rows and columns of boxes). A place is written rack-row-column, e.g. A-3-2 = rack A, 3rd row from the top, 2nd box from the left. "Find a medicine on the shelves" lights up the box; click a box to see what's in it. Resize rack / Delete rack (only when empty).
+- Medicines: Add medicine (brand, generic name, strength, form, price per unit, "warn when stock is at", needs a prescription) and its place (rack, row, column). Stock → Receive stock: batch number, expiry date, units, cost and supplier. Stock counts only unexpired batches; expired units are shown separately and never count. Filters: Low stock, Expiring in 30 days, Expired stock, No place yet, Not stocked. To correct a count, type the units really left in the batch.
+- Dashboard: medicines stocked, low stock, units expiring in 30 days, expired stock.
 - Patients can't find the pharmacy until it is connected: Dashboard → Connect with MediConnect (address and phone needed); the platform admin approves or declines with a note.
 - Name, phone, address, city and the hospital the pharmacy belongs to: Pharmacy profile.
 - Add, edit or mark as left: Employees → Add employee (pharmacists, assistants, cashiers, receptionists, delivery, other).""",
