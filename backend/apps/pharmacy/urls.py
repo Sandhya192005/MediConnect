@@ -6,6 +6,7 @@ from .views import (
     FindView,
     MedicineViewSet,
     MyPharmacyBillsView,
+    PatientPrescriptionsView,
     PharmacyDashboardView,
     RackViewSet,
     SaleViewSet,
@@ -21,5 +22,6 @@ urlpatterns = [
     path("find/", FindView.as_view(), name="pharmacy-find"),
     path("dashboard/", PharmacyDashboardView.as_view(), name="pharmacy-dashboard"),
     path("my-bills/", MyPharmacyBillsView.as_view(), name="pharmacy-my-bills"),  # patients
+    path("patients/<str:patient_id>/prescriptions/", PatientPrescriptionsView.as_view(), name="pharmacy-prescriptions"),
     *router.urls,
 ]

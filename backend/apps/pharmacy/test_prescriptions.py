@@ -1,0 +1,128 @@
+"""Prescription fill (owner request 2026-11-30, lab & pharmacy Step 8)."""
+
+from datetime import timedelta
+
+import pytest
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from apps.accounts.models import PatientProfile
+from apps.providers.models import Provider, ProviderAccount
+from apps.records.models import MedicalRecord, RecordAccess
+
+from .models import Medicine, StockBatch
+
+User = get_user_model()
+PDF = b"%PDF-1.4\n% a tiny test file\n"
+
+
+@pytest.fixture(autouse=True)
+def private_media(settings, tmp_path):
+    settings.PRIVATE_MEDIA_ROOT = str(tmp_path)
+
+
+def client_for(user):
+    c = APIClient()
+    c.force_authenticate(user)
+    return c
+
+
+def make_pharmacy(name="Lake Pharmacy"):
+    p = Provider.objects.create(kind="pharmacy", name=name, city="Chennai", email=f"{name.split()[0].lower()}@x.com")
+    user = User.objects.create_user(p.email, "pw", role="pharmacy", first_name=name)
+    ProviderAccount.objects.create(user=user, provider=p)
+    return p, user
+
+
+def record(patient, title, kind="prescription", **extra):
+    return MedicalRecord.objects.create(patient=patient, title=title, record_type=kind, file=SimpleUploadedFile("p.pdf", PDF),
+                                        original_name="p.pdf", content_type="application/pdf", size=len(PDF),
+                                        uploaded_by=patient, record_date=timezone.localdate(), **extra)
+
+
+@pytest.fixture
+def world():
+    p, user = make_pharmacy()
+    patient = User.objects.create_user("nila@x.com", "pw", first_name="Nila", last_name="R")
+    profile = PatientProfile.for_user(patient)
+    profile.allergies = "Penicillin"
+    profile.save()
+    rx = record(patient, "Dr. Asha – antibiotics")
+    hidden = record(patient, "Old prescription", hidden_for_patient=True)  # the patient deleted their copy
+    scan = record(patient, "MRI brain", kind="scan")
+    azi = Medicine.objects.create(pharmacy=p, brand_name="Azithral", strength="500 mg", sale_price="25.00", prescription_required=True)
+    StockBatch.objects.create(medicine=azi, batch_no="AZ1", expiry_date=timezone.localdate() + timedelta(days=200),
+                              quantity=10, received_quantity=10, received_on=timezone.localdate())
+    return {"p": p, "user": user, "c": client_for(user), "patient": patient, "pid": profile.patient_id, "rx": rx,
+            "hidden": hidden, "scan": scan, "azi": azi}
+
+
+@pytest.mark.django_db
+def test_a_pharmacy_sees_only_the_patients_prescriptions_and_every_look_is_logged(world):
+    w = world
+    data = w["c"].get(f"/api/pharmacy/patients/{w['pid'].lower()}/prescriptions/").json()
+    assert data["patient"] == {"patient_id": w["pid"], "name": "Nila R", "age": None, "gender": ""}
+    assert [x["title"] for x in data["prescriptions"]] == ["Dr. Asha – antibiotics"]  # not the scan, not the hidden one
+    assert "Penicillin" not in str(data)  # never health details
+    # Files: the prescription opens; the scan and the hidden prescription don't.
+    assert w["c"].get(f"/api/records/{w['rx'].id}/file/").status_code == 200
+    assert w["c"].get(f"/api/records/{w['scan'].id}/file/").status_code == 404
+    assert w["c"].get(f"/api/records/{w['hidden'].id}/file/").status_code == 404
+    log = client_for(w["patient"]).get("/api/records/access-log/").json()
+    assert [(e["viewer_role"], e["hospital_name"], e["action"]) for e in log] == [
+        ("pharmacy", "Lake Pharmacy", "download"), ("pharmacy", "Lake Pharmacy", "view_list")]
+    assert w["c"].get("/api/pharmacy/patients/P000000/prescriptions/").status_code == 404
+    # The general record lookup stays closed to pharmacies; labs and patients can't use this page.
+    assert w["c"].get(f"/api/records/patients/{w['pid']}/").status_code == 403
+    assert client_for(w["patient"]).get(f"/api/pharmacy/patients/{w['pid']}/prescriptions/").status_code == 403
+
+
+@pytest.mark.django_db
+def test_filling_a_prescription_links_the_sale(world, django_capture_on_commit_callbacks):
+    w = world
+    c = w["c"]
+    body = {"items": [{"medicine": w["azi"].id, "quantity": 3}], "method": "cash"}
+    assert c.post("/api/pharmacy/sales/", body, format="json").status_code == 400  # Rx medicine, nothing linked
+    with django_capture_on_commit_callbacks(execute=True):
+        r = c.post("/api/pharmacy/sales/", {**body, "prescription": w["rx"].id}, format="json")
+    assert r.status_code == 201, r.json()
+    s = r.json()
+    # The sale is the patient's (taken from the prescription), and the bill names the prescription.
+    assert s["patient"]["patient_id"] == w["pid"] and s["prescription"] == w["rx"].id
+    assert s["notes"].startswith("Prescription: Dr. Asha – antibiotics (")
+    assert client_for(w["patient"]).get("/api/pharmacy/my-bills/").json()["sales"][0]["number"] == s["number"]
+    # The prescription now shows what this pharmacy filled.
+    filled = c.get(f"/api/pharmacy/patients/{w['pid']}/prescriptions/").json()["prescriptions"][0]["filled"]
+    assert [(f["number"], f["items"]) for f in filled] == [(s["number"], ["Azithral 500 mg (Tablet) ×3"])]
+    # Another pharmacy doesn't see this pharmacy's fills.
+    other, other_user = make_pharmacy("Other Pharmacy")
+    assert client_for(other_user).get(f"/api/pharmacy/patients/{w['pid']}/prescriptions/").json()["prescriptions"][0]["filled"] == []
+
+
+@pytest.mark.django_db
+def test_only_a_visible_prescription_of_the_same_patient_can_be_linked(world):
+    w = world
+    c = w["c"]
+    body = {"items": [{"medicine": w["azi"].id, "quantity": 1}], "method": "cash"}
+    assert c.post("/api/pharmacy/sales/", {**body, "prescription": w["scan"].id}, format="json").status_code == 400
+    assert c.post("/api/pharmacy/sales/", {**body, "prescription": w["hidden"].id}, format="json").status_code == 400
+    assert c.post("/api/pharmacy/sales/", {**body, "prescription": 999999}, format="json").status_code == 400
+    other = User.objects.create_user("o@x.com", "pw")
+    other_pid = PatientProfile.for_user(other).patient_id
+    r = c.post("/api/pharmacy/sales/", {**body, "prescription": w["rx"].id, "patient_id": other_pid}, format="json")
+    assert r.status_code == 400 and "another patient" in str(r.json())
+    # The typed note still works when there's no uploaded prescription.
+    assert c.post("/api/pharmacy/sales/", {**body, "rx_note": "Dr. Asha, paper prescription"}, format="json").status_code == 201
+
+
+@pytest.mark.django_db
+def test_labs_still_never_see_prescriptions(world):
+    w = world
+    lab = Provider.objects.create(kind="lab", name="City Lab", city="C", email="lab@x.com")
+    lu = User.objects.create_user("lab@x.com", "pw", role="lab")
+    ProviderAccount.objects.create(user=lu, provider=lab)
+    assert client_for(lu).get(f"/api/records/{w['rx'].id}/file/").status_code == 404
+    assert client_for(lu).get(f"/api/pharmacy/patients/{w['pid']}/prescriptions/").status_code == 403
+    assert not RecordAccess.objects.filter(viewer=lu).exists()

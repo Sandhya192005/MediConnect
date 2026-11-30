@@ -51,7 +51,7 @@ GUIDE = {
 - Book: Book appointment → search a specialty, symptom or hospital → pick a doctor → pick a free time → Confirm. Or ask me.
 - Doctors marked "Listed by the hospital · not bookable online" have no free slots online: open the hospital's page and press Request appointment; the hospital confirms a time, may offer another doctor of the same department, or declines with a reason.
 - Cancel or check in: My appointments.
-- Reports, scans, prescriptions: My medical records → upload a PDF, JPG or PNG; Open shows a file without downloading it. Your patient ID is on that page; doctors and hospitals use it to open your records, and every time they do it is listed in Access history.
+- Reports, scans, prescriptions: My medical records → upload a PDF, JPG or PNG (a pharmacy can then fill a prescription with your patient ID; it sees only your prescriptions); Open shows a file without downloading it. Your patient ID is on that page; doctors and hospitals use it to open your records, and every time they do it is listed in Access history.
 - Bills from hospitals, labs and pharmacies: My payments (each one can be opened and printed). A pharmacy bill appears when you give your patient ID at the counter.
 - Health details, password, notifications: Profile & settings.""",
     DOCTOR: """Sidebar: Dashboard · My hospital & profile · Duty schedule · Appointments · Patient queue · Patient records · Lab orders · Profile & settings.
@@ -83,7 +83,8 @@ GUIDE = {
 - Patients can't find the lab until it is connected: Dashboard → Connect with MediConnect (address and phone needed); the platform admin approves or declines with a note.
 - Name, phone, address, city and the hospital the lab belongs to: Lab profile.
 - Add, edit or mark as left: Employees → Add employee (lab technicians, phlebotomists, pathologists, receptionists, delivery, other).""",
-    PHARMACY: """Sidebar: Dashboard · Medicines · Shelves · Sales & bills · Employees · Pharmacy profile · Settings. Prescriptions are coming soon.
+    PHARMACY: """Sidebar: Dashboard · Medicines · Shelves · Sales & bills · Prescriptions · Employees · Pharmacy profile · Settings.
+- Prescriptions: enter the patient's ID → you see ONLY their prescriptions (never other records or health details); the patient can see each look in their access history. Open shows the file. "Fill this prescription" opens the counter with the patient and the prescription linked: Rx medicines then need no note, the bill names the prescription and appears in the patient's My payments, and the prescription shows "Filled here" with the bill number. No uploaded prescription? Sell with the written "Prescription seen" note.
 - Selling: Sales & bills → Counter → type a medicine (its shelf place and stock show) → add it, set the quantity → optional patient ID (the bill then appears in the patient's My payments) and customer name → discount → Paid by → Sell. Stock comes off the batch that expires first; expired stock is never sold, and a sale bigger than the stock is refused. Rx medicines need "Prescription seen" (doctor, date). Bill prints the bill. Cancel (with a reason) puts the units back into the same batches.
 - Every morning at 8 AM a "Stock check" notification lists what is low or out of stock, what expires within 30 and 90 days, and expired units to remove (nothing is sent when all is well).
 - Shelves: Add rack (a name like A, and how many rows and columns of boxes). A place is written rack-row-column, e.g. A-3-2 = rack A, 3rd row from the top, 2nd box from the left. "Find a medicine on the shelves" lights up the box; click a box to see what's in it. Resize rack / Delete rack (only when empty).

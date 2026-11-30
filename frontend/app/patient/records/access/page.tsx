@@ -8,21 +8,22 @@ import RoleGuard from "@/components/RoleGuard";
 import { api, errorMessage } from "@/lib/api";
 import { timeAgo, type RecordAccess } from "@/lib/types";
 
-type Who = "doctor" | "hospital" | "lab" | "admin";
+type Who = "doctor" | "hospital" | "lab" | "pharmacy" | "admin";
 type Filter = "all" | Who;
 
 /** Who looked: a doctor, a hospital account, or the MediConnect (platform) admin. Older hospital entries say "admin". */
 const whoOf = (e: RecordAccess): Who =>
   e.viewer_role === "doctor" ? "doctor"
-    : e.viewer_role === "lab" || e.viewer_role === "pharmacy" ? "lab" // labs (2026-11-30); pharmacies come later
+    : e.viewer_role === "lab" ? "lab" : e.viewer_role === "pharmacy" ? "pharmacy" // labs and pharmacies (2026-11-30)
     : e.viewer_role === "hospital" || e.hospital_name ? "hospital" : "admin";
-const ROLE_WORD: Record<Exclude<Who, "doctor">, string> = { hospital: "hospital", lab: "lab", admin: "MediConnect admin" };
+const ROLE_WORD: Record<Exclude<Who, "doctor">, string> = { hospital: "hospital", lab: "lab", pharmacy: "pharmacy", admin: "MediConnect admin" };
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: "all", label: "All" },
   { key: "doctor", label: "Doctors" },
   { key: "hospital", label: "Hospitals" },
   { key: "lab", label: "Labs" },
+  { key: "pharmacy", label: "Pharmacies" },
   { key: "admin", label: "MediConnect admin" },
 ];
 
@@ -40,8 +41,8 @@ export default function AccessHistoryPage() {
   }, []);
 
   const count = (f: Filter) => (log ?? []).filter((e) => f === "all" || whoOf(e) === f).length;
-  // The Labs and admin chips only appear if a lab or the MediConnect admin ever looked.
-  const filters = FILTERS.filter((f) => (f.key !== "admin" && f.key !== "lab") || count(f.key) > 0);
+  // The Labs, Pharmacies and admin chips only appear if one of them ever looked.
+  const filters = FILTERS.filter((f) => !["admin", "lab", "pharmacy"].includes(f.key) || count(f.key) > 0);
   const shown = (log ?? []).filter((e) => filter === "all" || whoOf(e) === filter);
 
   return (
@@ -50,7 +51,7 @@ export default function AccessHistoryPage() {
       <div className="mb-6">
         <h1 className="page-title">Access history</h1>
         <p className="page-subtitle text-sm">
-          Any doctor or hospital on MediConnect can open your records with your patient ID; a lab sees only the reports it uploaded. Every time anyone opens them, it&apos;s listed here.
+          Any doctor or hospital on MediConnect can open your records with your patient ID; a lab sees only the reports it uploaded, and a pharmacy only your prescriptions. Every time anyone opens them, it&apos;s listed here.
         </p>
       </div>
       {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}

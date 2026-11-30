@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { API, e2e, login } from "./helpers";
+import { API, e2e, login, patientToken } from "./helpers";
 
 /**
  * Labs (owner request 2026-11-30, lab & pharmacy plan Steps 1–2): a lab signs up, adds an employee, and uploads a
@@ -135,4 +135,11 @@ test("a patient books a lab test and sees the flagged result and trend", async (
   await expect(done.getByText("▲ High")).toBeVisible();
   await expect(page.getByRole("region", { name: "My results over time" })).toBeVisible();
   await expect(page.getByRole("img", { name: /Fasting glucose over time/ })).toBeVisible();
+
+  // Tidy up: the report went into the shared E2E patient's records; other tests expect none left behind.
+  const T = { Authorization: `Bearer ${await patientToken(request)}` };
+  const mine = await (await request.get(`${API}/api/records/`, { headers: T })).json();
+  for (const r of (mine.results ?? mine) as { id: number; uploaded_by_provider_name: string | null }[]) {
+    if (r.uploaded_by_provider_name === lab.name) await request.delete(`${API}/api/records/${r.id}/`, { headers: T });
+  }
 });

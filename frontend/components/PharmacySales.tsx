@@ -124,9 +124,20 @@ function Counter({ onSold }: { onSold: () => void }) {
   const [patientId, setPatientId] = useState("");
   const [customer, setCustomer] = useState("");
   const [rxNote, setRxNote] = useState("");
+  // Step 8: the prescription being filled (from Prescriptions → "Fill this prescription").
+  const [rx, setRx] = useState<{ id: number; title: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<PharmacySale | null>(null);
+
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    const id = Number(p.get("prescription"));
+    if (id) {
+      setRx({ id, title: p.get("title") ?? "Prescription" });
+      setPatientId(p.get("patient") ?? "");
+    }
+  }, []);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -154,7 +165,7 @@ function Counter({ onSold }: { onSold: () => void }) {
 
   const subtotal = lines.reduce((s, l) => s + l.price * l.quantity, 0);
   const total = Math.max(0, subtotal - (Number(discount) || 0));
-  const needsRx = lines.some((l) => l.med.prescription_required);
+  const needsRx = lines.some((l) => l.med.prescription_required) && !rx;
 
   async function sell() {
     setBusy(true);
@@ -163,7 +174,7 @@ function Counter({ onSold }: { onSold: () => void }) {
       const sale = await api<PharmacySale>("/api/pharmacy/sales/", {
         method: "POST",
         body: JSON.stringify({ items: lines.map((l) => ({ medicine: l.med.id, quantity: l.quantity })), method, discount: discount || 0,
-                               patient_id: patientId, customer_name: customer, rx_note: rxNote }),
+                               patient_id: patientId, customer_name: customer, rx_note: rxNote, ...(rx && { prescription: rx.id }) }),
       });
       setDone(sale);
       setLines([]);
@@ -171,6 +182,8 @@ function Counter({ onSold }: { onSold: () => void }) {
       setPatientId("");
       setCustomer("");
       setRxNote("");
+      setRx(null);
+      window.history.replaceState(null, "", "/pharmacy/sales");
       onSold();
     } catch (e) {
       setError(errorMessage(e));
@@ -182,6 +195,13 @@ function Counter({ onSold }: { onSold: () => void }) {
   return (
     <Panel title="Counter">
       <div className="space-y-4">
+        {rx && (
+          <p role="note" className="flex flex-wrap items-center gap-2 rounded-xl bg-indigo-50 px-4 py-2.5 text-sm text-indigo-900">
+            <Icon name="file" className="h-4 w-4" />
+            <span className="min-w-0 flex-1">Filling <span className="font-[650]">{rx.title}</span> for patient <span className="font-mono">{patientId}</span>. Rx medicines need no note.</span>
+            <button type="button" onClick={() => { setRx(null); window.history.replaceState(null, "", "/pharmacy/sales"); }} className="text-xs font-medium underline">Unlink</button>
+          </p>
+        )}
         <div className="relative">
           <input className="input rounded-xl py-2.5" placeholder="Add a medicine: type a brand or generic name" aria-label="Add a medicine"
                  value={q} onChange={(e) => setQ(e.target.value)} />

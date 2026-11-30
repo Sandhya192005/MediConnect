@@ -72,15 +72,21 @@ def sell(pharmacy: Provider, user, data) -> Sale:
         raise ValidationError({"method": "Choose how it was paid: cash, card, UPI, insurance or other."})
     lines = _lines(pharmacy, data.get("items"))
     rx_note = " ".join(str(data.get("rx_note") or "").split())[:300]
-    if any(m.prescription_required for m, _ in lines) and len(rx_note) < 3:
-        names = ", ".join(str(m) for m, _ in lines if m.prescription_required)
-        raise ValidationError({"rx_note": f"{names} needs a prescription: write whose prescription you saw (doctor, date)."})
     patient = data.get("_patient")  # found by the view from the patient ID, if one was given
+    prescription = data.get("_prescription")  # Step 8: checked by the view (the patient's, visible to pharmacies)
+    if prescription is not None:
+        if patient is not None and patient.pk != prescription.patient_id:
+            raise ValidationError({"prescription": "That prescription belongs to another patient."})
+        patient = prescription.patient
+    if any(m.prescription_required for m, _ in lines) and prescription is None and len(rx_note) < 3:
+        names = ", ".join(str(m) for m, _ in lines if m.prescription_required)
+        raise ValidationError({"rx_note": f"{names} needs a prescription: link the patient's prescription, "
+                                          "or write whose prescription you saw (doctor, date)."})
     today = timezone.localdate()
 
     with transaction.atomic():
         Provider.objects.select_for_update().get(pk=pharmacy.pk)
-        sale = Sale(pharmacy=pharmacy, patient=patient, sold_by=user, method=method, rx_note=rx_note,
+        sale = Sale(pharmacy=pharmacy, patient=patient, sold_by=user, method=method, rx_note=rx_note, prescription=prescription,
                     customer_name=" ".join(str(data.get("customer_name") or "").split())[:120],
                     notes=" ".join(str(data.get("notes") or "").split())[:300], subtotal=0, total=0)
         plan = []
@@ -157,7 +163,11 @@ def sale_data(s: Sale) -> dict:
                                for t in i.taken.all()]}
                   for i in s.items.all()],
         "subtotal": s.subtotal, "discount": s.discount, "total": s.total,
-        "notes": "; ".join(x for x in (s.rx_note and f"Prescription: {s.rx_note}", s.notes) if x),
+        "notes": "; ".join(x for x in (
+            s.prescription_id and s.prescription and f"Prescription: {s.prescription.title}"
+            + (f" ({s.prescription.record_date:%d %b %Y})" if s.prescription.record_date else ""),
+            s.rx_note and f"Prescription: {s.rx_note}", s.notes) if x),
+        "prescription": s.prescription_id,
         "method": s.method, "method_label": METHOD_LABELS.get(s.method, ""),
         "paid_on": timezone.localtime(s.sold_at).date() if paid else None,
         "reopen_reason": "", "cancel_reason": s.cancel_reason, "appointment": None, "visit": None,

@@ -36,7 +36,6 @@ const WORDS: Record<ProviderKind, { one: string; icon: string; soon: { icon: str
     one: "pharmacy",
     icon: "pill",
     soon: [
-      { icon: "file", label: "Prescriptions", step: "Step 8", text: "Open a patient's prescriptions by patient ID and mark medicines given." },
     ],
   },
 };
