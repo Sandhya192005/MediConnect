@@ -99,7 +99,8 @@ class ProviderProfileView(APIView):
             User.objects.filter(provider_account__provider=p).update(first_name=p.name[:150], phone=p.phone[:20])
             if p.is_approved and (p.name != old_name or p.city != old_city):
                 notify(superusers(), "provider_renamed", f"{p.get_kind_display()} details changed",
-                       f"{old_name}, {old_city} is now {p.name}, {p.city}.", "/admin/providers")
+                       f"{old_name}, {old_city} is now {p.name}, {p.city}.",
+                       "/admin/labs" if p.kind == "lab" else "/admin/pharmacies")
         return Response(ProviderSerializer(p).data)
 
 

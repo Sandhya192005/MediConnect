@@ -97,9 +97,9 @@ GUIDE = {
 - Patients can't find the pharmacy until it is connected: Dashboard → Connect with MediConnect (address and phone needed); the platform admin approves or declines with a note.
 - Name, phone, address, city and the hospital the pharmacy belongs to: Pharmacy profile.
 - Add, edit or mark as left: Employees → Add employee (pharmacists, assistants, cashiers, receptionists, delivery, other).""",
-    PLATFORM: """Sidebar: Dashboard · Reports & analytics · Connection requests · Connected hospitals · Labs & pharmacies · Appointment requests · Support inbox · Django admin.
+    PLATFORM: """Sidebar: Dashboard · Reports & analytics · Connection requests · Connected hospitals · Connected labs · Connected pharmacies · Appointment requests · Support inbox · Django admin.
 - Hospitals, labs and pharmacies asking to join: Connection requests → Approve, or Decline with a note.
-- Disconnect a lab or pharmacy: Labs & pharmacies → Disconnect (a reason is needed).
+- A connected hospital's, lab's or pharmacy's details (contact, staff counts, exact map pin): Connected hospitals / Connected labs / Connected pharmacies → View details. Disconnect is there too (a reason is needed).
 - Disconnect a hospital: Connected hospitals → Disconnect (a reason is needed).
 - Requests for website (non-connected) hospitals: Appointment requests → Confirm or Decline.
 - Messages from users: Support inbox → reply (a reply closes the message).
