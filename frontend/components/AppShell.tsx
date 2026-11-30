@@ -11,8 +11,13 @@ import { activeHref, matches, navFor, type NavItem } from "@/lib/nav";
 import Icon from "./Icons";
 import NotificationBell from "./NotificationBell";
 
-/** Pages without the top-bar search (owner requests 2026-11-21): My appointments, My medical records, Profile & settings. */
-const NO_SEARCH_PAGES = ["/patient/appointments", "/patient/records", "/patient/payments", "/settings"];
+/** Pages without the top-bar search (owner requests 2026-11-21): My appointments, My medical records, My profile, Settings. */
+const NO_SEARCH_PAGES = ["/patient/appointments", "/patient/records", "/patient/payments", "/patient/profile", "/settings"];
+
+/** Each role's profile page (the avatar menu's "My profile"); the platform admin has none. */
+const PROFILE_HREF: Record<string, string> = {
+  patient: "/patient/profile", doctor: "/doctor/profile", hospital: "/admin/hospital", lab: "/lab/profile", pharmacy: "/pharmacy/profile",
+};
 
 /**
  * Layout for logged-in users: a sidebar with the role's menu, a top bar with search,
@@ -207,7 +212,7 @@ function SupportInboxLink() {
   );
 }
 
-/** The avatar in the top bar (reference design): opens Profile & settings, Contact support and Log out. */
+/** The avatar in the top bar (reference design): My profile, Settings, Contact support and Log out. */
 function UserMenu({ initials, name, email }: { initials: string; name: string; email: string }) {
   const { logout, user } = useAuth();
   const router = useRouter();
@@ -248,10 +253,13 @@ function UserMenu({ initials, name, email }: { initials: string; name: string; e
       </button>
       {open && (
         <div role="menu" className="absolute right-0 z-30 mt-2 w-56 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10">
-          <Link role="menuitem" href="/settings" className={item}><Icon name="settings" className="h-4 w-4" />
-            {/* Businesses have their own profile page; their Settings is account-only (2026-11-30). */}
-            {user && ["hospital", "lab", "pharmacy"].includes(user.role) ? "Account settings" : <>Profile &amp; settings</>}
-          </Link>
+          {/* Profile = who you are; Settings = the account (owner request 2026-11-30). */}
+          {user && PROFILE_HREF[user.role] && (
+            <Link role="menuitem" href={PROFILE_HREF[user.role]} className={item}>
+              <Icon name="user" className="h-4 w-4" /> {["hospital", "lab", "pharmacy"].includes(user.role) ? `${user.role[0].toUpperCase()}${user.role.slice(1)} profile` : "My profile"}
+            </Link>
+          )}
+          <Link role="menuitem" href="/settings" className={item}><Icon name="settings" className="h-4 w-4" /> Settings</Link>
           {user?.is_platform_admin
             ? <Link role="menuitem" href="/admin/support" className={item}><Icon name="chat" className="h-4 w-4" /> Support inbox</Link>
             : <Link role="menuitem" href="/support" className={item}><Icon name="chat" className="h-4 w-4" /> Contact support</Link>}
@@ -282,7 +290,7 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
 
   // Patients (and the platform admin) search hospitals and doctors here. Doctors and hospitals get no top-bar
   // search: finding a patient by ID is the "Patient records" menu item (owner request 2026-11-21).
-  // Not on My appointments, My medical records or Profile & settings either (owner requests 2026-11-21).
+  // Not on My appointments, My medical records, My profile or Settings either (owner requests 2026-11-21).
   const showSearch = user?.role !== "doctor" && user?.role !== "hospital" && pathname !== "/doctors"
     && !NO_SEARCH_PAGES.some((p) => matches(pathname, p));
 

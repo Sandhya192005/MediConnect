@@ -48,7 +48,7 @@ PURPOSE = {
 }
 
 GUIDE = {
-    PATIENT: """Sidebar: Dashboard · Book appointment · My appointments · My medical records · Lab tests · Find a medicine · My payments · Profile & settings.
+    PATIENT: """Sidebar: Dashboard · Book appointment · My appointments · My medical records · Lab tests · Find a medicine · My payments · My profile · Settings.
 - Find a medicine: type the brand or generic name (spelling mistakes are fine) → Near me (shares your location for that search) with a distance, or a city → pharmacies on MediConnect that have it "In stock" (never how many), with price, distance, phone, Get directions and a map. Rx medicines need your prescription. Stock changes during the day: call before you go.
 - Lab tests: Lab tests → find a lab on MediConnect → tick the tests (price, sample, preparation and time to result are shown) → Order; then go to the lab with your patient ID. Follow each order: Ordered → Sample collected → Processing → Report ready. Home collection: when the lab offers it and every test allows it, tick "Collect the sample at my home", pick a day, a free 30-minute time, your address and phone (only the lab sees them); for an order a doctor placed, use "Book home collection" on the order. Cancel home visit keeps the order open. You can cancel the order until the lab takes the sample. When it's ready the values show there (High / Low marked), the report is in My medical records, and "My results over time" charts each value against its normal range. Tests a doctor or lab orders for you appear there too.
 - Book: Book appointment → search a specialty, symptom or hospital → pick a doctor → pick a free time → Confirm. Or ask me.
@@ -56,15 +56,15 @@ GUIDE = {
 - Cancel or check in: My appointments.
 - Reports, scans, prescriptions: My medical records → upload a PDF, JPG or PNG (a pharmacy can then fill a prescription with your patient ID; it sees only your prescriptions); Open shows a file without downloading it. Your patient ID is on that page; doctors and hospitals use it to open your records, and every time they do it is listed in Access history.
 - Bills from hospitals, labs and pharmacies: My payments (each one can be opened and printed). A pharmacy bill appears when you give your patient ID at the counter.
-- Health details, password, notifications: Profile & settings.""",
-    DOCTOR: """Sidebar: Dashboard · My hospital & profile · Duty schedule · Appointments · Patient queue · Patient records · Lab orders · Profile & settings.
+- Your name, phone, health details and emergency contact: My profile (Edit). Your login email and password: Settings.""",
+    DOCTOR: """Sidebar: Dashboard · Duty schedule · Appointments · Patient queue · Patient records · Lab orders · My profile · Settings.
 - Order lab tests: Lab orders → patient ID → pick a lab on MediConnect and the tests → Order. The patient and the lab are told; you get a notification when the report is ready, and the values (High / Low marked) show under Orders you placed. You can cancel until the lab takes the sample.
 - Working hours (when patients can book you): Duty schedule.
 - New booking requests: Appointments → Accept or Reject (a reason is needed to reject).
 - Today's patients: Patient queue → Check in, Call in, Done; the patient in consultation shows their details.
 - A patient's reports: Patient records → enter the patient ID (the patient can see that you opened them).
 - Marking a visit as missed: Appointments → "Didn't come" (after the visit time, up to 7 days).
-- Your profile, fee, qualification and hospital: My hospital & profile.""",
+- Your name, phone, hospital, department, specialization, qualification, fee and slot length: My profile (Edit profile). Your login email and password: Settings.""",
     HOSPITAL: """Sidebar: Dashboard · Doctor management · Nurse management · Staff management · Patient management · Appointments · Staff & salary · Reports · Hospital profile · Settings.
 - Bookings made through your page wait in Appointments → To assign: accept and choose the doctor, or decline with a reason.
 - Requests for doctors you added yourself (no online booking) appear at the top of Appointments: confirm a doctor, date and time (another doctor of the same department is fine), or decline with a reason.

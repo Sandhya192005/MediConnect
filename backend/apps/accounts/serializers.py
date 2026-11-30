@@ -143,7 +143,7 @@ HEALTH_FIELDS = [
 
 class PatientDetailsSerializer(serializers.ModelSerializer):
     """
-    A patient's own details on Profile & settings: date of birth, gender and health details.
+    A patient's own details on My profile: date of birth, gender and health details.
     Doctors and admins get the same data (read-only) when they open the patient's records.
     """
 

@@ -45,7 +45,7 @@ function missingDetails(f: Form): string {
 }
 
 /**
- * A patient's health details on Profile & settings: age (from date of birth), gender, height, weight, blood
+ * A patient's health details on My profile: age (from date of birth), gender, height, weight, blood
  * group, allergies, long-term conditions, current medicines and an emergency contact. All optional.
  * Doctors and admins see them (read-only) when they open the patient's records with the patient ID.
  */

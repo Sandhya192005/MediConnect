@@ -86,7 +86,7 @@ class PatientProfile(models.Model):
         OTHER = "other", "Other"
 
     patient_id = models.CharField(max_length=12, unique=True, editable=False)
-    # Optional details the patient fills in under Profile & settings (shown to doctors with their records).
+    # Optional details the patient fills in under My profile (shown to doctors with their records).
     date_of_birth = models.DateField(null=True, blank=True)
     gender = models.CharField(max_length=10, choices=Gender.choices, blank=True, help_text="Empty = prefer not to say")
 

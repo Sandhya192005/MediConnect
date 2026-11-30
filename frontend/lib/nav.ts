@@ -18,17 +18,19 @@ export const NAV: Record<Role, NavItem[]> = {
     { label: "Lab tests", icon: "flask", href: "/patient/lab-tests" }, // lab orders and results (2026-11-30)
     { label: "Find a medicine", icon: "pill", href: "/patient/medicines" }, // pharmacies with it in stock (Step 9)
     { label: "My payments", icon: "rupee", href: "/patient/payments" }, // payment slips from hospitals (2026-11-21)
-    { label: "Profile & settings", icon: "settings", href: "/settings" },
+    // Profile = who you are; Settings = the account (owner request 2026-11-30: no detail shown in two places).
+    { label: "My profile", icon: "user", href: "/patient/profile" },
+    { label: "Settings", icon: "settings", href: "/settings" },
   ],
   doctor: [
     { label: "Dashboard", icon: "grid", href: "/doctor" },
-    { label: "My hospital & profile", icon: "hospital", href: "/doctor/profile" },
     { label: "Duty schedule", icon: "clock", href: "/doctor/availability" },
     { label: "Appointments", icon: "calendar", href: "/doctor/appointments" },
     { label: "Patient queue", icon: "queue", href: "/doctor/queue" },
     { label: "Patient records", icon: "file", href: "/doctor/records" },
     { label: "Lab orders", icon: "flask", href: "/doctor/lab-orders" }, // 2026-11-30
-    { label: "Profile & settings", icon: "settings", href: "/settings" },
+    { label: "My profile", icon: "user", href: "/doctor/profile" }, // personal + practice details (2026-11-30)
+    { label: "Settings", icon: "settings", href: "/settings" },
   ],
   // Hospital account (role "hospital"): one hospital's staff and patients (Step 4).
   hospital: [
