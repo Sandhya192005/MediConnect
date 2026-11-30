@@ -7,7 +7,7 @@ import { dashboardFor, useAuth } from "@/lib/auth";
 
 /**
  * Only renders children for a logged-in user with the given role (or one of the given roles).
- * Without `role` (shared pages like Profile & settings), any logged-in user may see them.
+ * Without `role` (shared pages like Settings), any logged-in user may see them.
  */
 export default function RoleGuard({ role, children }: { role?: Role | Role[]; children: React.ReactNode }) {
   const { user, loading } = useAuth();

@@ -299,7 +299,7 @@ export type RecordAccess = {
   created_at: string;
 };
 
-/** A patient's details and health details: their own (Profile & settings) or, read-only, for doctors and admins. */
+/** A patient's details and health details: their own (My profile) or, read-only, for doctors and admins. */
 export type PatientDetails = {
   patient_id: string;
   date_of_birth: string | null;
