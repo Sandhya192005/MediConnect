@@ -1,0 +1,70 @@
+import { expect, test } from "@playwright/test";
+import { API, e2e, login } from "./helpers";
+
+/**
+ * Counter sales (owner request 2026-11-30, lab & pharmacy Step 7). A fresh pharmacy sells at the counter: stock
+ * comes off the batch that expires first; an Rx medicine needs the prescription note; a cancelled sale puts the
+ * stock back; the E2E patient sees the bill in My payments. `e2e_cleanup` removes the pharmacy.
+ */
+const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+
+test("a pharmacy sells at the counter, first expiry first, and the patient sees the bill", async ({ page, request }) => {
+  test.setTimeout(150_000);
+  const stamp = Date.now();
+  const shop = { email: `e2e.pharmacy.${stamp}@mediconnect.dev`, name: `E2E Sales Pharmacy ${stamp}`, password: "Shop-E2e-4821!" };
+  expect((await request.post(`${API}/api/auth/register-provider/`, { data: { kind: "pharmacy", ...shop, city: "Chennai" } })).status()).toBe(201);
+  const P = { Authorization: `Bearer ${(await (await request.post(`${API}/api/auth/login/`, { data: { email: shop.email, password: shop.password } })).json()).access}` };
+  const dolo = await (await request.post(`${API}/api/pharmacy/medicines/`, { headers: P, data: { brand_name: "Dolo", strength: "650 mg", generic_name: "Paracetamol", sale_price: "2.00" } })).json();
+  await request.post(`${API}/api/pharmacy/medicines/${dolo.id}/batches/`, { headers: P, data: { batch_no: "LATE", expiry_date: day(300), received_quantity: 20 } });
+  await request.post(`${API}/api/pharmacy/medicines/${dolo.id}/batches/`, { headers: P, data: { batch_no: "SOON", expiry_date: day(20), received_quantity: 5 } });
+  const azi = await (await request.post(`${API}/api/pharmacy/medicines/`, { headers: P, data: { brand_name: "Azithral", strength: "500 mg", sale_price: "25.00", prescription_required: true } })).json();
+  await request.post(`${API}/api/pharmacy/medicines/${azi.id}/batches/`, { headers: P, data: { batch_no: "AZ1", expiry_date: day(200), received_quantity: 6 } });
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await login(page, shop.email, shop.password, "Pharmacy");
+  await page.getByRole("link", { name: "Sales & bills", exact: true }).click();
+
+  // Sell 8 Dolo to the E2E patient by UPI.
+  await page.getByLabel("Add a medicine").fill("dolo");
+  await page.getByRole("list", { name: "Matches" }).getByRole("button", { name: /Dolo 650 mg/ }).click();
+  await page.getByLabel("Quantity of Dolo 650 mg").fill("8");
+  await page.getByLabel(/Patient ID/).fill(e2e().patient.patient_id);
+  await page.getByLabel("Paid by").selectOption("upi");
+  await page.getByRole("button", { name: "Sell · ₹16.00" }).click();
+  await expect(page.getByRole("status")).toContainText("Sold:");
+  const first = page.getByRole("listitem", { name: /Sale / }).first();
+  await expect(first).toContainText("Dolo 650 mg (Tablet) ×8");
+
+  // The bill shows which batches it took: 5 from SOON (expires first), 3 from LATE.
+  const bill = await (await request.get(`${API}/api/pharmacy/sales/?q=Dolo`, { headers: P })).json();
+  expect(bill.sales[0].items[0].batches.map((b: { batch_no: string; quantity: number }) => [b.batch_no, b.quantity])).toEqual([["SOON", 5], ["LATE", 3]]);
+
+  // An Rx medicine: Sell stays off until the prescription is noted.
+  await page.getByLabel("Add a medicine").fill("azith");
+  await page.getByRole("list", { name: "Matches" }).getByRole("button", { name: /Azithral/ }).click();
+  const sellRx = page.getByRole("button", { name: /^Sell · ₹25.00/ });
+  await expect(sellRx).toBeDisabled();
+  await page.getByLabel(/Prescription seen/).fill("Dr. Asha, Lake Hospital, 29 Nov");
+  await sellRx.click();
+  await expect(page.getByRole("status")).toContainText("₹25.00");
+
+  // Cancel the Rx sale: its unit goes back.
+  const rxSale = page.getByRole("listitem", { name: /Sale / }).filter({ hasText: "Azithral" }).first();
+  await rxSale.getByRole("button", { name: "Cancel" }).click();
+  await page.getByLabel("Reason for cancelling").fill("Billed by mistake");
+  await page.getByRole("button", { name: "Cancel sale (stock goes back)" }).click();
+  await expect(page.getByRole("listitem", { name: /Sale / }).filter({ hasText: "Azithral" }).first()).toContainText("Cancelled: Billed by mistake");
+  const aziNow = await (await request.get(`${API}/api/pharmacy/medicines/${azi.id}/`, { headers: P })).json();
+  expect(aziNow.stock).toBe(6);
+  const doloNow = await (await request.get(`${API}/api/pharmacy/medicines/${dolo.id}/`, { headers: P })).json();
+  expect(doloNow.stock).toBe(17);
+  await page.getByRole("button", { name: "Log out" }).click();
+
+  // The patient sees the Dolo bill.
+  await login(page, e2e().patient.email);
+  await page.goto("/patient/payments");
+  const mine = page.getByRole("listitem", { name: /Pharmacy bill / }).filter({ hasText: shop.name }).first();
+  await expect(mine).toContainText("₹16.00");
+  await mine.getByRole("link", { name: /Open pharmacy bill/ }).click();
+  await expect(page.getByTestId("slip-total")).toHaveText("₹16.00");
+});

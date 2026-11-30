@@ -6,6 +6,7 @@ import { EmptyState, Panel, SkeletonRows } from "@/components/DashboardShell";
 import Icon from "@/components/Icons";
 import PageHeader from "@/components/PageHeader";
 import { PatientLabBills } from "@/components/LabBills";
+import { PatientPharmacyBills } from "@/components/PharmacySales";
 import { SlipStatus } from "@/components/PaymentSlipView";
 import RoleGuard from "@/components/RoleGuard";
 import { api, errorMessage } from "@/lib/api";
@@ -26,7 +27,7 @@ export default function MyPaymentsPage() {
 
   return (
     <RoleGuard role="patient">
-      <div className="mb-6"><PageHeader icon="rupee" title="My payments" subtitle="Payment slips from your hospitals, and bills from your labs." /></div>
+      <div className="mb-6"><PageHeader icon="rupee" title="My payments" subtitle="Payment slips from your hospitals, and bills from your labs and pharmacies." /></div>
       {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
       <Panel title={`Payment slips${data ? ` (${data.slips.length})` : ""}`}>
         {data === null ? (
@@ -56,6 +57,7 @@ export default function MyPaymentsPage() {
         )}
       </Panel>
       <div className="mt-6"><PatientLabBills /></div>
+      <div className="mt-6"><PatientPharmacyBills /></div>
     </RoleGuard>
   );
 }

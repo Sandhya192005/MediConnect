@@ -36,7 +36,6 @@ const WORDS: Record<ProviderKind, { one: string; icon: string; soon: { icon: str
     one: "pharmacy",
     icon: "pill",
     soon: [
-      { icon: "rupee", label: "Sales & bills", step: "Step 7", text: "Counter sales that take stock off the shelf, with expiry alerts." },
       { icon: "file", label: "Prescriptions", step: "Step 8", text: "Open a patient's prescriptions by patient ID and mark medicines given." },
     ],
   },
@@ -161,7 +160,7 @@ function ConnectProvider({ kind, onChange }: { kind: ProviderKind; onChange: () 
               ? `You asked on ${fmtDate(req!.created_at)}. You'll get a notification when MediConnect answers.`
               : kind === "lab"
                 ? "You can manage employees and upload patients' reports now. Connect your lab so patients can find it."
-                : `You can manage your employees now. Connect your ${w.one} so patients can find it.`}
+                : "You can manage medicines, stock, sales and employees now. Connect your pharmacy so patients can find it."}
           </p>
           {(declined || disconnected) && (
             <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">

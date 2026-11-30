@@ -159,6 +159,13 @@ class BatchViewSet(mixins.UpdateModelMixin, mixins.DestroyModelMixin, viewsets.G
     def get_queryset(self):
         return StockBatch.objects.filter(medicine__pharmacy=self.request.provider).select_related("medicine")
 
+    def perform_destroy(self, batch):
+        from .models import SaleItemBatch
+
+        if SaleItemBatch.objects.filter(batch=batch).exists():
+            raise ValidationError({"detail": "This batch has been sold from, so it stays in the records. Set its units left to 0 instead."})
+        batch.delete()
+
     def get_serializer_context(self):
         ctx = super().get_serializer_context()
         if "pk" in self.kwargs:
@@ -204,4 +211,94 @@ class PharmacyDashboardView(APIView):
             "expired_units": batches.filter(expiry_date__lt=today).aggregate(n=Sum("quantity"))["n"] or 0,
             "no_place": p.medicines.filter(is_active=True, rack__isnull=True).count(),
             "racks": p.racks.count(),
+            # Step 7: paid sales (cancelled ones don't count)
+            "sales_today": self._sales(p, sold_at__date=today),
+            "sales_month": self._sales(p, sold_at__date__gte=today.replace(day=1)),
         })
+
+    @staticmethod
+    def _sales(p, **when):
+        from .models import Sale
+
+        qs = Sale.objects.filter(pharmacy=p, status=Sale.Status.COMPLETED, **when)
+        return {"count": qs.count(), "total": qs.aggregate(t=Sum("total"))["t"] or 0}
+
+
+# ---------------- Counter sales (Step 7) ----------------
+
+from django.db.models import Prefetch  # noqa: E402
+
+from apps.accounts.models import PatientProfile  # noqa: E402
+from apps.accounts.permissions import role_required  # noqa: E402
+
+from . import sales  # noqa: E402
+from .models import Sale, SaleItem  # noqa: E402
+
+SALE_QS = Sale.objects.select_related("pharmacy", "patient__patient_profile").prefetch_related(
+    Prefetch("items", queryset=SaleItem.objects.prefetch_related("taken__batch")))
+
+
+class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
+    """
+      GET  /api/pharmacy/sales/?day=YYYY-MM-DD&q=&status=    the pharmacy's sales (+ totals of what's listed)
+      POST /api/pharmacy/sales/ {items: [{medicine, quantity}], method, discount?, patient_id?, customer_name?,
+                                 rx_note? (needed for prescription medicines), notes?}
+      GET  /api/pharmacy/sales/<id>/      (the slip shape: printable)
+      POST /api/pharmacy/sales/<id>/cancel/ {reason}   puts the units back into the same batches
+    """
+
+    permission_classes = [IsPharmacy]
+
+    def get_queryset(self):
+        qs = SALE_QS.filter(pharmacy=self.request.provider)
+        p = self.request.query_params
+        if day := p.get("day"):
+            qs = qs.filter(sold_at__date=day)
+        if st := p.get("status"):
+            qs = qs.filter(status=st)
+        if q := p.get("q", "").strip():
+            qs = qs.filter(Q(number__icontains=q) | Q(customer_name__icontains=q) | Q(items__name__icontains=q)
+                           | Q(patient__patient_profile__patient_id__iexact=q)).distinct()
+        return qs
+
+    def list(self, request):
+        qs = self.get_queryset()
+        paid = qs.filter(status=Sale.Status.COMPLETED)
+        return Response({"count": qs.count(), "total": paid.aggregate(t=Sum("total"))["t"] or 0,
+                         "sales": [sales.sale_data(s) for s in qs[:200]]})
+
+    def retrieve(self, request, pk=None):
+        return Response(sales.sale_data(self.get_object()))
+
+    def create(self, request):
+        data = dict(request.data)
+        pid = str(request.data.get("patient_id") or "").strip().upper()
+        if pid:
+            profile = PatientProfile.objects.select_related("user").filter(patient_id=pid, user__is_active=True).first()
+            if profile is None:
+                raise ValidationError({"patient_id": "No patient with this ID."})
+            data["_patient"] = profile.user
+        sale = sales.sell(request.provider, request.user, data)
+        return Response(sales.sale_data(SALE_QS.get(pk=sale.pk)), status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        sale = sales.cancel(self.get_object(), request.data.get("reason"))
+        return Response(sales.sale_data(SALE_QS.get(pk=sale.pk)))
+
+
+class MyPharmacyBillsView(APIView):
+    """GET /api/pharmacy/my-bills/ (patients): sales where they gave their patient ID, read-only."""
+
+    permission_classes = [role_required("patient")]
+
+    def get(self, request):
+        qs = SALE_QS.filter(patient=request.user)
+        if pk := request.query_params.get("id"):
+            sale = qs.filter(pk=pk).first()
+            if sale is None:
+                from rest_framework.exceptions import NotFound
+
+                raise NotFound()
+            return Response(sales.sale_data(sale))
+        return Response({"sales": [sales.sale_data(s) for s in qs[:200]]})

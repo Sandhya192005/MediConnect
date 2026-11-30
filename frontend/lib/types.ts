@@ -919,4 +919,7 @@ export type FoundMedicine = {
 export type PharmacyDashboard = {
   medicines: number; low_stock: number; out_of_stock: number; expiring_batches: number; expiring_units: number;
   expired_units: number; no_place: number; racks: number;
+  /** Step 7: paid sales (cancelled ones not counted). */
+  sales_today: { count: number; total: number };
+  sales_month: { count: number; total: number };
 };

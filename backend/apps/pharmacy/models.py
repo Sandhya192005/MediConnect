@@ -10,6 +10,7 @@ A pharmacy's medicines, shelves and stock (owner request 2026-11-30, lab & pharm
   Quantities are never negative (a database check). Sales (Step 7) take from the batch that expires first.
 """
 
+from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
 
@@ -110,3 +111,78 @@ class StockBatch(models.Model):
 
     def __str__(self):
         return f"{self.medicine} · {self.batch_no} · exp {self.expiry_date} · {self.quantity}"
+
+
+# ---- Counter sales (owner request 2026-11-30, lab & pharmacy Step 7) ----
+
+class Sale(models.Model):
+    """
+    A counter sale: paid at once (method + time), numbered per pharmacy and year, e.g. "LP-2026-0001".
+    Each line remembers which batches it took (SaleItemBatch), so a cancelled sale puts the units back exactly.
+    """
+
+    class Status(models.TextChoices):
+        COMPLETED = "completed", "Paid"
+        CANCELLED = "cancelled", "Cancelled"
+
+    pharmacy = models.ForeignKey("providers.Provider", on_delete=models.CASCADE, related_name="sales")
+    number = models.CharField(max_length=30)
+    patient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name="pharmacy_sales", help_text="When the customer gave their patient ID")
+    customer_name = models.CharField(max_length=120, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.COMPLETED)
+    subtotal = models.DecimalField(max_digits=12, decimal_places=2)
+    discount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    total = models.DecimalField(max_digits=12, decimal_places=2)
+    method = models.CharField(max_length=10)  # the same choices as billing.PaymentSlip.Method
+    rx_note = models.CharField(max_length=300, blank=True,
+                               help_text="For prescription medicines: whose prescription was seen (Step 8 links the record)")
+    notes = models.CharField(max_length=300, blank=True)
+    sold_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    sold_at = models.DateTimeField(auto_now_add=True)
+    cancel_reason = models.CharField(max_length=300, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "pharmacy_sale"
+        ordering = ["-sold_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(fields=["pharmacy", "number"], name="one_sale_number_per_pharmacy"),
+            models.CheckConstraint(condition=Q(discount__gte=0) & Q(subtotal__gte=0) & Q(total__gte=0),
+                                   name="sale_amounts_not_negative"),
+            models.CheckConstraint(condition=~Q(method=""), name="sale_has_a_method"),
+        ]
+
+    def __str__(self):
+        return f"{self.number} · ₹{self.total}"
+
+
+class SaleItem(models.Model):
+    sale = models.ForeignKey(Sale, on_delete=models.CASCADE, related_name="items")
+    medicine = models.ForeignKey(Medicine, on_delete=models.SET_NULL, null=True, related_name="+")
+    name = models.CharField(max_length=200)  # copied: "Dolo 650 mg (Tablet)"
+    quantity = models.PositiveIntegerField()
+    unit_price = models.DecimalField(max_digits=9, decimal_places=2)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    prescription_required = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = "pharmacy_sale_item"
+        ordering = ["id"]
+        constraints = [models.CheckConstraint(condition=Q(quantity__gte=1) & Q(unit_price__gte=0) & Q(amount__gte=0),
+                                              name="sale_item_amounts_valid")]
+
+    def __str__(self):
+        return f"{self.name} ×{self.quantity}"
+
+
+class SaleItemBatch(models.Model):
+    """How many units of a sale line came out of which batch (first to expire first)."""
+
+    item = models.ForeignKey(SaleItem, on_delete=models.CASCADE, related_name="taken")
+    batch = models.ForeignKey(StockBatch, on_delete=models.CASCADE, related_name="+")
+    quantity = models.PositiveIntegerField()
+
+    class Meta:
+        db_table = "pharmacy_sale_item_batch"
+        constraints = [models.CheckConstraint(condition=Q(quantity__gte=1), name="sale_batch_quantity_positive")]
