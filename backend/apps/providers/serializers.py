@@ -79,12 +79,33 @@ class ProviderSerializer(serializers.ModelSerializer):
     hospital = serializers.PrimaryKeyRelatedField(queryset=Hospital.objects.filter(is_approved=True),
                                                   required=False, allow_null=True)
     hospital_name = serializers.CharField(source="hospital.name", read_only=True, default=None)
+    # The map pin (Step 9, for the medicine finder): set by the business itself, so it counts as confirmed,
+    # the same rule as a hospital's own pin. null + null removes it.
+    latitude = serializers.FloatField(required=False, allow_null=True, min_value=-90, max_value=90)
+    longitude = serializers.FloatField(required=False, allow_null=True, min_value=-180, max_value=180)
 
     class Meta:
         model = Provider
         fields = ["id", "kind", "kind_label", "name", "email", "phone", "address", "city", "hospital", "hospital_name",
-                  "is_approved", "approved_at", "created_at"]
-        read_only_fields = ["kind", "email", "is_approved", "approved_at", "created_at"]
+                  "is_approved", "approved_at", "created_at", "latitude", "longitude", "location_verified"]
+        read_only_fields = ["kind", "email", "is_approved", "approved_at", "created_at", "location_verified"]
+
+    def to_representation(self, p):
+        data = super().to_representation(p)
+        data["latitude"] = p.location.y if p.location else None
+        data["longitude"] = p.location.x if p.location else None
+        return data
+
+    def update(self, p, validated):
+        if "latitude" in validated or "longitude" in validated:
+            from django.contrib.gis.geos import Point
+
+            lat, lng = validated.pop("latitude", None), validated.pop("longitude", None)
+            if lat is None or lng is None:
+                p.location, p.location_verified = None, False
+            else:
+                p.location, p.location_verified = Point(lng, lat, srid=4326), True
+        return super().update(p, validated)
 
     def validate_name(self, value):
         value = _clean(value)
@@ -103,6 +124,9 @@ class ProviderSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         p = self.instance
+        if ("latitude" in attrs) != ("longitude" in attrs) or (
+                "latitude" in attrs and (attrs["latitude"] is None) != (attrs["longitude"] is None)):
+            raise serializers.ValidationError({"latitude": "Send both latitude and longitude, or neither."})
         # Patients rely on a connected business's address and phone (same rule as hospitals).
         if p is not None and p.is_approved:
             for key, words in (("address", "address"), ("phone", "phone number")):

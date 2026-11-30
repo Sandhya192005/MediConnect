@@ -183,8 +183,31 @@ Owner decisions: labs and pharmacies are **their own businesses** (own sign-up; 
 - [x] Step 6 — Pharmacy medicines, shelves and batches (below)
 - [x] Step 7 — Pharmacy sales, bills, expiry and low-stock alerts (below)
 - [x] Step 8 — Prescription fill (below)
-- [ ] Step 9 — Medicine finder for patients
+- [x] Step 9 — Medicine finder for patients (below)
 - [ ] Step 10 — Chatbot tools for labs and pharmacies
+
+#### Step 9: medicine finder for patients (2026-11-30)
+
+- **Find a medicine** (patients, `/patient/medicines`):
+  - The patient types a brand or generic name; spelling mistakes are fine ("paracetmol", "crocn").
+  - **Near me** shares the browser's location for that search, within 2–50 km. Or they type a **city** (no location needed).
+  - They see the connected pharmacies that have it, with **"In stock" only (never the number of units)**, the price per unit, distance, phone, **Get directions** (Google Maps, using the pin) and a **map** (the hospital map, reused).
+  - Rx medicines say "bring your prescription". The page reminds patients to call before going.
+- **How it works** (`pharmacy/finder.py`, `GET /api/pharmacies/find/?q=&lat=&lng=&radius_km=&city=`):
+  - A new Elasticsearch index **`medicines`** holds names only (brand, generic, maker; never stock), kept in sync by signals and the Celery task `index_medicine_task`; `rebuild_all` includes it.
+  - Matches allow typos, partial typing, brand ↔ generic (the generic name is indexed with each brand) and synonyms. New synonyms: paracetamol/acetaminophen, salbutamol/albuterol, adrenaline/epinephrine.
+  - **PostgreSQL decides what's there**: connected pharmacies only (unconnected ones stay invisible), active medicines, unexpired batches with units left.
+  - **PostGIS** handles distance: the input is validated, the radius is at most 50 km, results are sorted closest first, at most 50 pharmacies.
+  - If Elasticsearch is down, a plain database search is used (`degraded: true`, the page says "simple search for now").
+- **The pharmacy's map pin**: Pharmacy (and Lab) profile → **Map pin**. A pin a business sets itself counts as confirmed (`location_verified`), the same rule as hospitals. The profile API takes `latitude`/`longitude`.
+- **Fixed on the way**: creating a search index could fail with "index already exists" when a rebuild and a Celery worker created it at the same moment. `create_index` now accepts that the other process won. This was seen in `e2e_setup`.
+- The Celery worker and Beat were restarted to load the new indexing task.
+- `HospitalMap` takes `viewHref`: `null` hides "View hospital" for pharmacies.
+- **Chatbot**: the patient guide explains Find a medicine; the pharmacy guide explains the map pin.
+- **Tests**:
+  - `pharmacy/test_finder.py`: 8 tests, against real test indexes. They cover near me (closest first, radius, never counts), sold-out / expired / switched-off medicines not found, typos / brand / generic / synonym, city without location, input checks, the 50 cap, the fallback without Elasticsearch, and a pharmacy's own pin.
+  - The full backend suite passes (413, 1 skipped).
+  - New e2e `medicine-finder.spec.ts`: a connected pharmacy pins itself; the patient finds it "near me" with a typo (the browser location is faked) and by city.
 
 #### Step 8: prescription fill (2026-11-30)
 

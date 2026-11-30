@@ -1,6 +1,8 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
+import type { PinPoint } from "./PinPicker";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import {
@@ -41,6 +43,11 @@ const WORDS: Record<ProviderKind, { one: string; icon: string; soon: { icon: str
 };
 
 const cap = (w: string) => w[0].toUpperCase() + w.slice(1);
+
+const PinPicker = dynamic(() => import("./PinPicker"), {
+  ssr: false,
+  loading: () => <div className="h-[280px] animate-pulse rounded-xl bg-slate-100" />,
+});
 
 /* ---------- Dashboard ---------- */
 
@@ -213,6 +220,7 @@ export function ProviderProfilePage({ kind }: { kind: ProviderKind }) {
   const [p, setP] = useState<Provider | null>(null);
   const [hospitals, setHospitals] = useState<Hospital[]>([]);
   const [f, setF] = useState({ name: "", phone: "", address: "", city: "", hospital: "" });
+  const [pin, setPin] = useState<PinPoint | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -222,6 +230,7 @@ export function ProviderProfilePage({ kind }: { kind: ProviderKind }) {
       .then((d) => {
         setP(d);
         setF({ name: d.name, phone: d.phone, address: d.address, city: d.city, hospital: d.hospital ? String(d.hospital) : "" });
+        setPin(d.latitude != null && d.longitude != null ? { lat: d.latitude, lng: d.longitude } : null);
       })
       .catch((e) => setError(errorMessage(e)));
     api<Hospital[]>("/api/hospitals/").then(setHospitals).catch(() => {}); // connected hospitals only
@@ -239,7 +248,8 @@ export function ProviderProfilePage({ kind }: { kind: ProviderKind }) {
     try {
       const d = await api<Provider>("/api/provider/profile/", {
         method: "PATCH",
-        body: JSON.stringify({ ...f, hospital: f.hospital ? Number(f.hospital) : null }),
+        body: JSON.stringify({ ...f, hospital: f.hospital ? Number(f.hospital) : null,
+                               latitude: pin ? pin.lat : null, longitude: pin ? pin.lng : null }),
       });
       setP(d);
       setSaved(true);
@@ -285,6 +295,16 @@ export function ProviderProfilePage({ kind }: { kind: ProviderKind }) {
               </select>
               <span className="mt-1 block text-xs font-normal text-slate-500">Only hospitals connected with MediConnect are listed.</span>
             </label>
+            <div className="sm:col-span-2">
+              <p className="text-sm font-medium text-slate-700">Map pin</p>
+              <p className="mb-2 text-xs text-slate-500">
+                Click your shop&apos;s door on the map, then Save. {kind === "pharmacy"
+                  ? "Patients searching for a medicine near them find you by this pin."
+                  : "Patients see it for directions."}
+                {pin && <> · <button type="button" onClick={() => { setPin(null); setSaved(false); }} className="font-medium text-red-700 underline">Remove pin</button></>}
+              </p>
+              <PinPicker pin={pin} onPick={(p) => { setPin(p); setSaved(false); }} height={280} />
+            </div>
             <p className="text-xs text-slate-500 sm:col-span-2">
               Login email: <span className="font-[650] text-slate-700">{p.email}</span> · Status:{" "}
               <span className="font-[650] text-slate-700">{p.is_approved ? "Connected with MediConnect" : "Not connected yet"}</span>

@@ -16,6 +16,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { label: "My appointments", icon: "calendar", href: "/patient/appointments" },
     { label: "My medical records", icon: "folder", href: "/patient/records" },
     { label: "Lab tests", icon: "flask", href: "/patient/lab-tests" }, // lab orders and results (2026-11-30)
+    { label: "Find a medicine", icon: "pill", href: "/patient/medicines" }, // pharmacies with it in stock (Step 9)
     { label: "My payments", icon: "rupee", href: "/patient/payments" }, // payment slips from hospitals (2026-11-21)
     { label: "Profile & settings", icon: "settings", href: "/settings" },
   ],

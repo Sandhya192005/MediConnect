@@ -30,5 +30,11 @@ def index_hospitals_bulk_task(hospital_ids: list[int]):
 
 
 @shared_task(**RETRY)
+def index_medicine_task(medicine_id: int):
+    """A pharmacy's medicine changed (lab & pharmacy Step 9)."""
+    documents.index_medicine(medicine_id)
+
+
+@shared_task(**RETRY)
 def delete_doc_task(kind: str, doc_id: int):
     documents.delete_doc(kind, doc_id)

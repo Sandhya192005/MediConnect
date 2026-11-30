@@ -77,3 +77,17 @@ def department_saved(sender, instance, created, **kwargs):
         _later(tasks.index_doctor_task, doctor_id)
     for hospital_id in instance.hospitals.values_list("id", flat=True):
         _later(tasks.index_hospital_task, hospital_id, False)
+
+
+# Pharmacy medicines (lab & pharmacy Step 9): names for the medicine finder.
+from apps.pharmacy.models import Medicine  # noqa: E402
+
+
+@receiver(post_save, sender=Medicine)
+def medicine_saved(sender, instance, **kwargs):
+    _later(tasks.index_medicine_task, instance.id)
+
+
+@receiver(post_delete, sender=Medicine)
+def medicine_deleted(sender, instance, **kwargs):
+    _later(tasks.delete_doc_task, "medicines", instance.id)
