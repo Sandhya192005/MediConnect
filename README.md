@@ -177,7 +177,7 @@ Owner decisions: labs and pharmacies are **their own businesses** (own sign-up; 
 
 - [x] Step 1 — Roles and accounts (below)
 - [x] Step 2 — Lab reports into the patient's medical records (below)
-- [ ] Step 3 — Lab test catalog, orders, result values and trends
+- [x] Step 3 — Lab test catalog, orders, result values and trends (below)
 - [ ] Step 4 — Home sample collection
 - [ ] Step 5 — Lab bills and dashboard
 - [ ] Step 6 — Pharmacy medicines, shelves and batches
@@ -185,6 +185,44 @@ Owner decisions: labs and pharmacies are **their own businesses** (own sign-up; 
 - [ ] Step 8 — Prescription fill
 - [ ] Step 9 — Medicine finder for patients
 - [ ] Step 10 — Chatbot tools for labs and pharmacies
+
+#### Step 3: lab test catalog, orders, results and trends (2026-11-30)
+
+New app `labs` (migration `labs 0001`; rules in `labs/services.py`):
+- **Test catalog** (`/lab/tests`):
+  - Each test has a name, code, sample type, price, hours to result, preparation (shown to patients) and a "taking orders" switch.
+  - Each test lists the **values it measures**, each with a unit and a normal range.
+  - Database checks: a name is unique per lab, the price is ≥ 0, and a range's low limit is not above its high limit.
+- **Orders** come from three places:
+  - A **patient** books at a lab (Lab tests page).
+  - A **doctor** orders for a patient ID (Lab orders page).
+  - The lab adds a **walk-in** by patient ID (logged in the patient's access history, as in Step 2).
+  - Patients and doctors see only **connected** labs, the same rule as hospitals. An unconnected lab can still take walk-ins.
+- **Steps**: Ordered → Sample collected → Processing → Report ready.
+  - Each step locks the order row, so two clicks can't both move it.
+  - Collecting a sample gives it a sample ID, e.g. `CD-261130-003`: the lab's initials, the date and a running number. Numbers are made under a lab-row lock, and the database makes them unique per lab.
+  - The lab can record who collected the sample and who checked the report (its own current employees only).
+  - **Report ready** needs the report file. It goes into the patient's medical records (Step 2), and the patient and the ordering doctor are told.
+  - **Cancel**: the patient or doctor can cancel until the sample is taken; after that only the lab can, and it must give a reason the patient sees.
+- **Results**:
+  - The lab enters values per test. Each value copies its unit and normal range from the catalog at that moment, so later catalog edits never change old results.
+  - Each value is marked **Low / Normal / High**.
+  - Patients and doctors see the values only once the report is ready. High and Low are written out in words, not shown by colour alone.
+- **Trends**: Lab tests → "My results over time" shows each value over time, with the normal range as a shaded band (new `TrendChart` in `components/Charts.tsx`, built with the dataviz guidance).
+- **Menus**:
+  - Lab: Test orders, Test catalog.
+  - Patient: Lab tests.
+  - Doctor: Lab orders.
+  - The lab dashboard shows "Test orders to do".
+  - The chatbot guides cover all of these.
+- **API**:
+  - The lab's side: `/api/lab/tests/`, `/api/lab/orders/` (+ `collect/`, `process/`, `results/`, `ready/`, `cancel/`).
+  - Patients and doctors: `/api/labs/` (connected labs and their tests), `/api/labs/orders/` (+ `cancel/`), `/api/labs/trends/`.
+- `e2e_cleanup` deletes a test lab's orders first. A lab's orders protect it from deletion, because they are patients' history.
+- **Tests**:
+  - `labs/tests.py`: 9 tests, covering the whole journey, a doctor's order, walk-ins, the order rules, cancelling, checks on result input, sample ID uniqueness and trends.
+  - The full backend suite passes (375, 1 skipped).
+  - e2e `lab.spec.ts` now has 2 tests. The new one: the lab adds a test, the patient books it, the lab takes it to "Report ready", and the patient sees "▲ High" and the chart.
 
 #### Step 2: lab reports into the patient's medical records (2026-11-30)
 
