@@ -60,7 +60,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { label: "Dashboard", icon: "grid", href: "/pharmacy" },
     { label: "Medicines", icon: "pill", href: "/pharmacy/medicines" },
     { label: "Shelves", icon: "grid", href: "/pharmacy/shelves" },
-    { label: "Sales & bills", icon: "rupee", soon: "Step 7" },
+    { label: "Sales & bills", icon: "rupee", href: "/pharmacy/sales" },
     { label: "Prescriptions", icon: "file", soon: "Step 8" },
     { label: "Employees", icon: "users", href: "/pharmacy/staff" },
     { label: "Pharmacy profile", icon: "pill", href: "/pharmacy/profile" },

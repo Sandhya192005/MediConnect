@@ -181,10 +181,38 @@ Owner decisions: labs and pharmacies are **their own businesses** (own sign-up; 
 - [x] Step 4 — Home sample collection (below)
 - [x] Step 5 — Lab bills and dashboard (below)
 - [x] Step 6 — Pharmacy medicines, shelves and batches (below)
-- [ ] Step 7 — Pharmacy sales, bills, expiry and low-stock alerts
+- [x] Step 7 — Pharmacy sales, bills, expiry and low-stock alerts (below)
 - [ ] Step 8 — Prescription fill
 - [ ] Step 9 — Medicine finder for patients
 - [ ] Step 10 — Chatbot tools for labs and pharmacies
+
+#### Step 7: counter sales, bills and daily stock alerts (2026-11-30)
+
+Migration `pharmacy 0002`; rules in `pharmacy/sales.py`.
+- **The counter** (Sales & bills, `/pharmacy/sales`):
+  - Type a medicine: the matches show their shelf place and stock. Add it and set the quantity.
+  - Optionally give a **patient ID**, so the bill also appears in the patient's **My payments**, and/or a customer name.
+  - Then a discount, the payment method, and **Sell**.
+  - Prescription (**Rx**) medicines need "**Prescription seen**" (doctor, date); the Sell button stays off until it's filled. Step 8 will link the patient's uploaded prescription.
+  - Every sale prints as a bill (the slip view).
+  - **Cancel** needs a reason and puts the units back.
+- **First-expiry-first-out**:
+  - A sale takes units from the unexpired batch that expires soonest, then the next. **Expired stock is never sold.** A sale bigger than the unexpired stock is refused, and nothing is taken.
+  - Each line remembers which batches it used (`SaleItemBatch`), so cancelling puts the units back into exactly those batches. A batch that has been sold from can't be deleted.
+- **Integrity in PostgreSQL**, as for appointments: one transaction per sale, the pharmacy row locked (one bill number at a time, e.g. `LP-2026-0001`), and every batch it touches locked (`select_for_update`). A batch's quantity can never go below zero (a database check).
+  - A test runs two real threads that sell the last 3 units at the same moment: one sale goes through, the other is refused, and stock ends at 0.
+- **Daily stock alerts** (`pharmacy.tasks.stock_alerts`, Celery Beat at **08:00** every day):
+  - One "Stock check" notification per pharmacy account: what is low or out of stock (by name), batches expiring within 30 days and within 90 days, and expired units to take off the shelf.
+  - Nothing is sent when all is well.
+  - The worker and Beat were restarted to load it.
+- **Patients**: My payments has a **Pharmacy bills** list (when they gave their patient ID), and they get a "Pharmacy bill" notification.
+- **Pharmacy dashboard**: sales today and this month (cancelled sales not counted).
+- **Fixed on the way**: picking a medicine at the counter could wipe what was typed next, while its price was loading.
+- **API**: `/api/pharmacy/sales/` (+ `cancel/`), `/api/pharmacy/my-bills/` (patients).
+- **Tests**:
+  - `pharmacy/test_sales.py`: 7 tests, covering first-expiry-first-out with expired stock left untouched, cancel restoring the same batches, the Rx note and the patient's bill, sale rules and privacy, the database's below-zero guard, the two-thread race, and the daily alert text (and silence when all is well).
+  - The full backend suite passes (401, 1 skipped).
+  - New e2e `pharmacy-sales.spec.ts`: sell 8 (5 from the batch expiring first + 3 from the next), the Rx sale waits for the note, cancel restores stock, the patient sees and opens the bill. `pharmacy.spec.ts` still passes.
 
 #### Step 6: pharmacy medicines, shelves and stock batches (2026-11-30)
 

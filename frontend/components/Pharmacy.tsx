@@ -17,6 +17,8 @@ import {
 import { EmptyState, IconTile, Panel, SkeletonRows, StatCard } from "./DashboardShell";
 import Icon from "./Icons";
 import PageHeader from "./PageHeader";
+import PlaceBadge from "./PlaceBadge";
+import { PharmacySalesCards } from "./PharmacySales";
 import RoleGuard from "./RoleGuard";
 
 /**
@@ -25,17 +27,6 @@ import RoleGuard from "./RoleGuard";
  */
 
 const label = "block text-sm font-medium text-slate-700";
-
-/** "A-3-2" as a small badge (or "No place" in grey). */
-export function PlaceBadge({ place }: { place: string }) {
-  return place ? (
-    <span className="inline-flex items-center gap-1 rounded-md bg-teal-50 px-2 py-0.5 font-mono text-xs font-[650] text-teal-700" title="Rack-row-column">
-      <Icon name="pin" className="h-3 w-3" /> {place}
-    </span>
-  ) : (
-    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-500">No place</span>
-  );
-}
 
 /* ---------- Medicines ---------- */
 
@@ -278,7 +269,7 @@ function Batches({ med, onChange }: { med: Medicine; onChange: () => void }) {
               ))}
             </tbody>
           </table>
-          <p className="mt-1 text-xs text-slate-400">Correct a count by typing the units really left (for example after a stock check). Sales take stock off automatically (next step).</p>
+          <p className="mt-1 text-xs text-slate-400">Correct a count by typing the units really left (for example after a stock check). Sales take stock off automatically, from the batch that expires first.</p>
         </div>
       )}
       <form onSubmit={receive} aria-label={`Receive stock of ${med.brand_name}`} className="grid gap-2 sm:grid-cols-6">
@@ -486,6 +477,8 @@ export function PharmacyDashboardBlocks() {
   }, []);
   if (!d) return <SkeletonRows rows={2} />;
   return (
+    <>
+    <PharmacySalesCards today={d.sales_today} month={d.sales_month} />
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <StatCard icon="pill" tone="teal" label="Medicines stocked" value={d.medicines}
                 detail={d.no_place ? `${d.no_place} without a shelf place` : `On ${d.racks} rack${d.racks === 1 ? "" : "s"}`}
@@ -495,5 +488,6 @@ export function PharmacyDashboardBlocks() {
       <StatCard icon="clock" tone="indigo" label="Expiring in 30 days" value={`${d.expiring_units} units`} detail={`${d.expiring_batches} batch${d.expiring_batches === 1 ? "" : "es"}`} />
       <StatCard icon="siren" tone="rose" label="Expired stock" value={`${d.expired_units} units`} detail="Take off the shelf; never sold" />
     </div>
+    </>
   );
 }
