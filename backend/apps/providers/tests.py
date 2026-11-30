@@ -249,12 +249,13 @@ def test_database_checks_on_employees():
 
 
 @pytest.mark.django_db
-def test_chatbot_gives_labs_and_pharmacies_their_own_role_without_data_tools():
+def test_chatbot_gives_labs_and_pharmacies_their_own_role_and_tools():
     _, lab_user = make("lab")
     _, pharmacy_user = make("pharmacy", "Lake Pharmacy")
     assert (roles.role_of(lab_user), roles.role_of(pharmacy_user)) == ("lab", "pharmacy")
-    assert roles.tools_for("lab") == [] and roles.tools_for("pharmacy") == []  # never the patient's tools
-    assert "never guess a number" in roles.role_prompt("lab")
+    # Their own read-only tools since Step 10, never the patient's.
+    assert all(t.startswith("lab_") for t in roles.tools_for("lab"))
+    assert "find_on_shelf" in roles.tools_for("pharmacy") and "search_doctors" not in roles.tools_for("pharmacy")
 
 
 @pytest.mark.django_db

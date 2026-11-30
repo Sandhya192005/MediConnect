@@ -184,7 +184,36 @@ Owner decisions: labs and pharmacies are **their own businesses** (own sign-up; 
 - [x] Step 7 — Pharmacy sales, bills, expiry and low-stock alerts (below)
 - [x] Step 8 — Prescription fill (below)
 - [x] Step 9 — Medicine finder for patients (below)
-- [ ] Step 10 — Chatbot tools for labs and pharmacies
+- [x] Step 10 — Chatbot tools for labs and pharmacies (below)
+
+#### Step 10: chatbot tools for labs and pharmacies (2026-11-30)
+
+- The assistant now answers a lab's and a pharmacy's own questions from their data. It is **read-only**, like every chatbot tool: it never sells, cancels, uploads or changes anything.
+  - **Lab** (`chatbot/lab_tools.py`):
+    - `lab_summary`: orders to do by step, today's work, average time to report, money;
+    - `lab_orders`: open orders or one status;
+    - `lab_home_visits`: a day's visits;
+    - `lab_tests_catalog`: tests, prices, values and normal ranges;
+    - `lab_bills`: unpaid and paid this month.
+  - **Pharmacy** (`chatbot/pharmacy_tools.py`):
+    - `pharmacy_summary`;
+    - `find_on_shelf`: "where is Dolo 650?" → `A-3-2`, with units in stock and the next expiry;
+    - `low_stock`;
+    - `expiring_stock`: within N days, at most 180, plus expired units;
+    - `pharmacy_sales`: a day's bills, total, payment methods, most sold.
+- **Same numbers as the pages**: the dashboards' counting moved into `labs.views.lab_dashboard()` and `pharmacy.views.pharmacy_dashboard()`, which both the pages and the chat use.
+- **Own data only**: each tool re-checks the account's own lab or pharmacy, and `run_tool` refuses any tool outside the role's list. A lab can't use pharmacy tools, and patients can't use either.
+- **Nothing private goes to the chat**: chat messages go to OpenAI, so the tools never send a patient's address, phone, health details or files. Names, patient IDs, tests and statuses only.
+- **Fixed on the way**:
+  - Since Step 1, the chat window treated lab and pharmacy accounts as patients: patient intro, patient example questions and the "Share my location" option. It now has its own intro, subtitle, placeholder and example questions for each ("Where is Dolo 650?", "Which bills are unpaid?").
+  - Normal ranges in the chat said "70.000–100.000"; they now say "70–100".
+- **Tests**:
+  - `chatbot/test_provider_tools.py`: 3 tests, covering each tool against real rows, nothing private in the results, another lab or pharmacy seeing only its own, and each role limited to its own tools.
+  - `providers/tests.py` was updated (labs and pharmacies now have tools).
+  - The full backend suite passes (416, 1 skipped).
+  - e2e `pharmacy.spec.ts` checks the pharmacy's assistant shows its own example questions. `chatbot.spec.ts` still passes.
+
+**The lab and pharmacy plan is complete (Steps 1–10).**
 
 #### Step 9: medicine finder for patients (2026-11-30)
 
