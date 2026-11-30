@@ -4,6 +4,7 @@ Connecting a signed-up hospital with MediConnect (owner request 2026-11-18).
 Hospital side (its admins):  GET/POST /api/hospital-admin/connection/
 Platform side (superuser):   GET /api/platform/connection-requests/?status=pending
                              GET /api/platform/connected-hospitals/?q=  (connected hospitals, 2026-11-20)
+                             GET /api/platform/connected-hospitals/<id>/  (one hospital's profile, 2026-11-30)
                              POST /api/platform/connected-hospitals/<id>/disconnect/ {note}
                              POST /api/platform/connection-requests/<id>/approve/ {note}
                              POST /api/platform/connection-requests/<id>/decline/ {note}
@@ -168,6 +169,49 @@ class ConnectedHospitalSerializer(serializers.ModelSerializer):
         return h.location is not None
 
 
+def hospital_detail(h: Hospital) -> dict:
+    """
+    One connected hospital as the platform admin sees it (owner request 2026-11-30): its contact details and exact
+    map pin as the hospital registered them, departments, and real counts from its own records. Counts only:
+    never salaries, staff phone numbers or patients' details.
+    """
+    from django.db.models import Count
+
+    from apps.doctors.models import DoctorProfile
+    from apps.providers.models import Provider
+    from apps.staff.models import StaffMember
+    from apps.staff.views import hospital_patients
+
+    working = StaffMember.objects.filter(hospital=h).active()
+    kinds = dict(StaffMember.Kind.choices)
+    by_kind = {r["kind"]: r["n"] for r in working.order_by().values("kind").annotate(n=Count("id"))}
+    accounts = DoctorProfile.objects.filter(hospital=h, is_active=True).select_related("user", "hospital")
+    loc = h.location
+    return {
+        "id": h.id, "name": h.name, "email": h.email, "phone": h.phone, "website": h.website,
+        "address": h.address, "city": h.city, "state": h.state, "source": h.source,
+        "latitude": loc.y if loc else None, "longitude": loc.x if loc else None, "location_verified": h.location_verified,
+        "connected": h.is_approved, "approved_at": h.approved_at, "approved_at_estimated": h.approved_at_estimated,
+        "account_emails": [a.user.email for a in h.admins.select_related("user")],
+        "departments": sorted(d.name for d in h.departments.all()),
+        "staff": {
+            "doctors": by_kind.get(StaffMember.Kind.DOCTOR, 0),
+            "nurses": by_kind.get(StaffMember.Kind.NURSE, 0),
+            "other": sum(n for k, n in by_kind.items() if k not in (StaffMember.Kind.DOCTOR, StaffMember.Kind.NURSE)),
+            "other_by_role": [{"role": kinds[k], "count": n} for k, n in sorted(by_kind.items())
+                              if k not in (StaffMember.Kind.DOCTOR, StaffMember.Kind.NURSE)],
+        },
+        "doctor_accounts": accounts.count(),
+        "bookable_online": sum(1 for d in accounts if d.is_bookable),
+        "patients": hospital_patients(h).count(),
+        "providers": [{"name": p.name, "kind": p.get_kind_display(), "connected": p.is_approved}
+                      for p in Provider.objects.filter(hospital=h).order_by("kind", "name")],
+        "history": [{"status": r.get_status_display(), "message": r.message, "note": r.admin_note,
+                     "asked": r.created_at, "decided": r.decided_at}
+                    for r in h.connection_requests.order_by("-created_at")[:5]],
+    }
+
+
 class ConnectedHospitalViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     """
     The platform admin's list of connected hospitals (the ones patients can see and book), with Disconnect
@@ -187,6 +231,10 @@ class ConnectedHospitalViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         if q := self.request.query_params.get("q", "").strip():
             qs = qs.filter(Q(name__icontains=q) | Q(city__icontains=q))
         return qs
+
+    def retrieve(self, request, pk=None):
+        """GET /api/platform/connected-hospitals/<id>/ — the hospital's profile, staff counts and exact pin."""
+        return Response(hospital_detail(get_object_or_404(Hospital.objects.prefetch_related("departments"), pk=pk, is_approved=True)))
 
     @action(detail=True, methods=["post"])
     def disconnect(self, request, pk=None):

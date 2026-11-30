@@ -101,7 +101,8 @@ function HospitalCard({ h, onDisconnected }: { h: ConnectedHospital; onDisconnec
       <div className="flex flex-wrap items-start gap-4">
         <IconTile icon="hospital" tone="indigo" size="sm" />
         <div className="min-w-0 flex-1">
-          <p className="font-[650] text-[#00295c]">{h.name}</p>
+          {/* Opens the hospital's profile with its staff counts and exact pin (owner request 2026-11-30). */}
+          <Link href={`/admin/hospitals/${h.id}`} className="font-[650] text-[#00295c] hover:underline">{h.name}</Link>
           <p className="text-sm text-slate-600">{[h.address, h.city].filter(Boolean).join(", ") || "No address"}{h.phone && ` · ${h.phone}`}</p>
           <p className="mt-1 text-xs text-slate-500">
             {h.account_emails.length ? `Hospital account: ${h.account_emails.join(", ")}` : "No hospital account (added before sign-ups)"}
@@ -111,7 +112,10 @@ function HospitalCard({ h, onDisconnected }: { h: ConnectedHospital; onDisconnec
           </p>
         </div>
         {!open && (
-          <button onClick={() => setOpen(true)} className="btn-outline px-4 py-2 text-sm text-red-700">Disconnect</button>
+          <div className="flex flex-wrap gap-2">
+            <Link href={`/admin/hospitals/${h.id}`} className="btn-solid px-4 py-2 text-sm" aria-label={`View ${h.name}`}>View details</Link>
+            <button onClick={() => setOpen(true)} className="btn-outline px-4 py-2 text-sm text-red-700">Disconnect</button>
+          </div>
         )}
       </div>
       {open && (
