@@ -100,6 +100,15 @@ test("a signed-up hospital asks to connect; the platform admin declines, approve
   const connected = page.getByRole("listitem", { name });
   await expect(connected).toContainText(`Hospital account: ${email}`);
   await expect(page.getByRole("button", { name: "Add hospital" })).toHaveCount(0); // the old form is gone
+
+  // View details (2026-11-30): the hospital's profile, staff counts and pin, then back to the list.
+  await connected.getByRole("link", { name: `View ${name}` }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Contact" })).toContainText(email);
+  await expect(page.getByRole("region", { name: /^Staff working now/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Location" })).toBeVisible();
+  await page.getByRole("link", { name: "Connected hospitals" }).first().click();
+  await page.getByLabel("Search connected hospitals").fill(name);
   await connected.getByRole("button", { name: "Disconnect" }).click();
   await connected.getByLabel(/Reason/).fill("Licence expired.");
   await connected.getByRole("button", { name: `Disconnect ${name}` }).click();
