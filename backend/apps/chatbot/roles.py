@@ -14,6 +14,7 @@ Every tool is READ-ONLY (owner decision 2026-11-26). The only exception in spiri
 from apps.accounts.permissions import admin_hospital, is_platform_admin
 
 PATIENT, DOCTOR, HOSPITAL, PLATFORM = "patient", "doctor", "hospital", "platform_admin"
+LAB, PHARMACY = "lab", "pharmacy"  # 2026-11-30: no data tools yet (they get the "no data yet" note)
 
 TOOLS = {
     PATIENT: ["search_doctors", "get_available_slots", "find_hospitals", "my_appointments", "propose_booking",
@@ -33,6 +34,10 @@ PURPOSE = {
     HOSPITAL: "You help a HOSPITAL account use MediConnect to run the hospital: its numbers (today's appointments, "
               "what is waiting to be assigned or answered, doctors on duty, staff and patient counts, payments) and "
               "how to do things on its pages. You only ever see this one hospital's data.",
+    LAB: "You help a LAB account use MediConnect to run the lab: its profile, its employees and its connection "
+         "with MediConnect. You only ever see this one lab's data.",
+    PHARMACY: "You help a PHARMACY (medical shop) account use MediConnect: its profile, its employees and its "
+              "connection with MediConnect. You only ever see this one pharmacy's data.",
     PLATFORM: "You help the MediConnect PLATFORM ADMIN: platform totals and growth (hospitals, patients, doctors, "
               "appointments), connection requests, open support messages, appointment requests for website "
               "hospitals, and how to handle them on the platform pages.",
@@ -61,8 +66,17 @@ GUIDE = {
 - Bills: Patient management → open a patient → Payments → New payment slip; Mark as paid when they pay.
 - Name, address, phone, departments, map pin: Hospital profile.
 - Numbers and trends: Dashboard and Reports.""",
-    PLATFORM: """Sidebar: Dashboard · Reports & analytics · Connection requests · Connected hospitals · Appointment requests · Support inbox · Django admin.
-- Hospitals asking to join: Connection requests → Approve, or Decline with a note.
+    LAB: """Sidebar: Dashboard · Lab profile · Employees · Settings. Test orders, patient reports, home collection and bills are coming soon.
+- Patients can't find the lab until it is connected: Dashboard → Connect with MediConnect (address and phone needed); the platform admin approves or declines with a note.
+- Name, phone, address, city and the hospital the lab belongs to: Lab profile.
+- Add, edit or mark as left: Employees → Add employee (lab technicians, phlebotomists, pathologists, receptionists, delivery, other).""",
+    PHARMACY: """Sidebar: Dashboard · Pharmacy profile · Employees · Settings. Medicines and shelves, sales and bills, and prescriptions are coming soon.
+- Patients can't find the pharmacy until it is connected: Dashboard → Connect with MediConnect (address and phone needed); the platform admin approves or declines with a note.
+- Name, phone, address, city and the hospital the pharmacy belongs to: Pharmacy profile.
+- Add, edit or mark as left: Employees → Add employee (pharmacists, assistants, cashiers, receptionists, delivery, other).""",
+    PLATFORM: """Sidebar: Dashboard · Reports & analytics · Connection requests · Connected hospitals · Labs & pharmacies · Appointment requests · Support inbox · Django admin.
+- Hospitals, labs and pharmacies asking to join: Connection requests → Approve, or Decline with a note.
+- Disconnect a lab or pharmacy: Labs & pharmacies → Disconnect (a reason is needed).
 - Disconnect a hospital: Connected hospitals → Disconnect (a reason is needed).
 - Requests for website (non-connected) hospitals: Appointment requests → Confirm or Decline.
 - Messages from users: Support inbox → reply (a reply closes the message).
@@ -78,6 +92,8 @@ def role_of(user) -> str:
         return DOCTOR
     if user.role == "hospital" or admin_hospital(user):
         return HOSPITAL
+    if user.role in (LAB, PHARMACY):
+        return user.role
     if is_platform_admin(user) or user.role == "admin":  # the platform tools re-check is_platform_admin themselves
         return PLATFORM
     return PATIENT

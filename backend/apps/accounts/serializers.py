@@ -16,12 +16,20 @@ class UserSerializer(serializers.ModelSerializer):
     # Hospital accounts: the hospital they manage ({id, name} or null), and whether they're a platform admin.
     admin_hospital = serializers.SerializerMethodField()
     is_platform_admin = serializers.BooleanField(source="is_superuser", read_only=True)
+    # Lab and pharmacy accounts (2026-11-30): their business ({id, kind, name, is_approved} or null).
+    provider = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = ["id", "email", "first_name", "last_name", "phone", "role", "patient_id",
-                  "admin_hospital", "is_platform_admin"]
+                  "admin_hospital", "is_platform_admin", "provider"]
         read_only_fields = ["id", "role"]
+
+    def get_provider(self, user):
+        from .permissions import account_provider
+
+        p = account_provider(user)
+        return {"id": p.id, "kind": p.kind, "name": p.name, "is_approved": p.is_approved} if p else None
 
     def get_admin_hospital(self, user):
         from .permissions import admin_hospital

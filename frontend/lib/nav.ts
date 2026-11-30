@@ -41,6 +41,27 @@ export const NAV: Record<Role, NavItem[]> = {
     { label: "Reports", icon: "chart", href: "/admin/reports" },
     { label: "Settings", icon: "settings", href: "/settings" },
   ],
+  // Lab and pharmacy accounts (2026-11-30). Items without href arrive in later steps of the lab & pharmacy plan.
+  // Keep in step with the chatbot's GUIDE (backend/apps/chatbot/roles.py).
+  lab: [
+    { label: "Dashboard", icon: "grid", href: "/lab" },
+    { label: "Test orders", icon: "flask", soon: "Step 3" },
+    { label: "Patient reports", icon: "file", soon: "Step 2" },
+    { label: "Home collection", icon: "pin", soon: "Step 4" },
+    { label: "Bills", icon: "rupee", soon: "Step 5" },
+    { label: "Employees", icon: "users", href: "/lab/staff" },
+    { label: "Lab profile", icon: "flask", href: "/lab/profile" },
+    { label: "Settings", icon: "settings", href: "/settings" },
+  ],
+  pharmacy: [
+    { label: "Dashboard", icon: "grid", href: "/pharmacy" },
+    { label: "Medicines & shelves", icon: "pill", soon: "Step 6" },
+    { label: "Sales & bills", icon: "rupee", soon: "Step 7" },
+    { label: "Prescriptions", icon: "file", soon: "Step 8" },
+    { label: "Employees", icon: "users", href: "/pharmacy/staff" },
+    { label: "Pharmacy profile", icon: "pill", href: "/pharmacy/profile" },
+    { label: "Settings", icon: "settings", href: "/settings" },
+  ],
   admin: [], // the platform admin's menu is built by navFor
 };
 
@@ -49,6 +70,7 @@ const PLATFORM: NavItem[] = [
   { label: "Reports & analytics", icon: "chart", href: "/admin/reports" },
   { label: "Connection requests", icon: "hospital", href: "/admin/connections" },
   { label: "Connected hospitals", icon: "hospital", href: "/admin/hospitals" },
+  { label: "Labs & pharmacies", icon: "flask", href: "/admin/providers" },
   { label: "Appointment requests", icon: "calendar", href: "/admin/requests" },
   { label: "Support inbox", icon: "chat", href: "/admin/support" },
   { label: "Django admin", icon: "external", href: `${API_URL}/admin/`, external: true },
@@ -63,7 +85,7 @@ export function navFor(role: Role, user: User | null): NavItem[] {
 }
 
 /** Pages that open inside the dashboard layout for a logged-in user (besides /patient, /doctor, /admin). */
-export const SHELL_PATHS = ["/patient", "/doctor", "/admin", "/doctors", "/hospitals", "/settings", "/support"];
+export const SHELL_PATHS = ["/patient", "/doctor", "/admin", "/lab", "/pharmacy", "/doctors", "/hospitals", "/settings", "/support"];
 
 /** Login, sign-up and password reset use their own full-screen layout. */
 export const AUTH_PATHS = ["/login", "/register", "/forgot-password", "/reset-password"];

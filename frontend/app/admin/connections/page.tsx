@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { EmptyState, IconTile, Panel, SkeletonRows } from "@/components/DashboardShell";
+import { ProviderRequests } from "@/components/ProviderPlatform";
 import RoleGuard from "@/components/RoleGuard";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -10,7 +11,7 @@ import { fmtDate, timeAgo, type ConnectionRequest } from "@/lib/types";
 type Show = "pending" | "";
 
 /**
- * Hospitals that signed up and ask to be connected with MediConnect (platform admin only).
+ * Hospitals, labs and pharmacies that signed up and ask to be connected with MediConnect (platform admin only).
  * Approve = patients can find and book the hospital; Decline needs a reason the hospital will see.
  */
 export default function ConnectionRequestsPage() {
@@ -60,7 +61,7 @@ export default function ConnectionRequestsPage() {
             <div>
               <h1 className="page-title">Connection requests</h1>
               <p className="page-subtitle text-sm">
-                Hospitals that signed up and want patients to find and book them. Check the hospital is real before approving.
+                Hospitals, labs and pharmacies that signed up and want patients to find them. Check they are real before approving.
               </p>
             </div>
             <div role="group" aria-label="Show" className="inline-flex rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200">
@@ -74,7 +75,7 @@ export default function ConnectionRequestsPage() {
           </div>
           {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
 
-          <Panel title={`${show ? "Waiting" : "All requests"}${items ? ` (${items.length})` : ""}`}>
+          <Panel title={`Hospitals${items ? ` (${items.length})` : ""}`}>
             {items === null ? (
               <SkeletonRows rows={3} />
             ) : items.length === 0 ? (
@@ -118,6 +119,9 @@ export default function ConnectionRequestsPage() {
               </ul>
             )}
           </Panel>
+          <div className="mt-6">
+            <ProviderRequests show={show} />
+          </div>
         </>
       )}
     </RoleGuard>

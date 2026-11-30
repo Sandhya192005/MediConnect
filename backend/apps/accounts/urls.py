@@ -9,12 +9,14 @@ from .views import (
     PasswordResetConfirmView,
     PasswordResetRequestView,
     PatientDetailsView,
+    ProviderRegisterView,
     RegisterView,
 )
 
 urlpatterns = [
     path("register/", RegisterView.as_view(), name="register"),
     path("register-hospital/", HospitalRegisterView.as_view(), name="register-hospital"),
+    path("register-provider/", ProviderRegisterView.as_view(), name="register-provider"),
     path("login/", LoginView.as_view(), name="login"),
     path("refresh/", TokenRefreshView.as_view(), name="token_refresh"),
     path("me/", MeView.as_view(), name="me"),

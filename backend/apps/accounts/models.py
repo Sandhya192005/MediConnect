@@ -36,6 +36,10 @@ class User(AbstractUser):
         # A hospital's own account (owner request 2026-11-19): it logs in with the hospital's email, and
         # staff.HospitalAdmin (table hospital_profile) links it to its one hospital.
         HOSPITAL = "hospital", "Hospital"
+        # A lab's or pharmacy's own account (owner request 2026-11-30), linked to its business by
+        # providers.ProviderAccount. Like hospitals, they sign up through their own form only.
+        LAB = "lab", "Lab"
+        PHARMACY = "pharmacy", "Pharmacy"
         ADMIN = "admin", "Platform admin"  # with is_superuser: the platform owner
 
     username = None
