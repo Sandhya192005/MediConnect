@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { PinPoint } from "./PinPicker";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { directionsUrl } from "@/lib/directions";
 import {
   fmtDate,
   fmtRupees,
@@ -43,6 +44,11 @@ const WORDS: Record<ProviderKind, { one: string; icon: string; soon: { icon: str
 };
 
 const cap = (w: string) => w[0].toUpperCase() + w.slice(1);
+
+const HospitalMap = dynamic(() => import("./HospitalMap"), {
+  ssr: false,
+  loading: () => <div className="h-[240px] animate-pulse rounded-xl bg-slate-100" />,
+});
 
 const PinPicker = dynamic(() => import("./PinPicker"), {
   ssr: false,
@@ -214,46 +220,204 @@ function ConnectProvider({ kind, onChange }: { kind: ProviderKind; onChange: () 
 
 /* ---------- Profile ---------- */
 
+/**
+ * The profile opens read-only, like the hospital's professional profile (owner request 2026-11-30): a header card
+ * with the name, the connection badge, the address, three real numbers and "Edit profile"; then Contact, Address
+ * and Location. "Edit profile" opens the form; saving goes back to the profile.
+ */
 export function ProviderProfilePage({ kind }: { kind: ProviderKind }) {
+  const [p, setP] = useState<Provider | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [flash, setFlash] = useState("");
+  const [error, setError] = useState("");
+
+  const load = useCallback(() => {
+    api<Provider>("/api/provider/profile/").then(setP).catch((e) => setError(errorMessage(e)));
+  }, []);
+  useEffect(load, [load]);
+
+  return (
+    <RoleGuard role={kind}>
+      {!p ? (
+        error ? <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p> : <SkeletonRows rows={6} />
+      ) : editing ? (
+        <ProfileEditor kind={kind} initial={p} onCancel={() => setEditing(false)}
+                       onSaved={(x) => { setP(x); setEditing(false); setFlash(x.is_approved ? "Saved. Patients see the new details now." : "Saved."); }} />
+      ) : (
+        <ProfileView kind={kind} p={p} flash={flash} onEdit={() => { setFlash(""); setEditing(true); }} />
+      )}
+    </RoleGuard>
+  );
+}
+
+/** Three real numbers for the header card: tests offered (lab) or medicines stocked (pharmacy), employees, map pin. */
+function useProfileFacts(kind: ProviderKind) {
+  const [facts, setFacts] = useState<{ offered: number | null; staff: number | null }>({ offered: null, staff: null });
+  useEffect(() => {
+    api<ProviderOverview>("/api/provider/overview/").then((o) => setFacts((f) => ({ ...f, staff: o.staff.active }))).catch(() => {});
+    if (kind === "lab") {
+      api<{ id: number }[]>("/api/lab/tests/?active=1").then((t) => setFacts((f) => ({ ...f, offered: t.length }))).catch(() => {});
+    } else {
+      api<{ medicines: number }>("/api/pharmacy/dashboard/").then((d) => setFacts((f) => ({ ...f, offered: d.medicines }))).catch(() => {});
+    }
+  }, [kind]);
+  return facts;
+}
+
+function ProfileView({ kind, p, flash, onEdit }: { kind: ProviderKind; p: Provider; flash: string; onEdit: () => void }) {
+  const w = WORDS[kind];
+  const facts = useProfileFacts(kind);
+  const hasPin = p.latitude != null && p.longitude != null;
+  const where = [p.address, p.city].filter(Boolean).join(", ");
+  const n = (v: number | null) => (v === null ? "…" : String(v));
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="page-title">{cap(w.one)} profile</h1>
+        <p className="page-subtitle text-sm">What patients see about your {w.one} on MediConnect.</p>
+      </div>
+      {flash && <p role="status" className="rounded-xl bg-green-50 px-4 py-2 text-sm text-green-800">{flash}</p>}
+
+      {/* ---- Header card ---- */}
+      <section aria-label={cap(w.one)} className="dash-card overflow-hidden">
+        <div className="flex flex-col gap-5 p-6 sm:flex-row sm:items-center">
+          <span aria-hidden="true" className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-[#00295c] text-white">
+            <Icon name={w.icon} className="h-10 w-10" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-xl font-bold text-[#00295c]">{p.name}</h2>
+              {p.is_approved ? (
+                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-[650] text-emerald-700 ring-1 ring-emerald-200">Connected to MediConnect</span>
+              ) : (
+                <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-[650] text-amber-800 ring-1 ring-amber-200">Not connected yet</span>
+              )}
+            </div>
+            <p className="mt-1 flex items-start gap-1.5 text-sm text-slate-600">
+              <Icon name="pin" className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" /> {where || "Address not added"}
+            </p>
+            {p.hospital_name && (
+              <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-600">
+                <Icon name="hospital" className="h-4 w-4 shrink-0 text-slate-400" /> Part of {p.hospital_name}
+              </p>
+            )}
+          </div>
+          <button type="button" onClick={onEdit} className="btn-solid rounded-xl px-4 py-2 text-sm">
+            <Icon name="pencil" className="h-4 w-4" /> Edit profile
+          </button>
+        </div>
+        <dl className="grid grid-cols-3 divide-x divide-slate-100 border-t border-slate-100 text-center">
+          <Fact label={kind === "lab" ? "Tests offered" : "Medicines stocked"} value={n(facts.offered)} />
+          <Fact label="Employees" value={n(facts.staff)} />
+          <Fact label="Map pin" value={hasPin ? "Set" : "Not set"} />
+        </dl>
+      </section>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Section title="Contact" icon="phone">
+          <Row k="Phone" v={p.phone} />
+          <Row k="Login email" v={p.email} />
+          <Row k="On MediConnect" v={p.is_approved && p.approved_at ? `Connected since ${fmtDate(p.approved_at)}` : "Not connected yet"} />
+        </Section>
+        <Section title="Address" icon="pin">
+          <Row k="Street / area" v={p.address} />
+          <Row k="City" v={p.city} />
+          <Row k="Belongs to" v={p.hospital_name ?? `Independent ${w.one}`} />
+        </Section>
+      </div>
+
+      <Section title="Location" icon="map">
+        {hasPin ? (
+          <div className="space-y-2 py-1">
+            <div className="overflow-hidden rounded-xl">
+              <HospitalMap hospitals={[{ id: p.id, name: p.name, address: p.address, city: p.city, latitude: p.latitude, longitude: p.longitude,
+                                         location_verified: p.location_verified }]} viewHref={null} height={240} />
+            </div>
+            <a href={directionsUrl(p.name, p)} target="_blank" rel="noopener noreferrer" className="dash-link text-sm">
+              <Icon name="arrow" className="h-4 w-4 -rotate-45" /> Get directions (what patients see)
+            </a>
+          </div>
+        ) : (
+          <p className="py-1 text-sm text-slate-400">
+            No pin yet: {kind === "pharmacy" ? "patients searching for a medicine near them can't find you." : "patients can't find you on the map."} Use Edit profile to place it.
+          </p>
+        )}
+      </Section>
+    </div>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="px-2 py-4">
+      <dt className="text-xs text-slate-500">{label}</dt>
+      <dd className="mt-0.5 text-lg font-bold text-[#00295c]">{value}</dd>
+    </div>
+  );
+}
+
+function Section({ title, icon, children }: { title: string; icon: string; children: React.ReactNode }) {
+  return (
+    <section aria-label={title} className="dash-card p-5">
+      <div className="mb-2 flex items-center gap-3">
+        <IconTile icon={icon} tone="blue" size="sm" />
+        <h2 className="text-sm font-[650] text-[#00295c]">{title}</h2>
+      </div>
+      <dl className="divide-y divide-slate-100">{children}</dl>
+    </section>
+  );
+}
+
+function Row({ k, v }: { k: string; v: React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-[8rem_1fr] gap-4 py-2.5 text-sm">
+      <dt className="text-slate-500">{k}</dt>
+      <dd className="min-w-0 break-words text-[#00295c]">{v || <span className="text-slate-400">Not added</span>}</dd>
+    </div>
+  );
+}
+
+/** The edit form (details and map pin). Saving goes back to the profile. */
+function ProfileEditor({ kind, initial, onCancel, onSaved }: { kind: ProviderKind; initial: Provider; onCancel: () => void; onSaved: (p: Provider) => void }) {
   const w = WORDS[kind];
   const { refresh } = useAuth();
-  const [p, setP] = useState<Provider | null>(null);
+  const p = initial;
   const [hospitals, setHospitals] = useState<Hospital[]>([]);
-  const [f, setF] = useState({ name: "", phone: "", address: "", city: "", hospital: "" });
-  const [pin, setPin] = useState<PinPoint | null>(null);
+  const [f, setF] = useState({ name: p.name, phone: p.phone, address: p.address, city: p.city, hospital: p.hospital ? String(p.hospital) : "" });
+  const [pin, setPin] = useState<PinPoint | null>(p.latitude != null && p.longitude != null ? { lat: p.latitude, lng: p.longitude } : null);
   const [busy, setBusy] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    api<Provider>("/api/provider/profile/")
-      .then((d) => {
-        setP(d);
-        setF({ name: d.name, phone: d.phone, address: d.address, city: d.city, hospital: d.hospital ? String(d.hospital) : "" });
-        setPin(d.latitude != null && d.longitude != null ? { lat: d.latitude, lng: d.longitude } : null);
-      })
-      .catch((e) => setError(errorMessage(e)));
     api<Hospital[]>("/api/hospitals/").then(setHospitals).catch(() => {}); // connected hospitals only
   }, []);
 
-  const set = (key: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    setSaved(false);
-    setF({ ...f, [key]: e.target.value });
-  };
+  const set = (key: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [key]: e.target.value });
+
+  function locateMe() {
+    setError("");
+    if (!navigator.geolocation) return setError("This browser can't share its location. Click the map instead.");
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => { setLocating(false); setPin({ lat: pos.coords.latitude, lng: pos.coords.longitude }); },
+      () => { setLocating(false); setError(`Couldn't get your location. Click your ${w.one} on the map instead.`); },
+      { enableHighAccuracy: true, timeout: 15000 },
+    );
+  }
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError("");
     try {
-      const d = await api<Provider>("/api/provider/profile/", {
+      const x = await api<Provider>("/api/provider/profile/", {
         method: "PATCH",
         body: JSON.stringify({ ...f, hospital: f.hospital ? Number(f.hospital) : null,
-                               latitude: pin ? pin.lat : null, longitude: pin ? pin.lng : null }),
+                               latitude: pin ? Number(pin.lat.toFixed(6)) : null, longitude: pin ? Number(pin.lng.toFixed(6)) : null }),
       });
-      setP(d);
-      setSaved(true);
-      await refresh(); // the top bar shows the (possibly new) name
+      if (x.name !== p.name) await refresh(); // the account's name follows the business's name
+      onSaved(x);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -263,61 +427,72 @@ export function ProviderProfilePage({ kind }: { kind: ProviderKind }) {
 
   const label = "block text-sm font-medium text-slate-700";
   return (
-    <RoleGuard role={kind}>
-      <PageHeader icon={w.icon} title={`${cap(w.one)} profile`}
-                  subtitle={`Your ${w.one}'s details. Patients see them once your ${w.one} is connected with MediConnect.`} />
-      <div className="mt-6 max-w-2xl">
-        {p === null ? (
-          error ? <p role="alert" className="text-sm text-red-600">{error}</p> : <SkeletonRows rows={4} />
-        ) : (
-          <form onSubmit={save} className="dash-card grid gap-4 p-5 sm:grid-cols-2">
-            <label className={`${label} sm:col-span-2`}>
-              {cap(w.one)} name
-              <input className="input mt-1" required minLength={3} maxLength={200} value={f.name} onChange={set("name")} />
-            </label>
-            <label className={label}>
-              Phone
-              <input className="input mt-1" type="tel" maxLength={30} value={f.phone} onChange={set("phone")} />
-            </label>
-            <label className={label}>
-              City
-              <input className="input mt-1" required maxLength={100} value={f.city} onChange={set("city")} />
-            </label>
-            <label className={`${label} sm:col-span-2`}>
-              Address
-              <input className="input mt-1" maxLength={300} placeholder="Street, area" value={f.address} onChange={set("address")} />
-            </label>
-            <label className={`${label} sm:col-span-2`}>
-              Belongs to a hospital <span className="font-normal text-slate-400">(optional)</span>
-              <select className="input mt-1" value={f.hospital} onChange={set("hospital")}>
-                <option value="">No, it&apos;s independent</option>
-                {hospitals.map((h) => <option key={h.id} value={h.id}>{h.name}, {h.city}</option>)}
-              </select>
-              <span className="mt-1 block text-xs font-normal text-slate-500">Only hospitals connected with MediConnect are listed.</span>
-            </label>
-            <div className="sm:col-span-2">
-              <p className="text-sm font-medium text-slate-700">Map pin</p>
-              <p className="mb-2 text-xs text-slate-500">
-                Click your shop&apos;s door on the map, then Save. {kind === "pharmacy"
-                  ? "Patients searching for a medicine near them find you by this pin."
-                  : "Patients see it for directions."}
-                {pin && <> · <button type="button" onClick={() => { setPin(null); setSaved(false); }} className="font-medium text-red-700 underline">Remove pin</button></>}
-              </p>
-              <PinPicker pin={pin} onPick={(p) => { setPin(p); setSaved(false); }} height={280} />
-            </div>
-            <p className="text-xs text-slate-500 sm:col-span-2">
-              Login email: <span className="font-[650] text-slate-700">{p.email}</span> · Status:{" "}
-              <span className="font-[650] text-slate-700">{p.is_approved ? "Connected with MediConnect" : "Not connected yet"}</span>
-            </p>
-            {error && <p role="alert" className="text-sm text-red-600 sm:col-span-2">{error}</p>}
-            {saved && <p role="status" className="text-sm text-emerald-700 sm:col-span-2">Saved.</p>}
-            <div className="sm:col-span-2">
-              <button className="btn-solid rounded-xl px-5 py-2.5" disabled={busy}>{busy ? "Saving…" : "Save changes"}</button>
-            </div>
-          </form>
-        )}
+    <form onSubmit={save} className="space-y-6" aria-label={`Edit ${w.one} profile`}>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="page-title">Edit {w.one} profile</h1>
+          <p className="page-subtitle text-sm">
+            {p.is_approved
+              ? `Your ${w.one} is connected: patients see these details as soon as you save.`
+              : `Patients will see these details once your ${w.one} is connected with MediConnect.`}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button type="button" onClick={onCancel} className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm text-slate-700 hover:bg-slate-50">Cancel</button>
+          <button className="btn-solid rounded-xl px-5 py-2.5" disabled={busy}>{busy ? "Saving…" : "Save changes"}</button>
+        </div>
       </div>
-    </RoleGuard>
+      {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
+
+      <Panel title="Details">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className={`${label} sm:col-span-2`}>{cap(w.one)} name
+            <input className="input mt-1" required minLength={3} maxLength={200} value={f.name} onChange={set("name")} />
+          </label>
+          <label className={`${label} sm:col-span-2`}>Address
+            <input className="input mt-1" maxLength={300} required={p.is_approved} placeholder="Street, area" value={f.address} onChange={set("address")} />
+          </label>
+          <label className={label}>City
+            <input className="input mt-1" required maxLength={100} value={f.city} onChange={set("city")} />
+          </label>
+          <label className={label}>Phone
+            <input className="input mt-1" type="tel" maxLength={30} required={p.is_approved} value={f.phone} onChange={set("phone")} />
+          </label>
+          <label className={`${label} sm:col-span-2`}>
+            Belongs to a hospital <span className="font-normal text-slate-400">(optional)</span>
+            <select className="input mt-1" value={f.hospital} onChange={set("hospital")}>
+              <option value="">No, it&apos;s independent</option>
+              {hospitals.map((h) => <option key={h.id} value={h.id}>{h.name}, {h.city}</option>)}
+            </select>
+            <span className="mt-1 block text-xs font-normal text-slate-500">Only hospitals connected with MediConnect are listed.</span>
+          </label>
+          <div className="sm:col-span-2">
+            <p className={label}>{cap(w.one)} email (login)</p>
+            <p className="mt-1 text-sm text-slate-600">{p.email} · to change it, contact support.</p>
+          </div>
+        </div>
+      </Panel>
+
+      <Panel title="Location on the map">
+        <p className="-mt-2 mb-3 text-sm text-slate-600">
+          Click your {w.one}&apos;s entrance on the map. Patients&apos; &ldquo;Get directions&rdquo; takes them to this exact pin
+          {kind === "pharmacy" && ", and the medicine finder uses it to show you to patients near you"}.
+        </p>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <button type="button" onClick={locateMe} className="btn-outline px-3 py-1.5 text-sm" disabled={locating}>
+            {locating ? "Finding you…" : "Use my current location"}
+          </button>
+          {pin && <button type="button" onClick={() => setPin(null)} className="btn-ghost px-3 py-1.5 text-sm">Remove pin</button>}
+          <span className="text-xs text-slate-500" aria-live="polite">
+            {pin ? `Pin: ${pin.lat.toFixed(5)}, ${pin.lng.toFixed(5)}` : "No pin yet: patients can't find you on the map."}
+          </span>
+        </div>
+        <div role="region" aria-label={`Map: click to place your ${w.one}'s pin`} className="overflow-hidden rounded-xl">
+          <PinPicker pin={pin} onPick={setPin} />
+        </div>
+        <p className="mt-2 text-xs text-slate-500">Remember to press Save changes after moving the pin.</p>
+      </Panel>
+    </form>
   );
 }
 

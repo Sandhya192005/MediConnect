@@ -280,3 +280,38 @@ def test_e2e_cleanup_removes_test_labs_and_pharmacies_only(settings):
     assert User.objects.filter(pk=real_user.pk).exists() and not User.objects.filter(pk=test_user.pk).exists()
     assert not ProviderStaff.objects.exists() and not Notification.objects.exists()
     assert not LabOrder.objects.exists() and User.objects.filter(pk=real_patient.pk).exists()
+
+
+@pytest.mark.django_db
+def test_one_place_for_each_fact_business_name_and_phone_live_on_the_profile(django_capture_on_commit_callbacks):
+    """Owner decision 2026-11-30: Settings is account-only for hospitals, labs and pharmacies."""
+    from apps.hospitals.models import Hospital
+    from apps.staff.models import HospitalAdmin
+
+    lab, lab_user = make("lab")
+    c = client_for(lab_user)
+    # The account API refuses a second name or phone...
+    r = c.patch("/api/auth/me/", {"phone": "99999 00000"}, format="json")
+    assert r.status_code == 400 and "Lab profile" in str(r.json())
+    assert c.patch("/api/auth/me/", {"first_name": "Something else"}, format="json").status_code == 400
+    # ...(sending the same values back is harmless)...
+    assert c.patch("/api/auth/me/", {"first_name": lab_user.first_name}, format="json").status_code == 200
+    # ...and the profile copies its name and phone onto the account.
+    c.patch("/api/provider/profile/", {"name": "City Diagnostics Lab", "phone": "044 4000 4000"}, format="json")
+    lab_user.refresh_from_db()
+    assert (lab_user.first_name, lab_user.phone) == ("City Diagnostics Lab", "044 4000 4000")
+
+    # The same for hospital accounts.
+    h = Hospital.objects.create(name="ABC Hospital", city="Chennai", phone="044 1", source="account", is_approved=False)
+    hu = User.objects.create_user("abc@x.com", "pw", role="hospital", first_name="ABC Hospital")
+    HospitalAdmin.objects.create(user=hu, hospital=h)
+    hc = client_for(hu)
+    assert "Hospital profile" in str(hc.patch("/api/auth/me/", {"phone": "1"}, format="json").json())
+    hc.patch("/api/hospital-admin/profile/", {"phone": "044 2222 3333"}, format="json")
+    hu.refresh_from_db()
+    assert hu.phone == "044 2222 3333"
+
+    # Patients and doctors still edit their own name and phone in Settings.
+    patient = User.objects.create_user("p@x.com", "pw", first_name="Nila")
+    r = client_for(patient).patch("/api/auth/me/", {"first_name": "Nila R", "phone": "98400 12345"}, format="json")
+    assert r.status_code == 200 and r.json()["phone"] == "98400 12345"
