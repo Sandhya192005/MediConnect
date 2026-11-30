@@ -248,7 +248,10 @@ function UserMenu({ initials, name, email }: { initials: string; name: string; e
       </button>
       {open && (
         <div role="menu" className="absolute right-0 z-30 mt-2 w-56 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10">
-          <Link role="menuitem" href="/settings" className={item}><Icon name="settings" className="h-4 w-4" /> Profile &amp; settings</Link>
+          <Link role="menuitem" href="/settings" className={item}><Icon name="settings" className="h-4 w-4" />
+            {/* Businesses have their own profile page; their Settings is account-only (2026-11-30). */}
+            {user && ["hospital", "lab", "pharmacy"].includes(user.role) ? "Account settings" : <>Profile &amp; settings</>}
+          </Link>
           {user?.is_platform_admin
             ? <Link role="menuitem" href="/admin/support" className={item}><Icon name="chat" className="h-4 w-4" /> Support inbox</Link>
             : <Link role="menuitem" href="/support" className={item}><Icon name="chat" className="h-4 w-4" /> Contact support</Link>}

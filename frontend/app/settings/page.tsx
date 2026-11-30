@@ -17,7 +17,95 @@ const ROLE_LABEL: Record<string, string> = { patient: "Patient", doctor: "Doctor
  * Profile & settings for every role (owner's reference design, 2026-11-18): a clean read-only profile with an
  * Edit button. Edit opens the forms; Save or Cancel goes back to the profile.
  */
+/**
+ * Hospital, lab and pharmacy accounts (owner decision 2026-11-30, "one place for each fact"): the business is the
+ * account, so its name, phone and address live only on its profile. Settings is just sign-in & security.
+ */
+const BUSINESS: Record<string, { kind: string; profile: string; href: string; icon: string }> = {
+  hospital: { kind: "Hospital account", profile: "Hospital profile", href: "/admin/hospital", icon: "hospital" },
+  lab: { kind: "Lab account", profile: "Lab profile", href: "/lab/profile", icon: "flask" },
+  pharmacy: { kind: "Pharmacy account", profile: "Pharmacy profile", href: "/pharmacy/profile", icon: "pill" },
+};
+
 export default function SettingsPage() {
+  const { user } = useAuth();
+  const business = user ? BUSINESS[user.role] : undefined;
+  return (
+    <RoleGuard>
+      {business ? <AccountSettings business={business} /> : <PersonalSettings />}
+    </RoleGuard>
+  );
+}
+
+/** Account settings for a business: who is signed in, sign-in & security, and where the business details are. */
+function AccountSettings({ business: b }: { business: (typeof BUSINESS)[string] }) {
+  const { user } = useAuth();
+  const [changingPassword, setChangingPassword] = useState(false);
+  if (!user) return null;
+  const name = user.provider?.name ?? user.admin_hospital?.name ?? user.first_name;
+  const connected = user.provider ? user.provider.is_approved : undefined;
+  return (
+    <div className="mx-auto max-w-3xl space-y-4">
+      <div className="mb-2">
+        <h1 className="page-title">Account settings</h1>
+        <p className="page-subtitle text-sm">How you sign in to MediConnect. Your {b.profile.toLowerCase()} holds what patients see.</p>
+      </div>
+
+      <section aria-label="Account" className="dash-card flex flex-wrap items-center gap-4 p-5">
+        <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#00295c] text-white">
+          <Icon name={b.icon} className="h-7 w-7" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-lg font-bold text-[#00295c]">{name}</p>
+          <p className="text-sm text-slate-500">
+            {b.kind}
+            {connected !== undefined && (connected ? " · Connected to MediConnect" : " · Not connected yet")}
+          </p>
+        </div>
+      </section>
+
+      <Section title="Sign-in & security">
+        <div className="grid grid-cols-[8.5rem_1fr] gap-4 py-2.5 text-sm sm:grid-cols-[12rem_1fr]">
+          <dt className="text-slate-500">Login email</dt>
+          <dd className="min-w-0 break-words text-[#00295c]">
+            {user.email}
+            <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">
+              <Icon name="lock" className="h-3 w-3" /> Contact support to change
+            </span>
+          </dd>
+        </div>
+        <div className="flex items-center justify-between gap-4 py-2.5">
+          <div className="grid flex-1 grid-cols-[8.5rem_1fr] gap-4 text-sm sm:grid-cols-[12rem_1fr]">
+            <dt className="text-slate-500">Password</dt>
+            <dd className="tracking-widest text-[#00295c]">••••••••</dd>
+          </div>
+          {!changingPassword && (
+            <button type="button" onClick={() => setChangingPassword(true)} className="dash-link shrink-0 text-sm">Change password</button>
+          )}
+        </div>
+      </Section>
+      {changingPassword && <PasswordForm onClose={() => setChangingPassword(false)} />}
+
+      <section aria-label="Business details" className="dash-card flex flex-wrap items-center gap-4 p-5">
+        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+          <Icon name={b.icon} className="h-5 w-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-[650] text-[#00295c]">Name, phone, address and map pin</p>
+          <p className="text-xs text-slate-500">They&apos;re edited in one place only, your {b.profile.toLowerCase()}, so patients never see two different numbers.</p>
+        </div>
+        <Link href={b.href} className="btn-outline shrink-0 px-4 py-2 text-sm">Open {b.profile} <Icon name="arrow" className="h-4 w-4" /></Link>
+      </section>
+
+      <p className="pt-2 text-center text-xs text-slate-400">
+        Need to change the login email? <Link href="/support" className="dash-link text-xs">Contact support</Link>
+      </p>
+    </div>
+  );
+}
+
+/** Patients, doctors and the platform admin: their own personal profile and password (unchanged). */
+function PersonalSettings() {
   const { user, refresh } = useAuth();
   const isPatient = user?.role === "patient";
   const [mode, setMode] = useState<"view" | "edit">("view");
@@ -43,7 +131,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <RoleGuard>
+    <>
       <div className="mx-auto max-w-3xl">
         <div className="mb-6">
           <h1 className="page-title">Profile &amp; settings</h1>
@@ -68,7 +156,7 @@ export default function SettingsPage() {
           <EditPersonalOnly onCancel={() => backToView()} onDone={() => backToView("Profile saved.")} />
         )}
       </div>
-    </RoleGuard>
+    </>
   );
 }
 

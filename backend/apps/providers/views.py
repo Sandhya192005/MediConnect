@@ -95,8 +95,8 @@ class ProviderProfileView(APIView):
         s.is_valid(raise_exception=True)
         with transaction.atomic():
             p = s.save()
-            if p.name != old_name:  # the login's name is the business's name (greetings, menus)
-                User.objects.filter(provider_account__provider=p).update(first_name=p.name[:150])
+            # The login's name and phone are the business's (greetings, menus, Settings): one place for each fact.
+            User.objects.filter(provider_account__provider=p).update(first_name=p.name[:150], phone=p.phone[:20])
             if p.is_approved and (p.name != old_name or p.city != old_city):
                 notify(superusers(), "provider_renamed", f"{p.get_kind_display()} details changed",
                        f"{old_name}, {old_city} is now {p.name}, {p.city}.", "/admin/providers")

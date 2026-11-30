@@ -25,6 +25,20 @@ class UserSerializer(serializers.ModelSerializer):
                   "admin_hospital", "is_platform_admin", "provider"]
         read_only_fields = ["id", "role"]
 
+    # Hospital, lab and pharmacy accounts (owner decision 2026-11-30, "one place for each fact"): the business IS the
+    # account, so its name and phone live only on the business profile, which copies them onto the account.
+    # Here they are read-only, so there is never a second, different phone number.
+    BUSINESS_PROFILE = {"hospital": "Hospital profile", "lab": "Lab profile", "pharmacy": "Pharmacy profile"}
+
+    def validate(self, attrs):
+        page = self.BUSINESS_PROFILE.get(getattr(self.instance, "role", ""))
+        if page:
+            changed = [k for k in ("first_name", "last_name", "phone")
+                       if k in attrs and str(attrs[k]).strip() != str(getattr(self.instance, k) or "").strip()]
+            if changed:
+                raise serializers.ValidationError({"detail": f"Change your name and phone on {page}."})
+        return attrs
+
     def get_provider(self, user):
         from .permissions import account_provider
 
