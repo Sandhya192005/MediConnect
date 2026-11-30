@@ -654,3 +654,88 @@ export type PaymentList = { totals: { pending: number; completed: number }; slip
 /** ₹ with paise, Indian grouping: 1100.5 → "₹1,100.50". */
 export const fmtMoney = (v: string | number) =>
   `₹${Number(v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/* ---------- Labs and pharmacies (2026-11-30, lab & pharmacy plan Step 1) ---------- */
+
+export type ProviderKind = "lab" | "pharmacy";
+
+/** A lab's or pharmacy's own profile (GET/PATCH /api/provider/profile/). */
+export type Provider = {
+  id: number;
+  kind: ProviderKind;
+  kind_label: string;
+  name: string;
+  email: string;
+  phone: string;
+  address: string;
+  city: string;
+  /** The hospital it belongs to (a connected hospital), if any. */
+  hospital: number | null;
+  hospital_name: string | null;
+  is_approved: boolean;
+  approved_at: string | null;
+  created_at: string;
+};
+
+export type ProviderConnectionRequest = {
+  id: number;
+  provider: number;
+  provider_name: string;
+  provider_kind: ProviderKind;
+  provider_city: string;
+  provider_address: string;
+  provider_phone: string;
+  hospital_name: string | null;
+  requested_by_email: string | null;
+  message: string;
+  status: "pending" | "approved" | "declined" | "disconnected";
+  status_label: string;
+  admin_note: string;
+  decided_at: string | null;
+  created_at: string;
+  staff_count: number;
+};
+
+export type ProviderConnection = {
+  connected: boolean;
+  provider: { name: string; kind: ProviderKind; city: string; address: string; phone: string };
+  request: ProviderConnectionRequest | null;
+};
+
+export type ProviderOverview = {
+  provider: Provider;
+  connected: boolean;
+  request: ProviderConnectionRequest | null;
+  staff: { active: number; left: number; monthly_salary: number; by_kind: { kind: string; label: string; count: number }[] };
+};
+
+export type ProviderStaffMember = {
+  id: number;
+  kind: string;
+  kind_label: string;
+  full_name: string;
+  designation: string;
+  qualification: string;
+  registration_no: string;
+  phone: string;
+  email: string;
+  join_date: string;
+  left_on: string | null;
+  monthly_salary: string;
+  is_active: boolean;
+  created_at: string;
+};
+
+export type ConnectedProvider = {
+  id: number;
+  kind: ProviderKind;
+  kind_label: string;
+  name: string;
+  city: string;
+  address: string;
+  phone: string;
+  hospital_name: string | null;
+  approved_at: string | null;
+  account_emails: string[];
+  staff_count: number;
+};

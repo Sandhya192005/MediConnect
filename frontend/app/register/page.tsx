@@ -8,13 +8,20 @@ import { useEffect, useState } from "react";
 import { errorMessage } from "@/lib/api";
 import { dashboardFor, useAuth } from "@/lib/auth";
 
-type Kind = "patient" | "doctor" | "hospital";
+type Kind = "patient" | "doctor" | "hospital" | "lab" | "pharmacy";
+/** Businesses sign up as themselves: their own email is the login, no person's name is asked. */
+type Business = "hospital" | "lab" | "pharmacy";
+const isBusiness = (k: Kind): k is Business => k === "hospital" || k === "lab" || k === "pharmacy";
+const BUSINESS: Record<Business, string> = { hospital: "Hospital", lab: "Lab", pharmacy: "Pharmacy" };
 
 const KIND_HINT: Record<Kind, string> = {
   patient: "Find hospitals and doctors, book appointments and keep your medical records.",
   doctor: "Show your working hours so patients can book you, and see your queue and patients.",
   hospital:
     "Manage your hospital on MediConnect: doctors, nurses, staff, salaries and patient records. Patients won't see your hospital until you connect it with MediConnect.",
+  lab: "Manage your lab on MediConnect: employees now; test orders, reports into patients' records and bills next. Patients won't see your lab until you connect it with MediConnect.",
+  pharmacy:
+    "Manage your pharmacy on MediConnect: employees now; medicine stock, shelf places, sales and prescriptions next. Patients won't see your pharmacy until you connect it with MediConnect.",
 };
 
 /**
@@ -22,7 +29,7 @@ const KIND_HINT: Record<Kind, string> = {
  * the hospital's email and password, so no person's name is asked; it starts as a private workspace.
  */
 export default function RegisterPage() {
-  const { register, registerHospital } = useAuth();
+  const { register, registerHospital, registerProvider } = useAuth();
   const router = useRouter();
   const [kind, setKind] = useState<Kind>("patient");
   const [form, setForm] = useState({
@@ -42,7 +49,7 @@ export default function RegisterPage() {
   // /register?as=hospital (from the login page's Hospital tab) opens with Hospital chosen.
   useEffect(() => {
     const as = new URLSearchParams(window.location.search).get("as");
-    if (as === "patient" || as === "doctor" || as === "hospital") setKind(as);
+    if (as === "patient" || as === "doctor" || as === "hospital" || as === "lab" || as === "pharmacy") setKind(as);
   }, []);
 
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -57,6 +64,9 @@ export default function RegisterPage() {
         kind === "hospital"
           ? await registerHospital({ email: form.email, password: form.password, hospital_name: form.hospital_name,
                                      hospital_city: form.hospital_city, hospital_phone: form.hospital_phone })
+          : kind === "lab" || kind === "pharmacy"
+          ? await registerProvider({ kind, email: form.email, password: form.password, name: form.hospital_name,
+                                     city: form.hospital_city, phone: form.hospital_phone })
           : await register({ first_name: form.first_name, last_name: form.last_name, email: form.email, phone: form.phone,
                              password: form.password, role: kind });
       router.push(dashboardFor(user.role));
@@ -79,17 +89,19 @@ export default function RegisterPage() {
               <option value="patient">Patient</option>
               <option value="doctor">Doctor</option>
               <option value="hospital">Hospital (I manage a hospital)</option>
+              <option value="lab">Lab (diagnostic lab)</option>
+              <option value="pharmacy">Pharmacy (medical shop)</option>
             </select>
           </label>
           <p className="mt-1.5 text-xs text-slate-500">{KIND_HINT[kind]}</p>
         </div>
 
-        {kind === "hospital" && (
+        {isBusiness(kind) && (
           <fieldset className="space-y-3 rounded-2xl bg-slate-50 p-4">
-            <legend className="sr-only">Your hospital</legend>
-            <p className="text-sm font-[650] text-[#00295c]">Your hospital</p>
+            <legend className="sr-only">Your {BUSINESS[kind].toLowerCase()}</legend>
+            <p className="text-sm font-[650] text-[#00295c]">Your {BUSINESS[kind].toLowerCase()}</p>
             <label className={label}>
-              Hospital name
+              {BUSINESS[kind]} name
               <input className="input mt-1" required minLength={3} maxLength={200} value={form.hospital_name} onChange={set("hospital_name")} />
             </label>
             <div className="grid grid-cols-2 gap-3">
@@ -98,14 +110,14 @@ export default function RegisterPage() {
                 <input className="input mt-1" required maxLength={100} value={form.hospital_city} onChange={set("hospital_city")} />
               </label>
               <label className={label}>
-                Hospital phone
+                {BUSINESS[kind]} phone
                 <input className="input mt-1" type="tel" maxLength={30} value={form.hospital_phone} onChange={set("hospital_phone")} />
               </label>
             </div>
           </fieldset>
         )}
 
-        {kind !== "hospital" && (
+        {!isBusiness(kind) && (
           <div className="grid grid-cols-2 gap-3">
             <label className={label}>
               First name
@@ -119,12 +131,16 @@ export default function RegisterPage() {
         )}
         <div>
           <label className={label}>
-            {kind === "hospital" ? "Hospital email" : "Email"}
+            {isBusiness(kind) ? `${BUSINESS[kind]} email` : "Email"}
             <input className="input mt-1" type="email" required autoComplete="email" value={form.email} onChange={set("email")} />
           </label>
-          {kind === "hospital" && <p className="mt-1 text-xs text-slate-500">The hospital logs in with this email (Hospital tab), not a person&apos;s.</p>}
+          {isBusiness(kind) && (
+            <p className="mt-1 text-xs text-slate-500">
+              The {BUSINESS[kind].toLowerCase()} logs in with this email ({BUSINESS[kind]} card on the login page), not a person&apos;s.
+            </p>
+          )}
         </div>
-        {kind !== "hospital" && (
+        {!isBusiness(kind) && (
           <label className={label}>
             Phone
             <input className="input mt-1" type="tel" value={form.phone} onChange={set("phone")} />
@@ -158,7 +174,7 @@ export default function RegisterPage() {
         </div>
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         <button className="btn-primary" disabled={busy}>
-          {busy ? "Creating account…" : kind === "hospital" ? "Create hospital account" : "Sign up"}
+          {busy ? "Creating account…" : isBusiness(kind) ? `Create ${BUSINESS[kind].toLowerCase()} account` : "Sign up"}
         </button>
       </form>
       <p className="mt-6 text-center text-sm text-slate-600">

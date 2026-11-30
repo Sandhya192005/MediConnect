@@ -2,7 +2,7 @@
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
-export type Role = "patient" | "doctor" | "hospital" | "admin"; // admin = platform admin
+export type Role = "patient" | "doctor" | "hospital" | "lab" | "pharmacy" | "admin"; // admin = platform admin
 
 export type User = {
   id: number;
@@ -17,6 +17,8 @@ export type User = {
   admin_hospital: { id: number; name: string } | null;
   /** Django superuser: approves hospitals and answers requests to non-partner hospitals. */
   is_platform_admin: boolean;
+  /** Lab and pharmacy accounts (2026-11-30): their business (null for everyone else). */
+  provider: { id: number; kind: "lab" | "pharmacy"; name: string; is_approved: boolean } | null;
 };
 
 const ACCESS = "mc_access";

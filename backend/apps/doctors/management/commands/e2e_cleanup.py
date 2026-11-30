@@ -15,6 +15,7 @@ from django.db.models import Q
 
 from apps.hospitals.models import Department, Hospital
 from apps.notifications.models import Notification
+from apps.providers.models import Provider
 
 User = get_user_model()
 
@@ -32,6 +33,11 @@ class Command(BaseCommand):
                 | Q(hospital_links__created_account=True, hospital_links__hospital__name__startswith="E2E ")
             ).distinct()
             n_users = users.count()
+            # Test labs and pharmacies (2026-11-30): named "E2E …" or run by an e2e account. Found before the
+            # accounts go, because deleting an account only deletes its link to the business.
+            providers = Provider.objects.filter(Q(name__startswith="E2E ") | Q(accounts__user__in=users)).distinct()
+            n_providers = providers.count()
+            providers.delete()  # their employees and connection requests go too
             users.delete()  # cascades: profiles, admin links, appointments, records, notifications, chats
             hospitals = Hospital.objects.filter(name__startswith="E2E ")
             n_hospitals = hospitals.count()
@@ -41,9 +47,11 @@ class Command(BaseCommand):
             # those notifications too (they point to hospitals that no longer exist). The same for a test
             # hospital changing its name or city (hospital profile, 2026-11-20), and for test support messages.
             n_notes, _ = Notification.objects.filter(
-                Q(kind__startswith="connection_") | Q(kind__in=["hospital_updated", "support_request"]),
+                Q(kind__startswith="connection_") | Q(kind__startswith="provider_")
+                | Q(kind__in=["hospital_updated", "support_request"]),
                 message__contains="E2E ").delete()
-        self.stdout.write(f"Removed {n_users} e2e accounts, {n_hospitals} E2E hospitals and {n_notes} notifications about them.")
+        self.stdout.write(f"Removed {n_users} e2e accounts, {n_hospitals} E2E hospitals, {n_providers} E2E labs/pharmacies "
+                          f"and {n_notes} notifications about them.")
         try:
             from apps.search.documents import rebuild_all
 

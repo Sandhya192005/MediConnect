@@ -12,7 +12,8 @@ import { dashboardFor, useAuth, WrongRoleError, type LoginTab } from "@/lib/auth
  * The chosen role must match the account (owner requests 2026-11-17/18): Patient, Doctor, Hospital (the
  * hospital's own account) and Admin (the MediConnect platform team). A mismatch stores nothing and offers to
  * log in as the right role. The server still checks the account on every request; this is about clarity.
- * Layout (owner request 2026-11-28): three role cards; the platform team's sign-in is a small link at the bottom.
+ * Layout (owner request 2026-11-28): role cards; the platform team's sign-in is a small link at the bottom.
+ * Lab and Pharmacy cards added 2026-11-30 (their business's own account, like a hospital).
  */
 type RoleOption = { tab: LoginTab; label: string; icon: string; short: string; hint: string; signup?: { href: string; label: string } };
 const ROLES: RoleOption[] = [
@@ -27,6 +28,14 @@ const ROLES: RoleOption[] = [
   {
     tab: "hospital", label: "Hospital", icon: "hospital", short: "Staff and patients",
     hint: "Use your hospital's email to manage its doctors, staff and patients.", signup: { href: "/register?as=hospital", label: "Create a hospital account" },
+  },
+  {
+    tab: "lab", label: "Lab", icon: "flask", short: "Tests and reports",
+    hint: "Use your lab's email to manage its employees, test orders and reports.", signup: { href: "/register?as=lab", label: "Create a lab account" },
+  },
+  {
+    tab: "pharmacy", label: "Pharmacy", icon: "pill", short: "Medicines and stock",
+    hint: "Use your pharmacy's email to manage its employees, medicines and shelves.", signup: { href: "/register?as=pharmacy", label: "Create a pharmacy account" },
   },
 ];
 const TEAM: RoleOption = { tab: "admin", label: "Admin", icon: "shield", short: "Platform administration", hint: "For the MediConnect platform team only." };
@@ -92,7 +101,7 @@ export default function LoginPage() {
       ) : (
         <>
           <p id="role-label" className="text-sm font-[650] text-[#00295c]">Sign in as</p>
-          <div role="tablist" aria-labelledby="role-label" className="mt-2 grid grid-cols-3 gap-2.5">
+          <div role="tablist" aria-labelledby="role-label" className="mt-2 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             {ROLES.map((r) => {
               const on = tab === r.tab;
               return (

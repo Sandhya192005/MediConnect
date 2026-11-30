@@ -170,6 +170,50 @@ Real hospital websites and OpenAI are never called by these tests.
 - [x] Phase 7.5 — Hospital lookup from its own website (Playwright) + appointment requests
 - [x] Phase 8 — Playwright end-to-end tests (`e2e/`)
 
+### Lab and pharmacy plan (started 2026-11-30, branch `feature_lab_pharmacy`)
+
+Owner request: two new roles. A **lab** keeps its employees and uploads patients' lab reports, which appear in the patient's medical records. A **pharmacy** (medical shop) keeps its employees, its medicine stock and where each medicine sits on the shelves (rack, row, column).
+Owner decisions: labs and pharmacies are **their own businesses** (own sign-up; the platform admin approves them, like hospitals; they may say which hospital they belong to). **Limited record access**: a lab sees only the reports it uploaded, a pharmacy only prescriptions, and every view is logged.
+
+- [x] Step 1 — Roles and accounts (below)
+- [ ] Step 2 — Lab reports into the patient's medical records
+- [ ] Step 3 — Lab test catalog, orders, result values and trends
+- [ ] Step 4 — Home sample collection
+- [ ] Step 5 — Lab bills and dashboard
+- [ ] Step 6 — Pharmacy medicines, shelves and batches
+- [ ] Step 7 — Pharmacy sales, bills, expiry and low-stock alerts
+- [ ] Step 8 — Prescription fill
+- [ ] Step 9 — Medicine finder for patients
+- [ ] Step 10 — Chatbot tools for labs and pharmacies
+
+#### Step 1: roles and accounts (2026-11-30)
+
+- New roles `lab` and `pharmacy` (`accounts 0009`). New app `providers` (migration `providers 0001`):
+  - `Provider` (table `provider`): kind, name, contact details, city, an optional pin (never invented), an optional hospital it belongs to, and `is_approved` (unapproved = invisible to patients, as for hospitals).
+  - `ProviderAccount` links the login to its business.
+  - `ProviderConnectionRequest`: at most one pending request per business, enforced by the database.
+  - `ProviderStaff`: employees with no login. Lab roles are lab technician, phlebotomist, pathologist, receptionist, delivery and other; pharmacy roles are pharmacist, pharmacy assistant, cashier, receptionist, delivery and other. Database checks: salary ≥ 0, and the leaving date is not before joining.
+- **Sign-up**: `POST /api/auth/register-provider/ {kind, email, password, name, city, phone}`. The business's email is its login, the same as hospitals. On the website: Sign up → "Lab" or "Pharmacy". `/api/auth/me/` returns `provider` ({id, kind, name, is_approved}).
+- **Login**: new **Lab** and **Pharmacy** role cards. The chosen card must match the account, as for the other roles.
+- **Lab / pharmacy pages** (`/lab/*`, `/pharmacy/*`):
+  - **Dashboard**: real employee counts and monthly salaries, the connection box (Request connection → waiting → declined/disconnected with the reason → Ask again), and "Soon" cards for the next steps.
+  - **Employees**: add, edit, mark as left or delete; search and filters.
+  - **Profile**: name, phone, address, city, and the connected hospital it belongs to. A connected business can't empty its address or phone, and a change of name or city notifies the platform admin.
+  - The menu shows the later steps as "Soon".
+  - API: `/api/provider/overview/`, `profile/`, `connection/`, `staff/` (+ `staff/kinds/`), all limited to the account's own business (permissions `IsProvider` / `IsLab` / `IsPharmacy` in `accounts/permissions.py`).
+- **Platform admin**:
+  - **Connection requests** now also lists labs and pharmacies (Approve, or Decline with a note).
+  - New page **Labs & pharmacies** lists connected ones with **Disconnect** (a reason is needed).
+  - API: `/api/platform/provider-requests/`, `/api/platform/connected-providers/`.
+- **Chatbot**: labs and pharmacies get their own role (a guide to their pages, no data tools yet). Before this they would have been treated as patients.
+- `e2e_cleanup` also removes test labs and pharmacies (named "E2E …" or run by an `e2e.*` account) and the admin notifications they caused.
+- **Tests**:
+  - `providers/tests.py`: 13 tests, including another lab's employees being a 404, employee roles that don't suit the business being refused, and lab accounts never reaching hospital or platform pages or patient records.
+  - The full backend suite passes (357, 1 skipped, before the `e2e_cleanup` test was added).
+  - e2e `auth.spec.ts`: 9/9.
+  - Checked against the running server: sign-up, login, staff, connection request and the refusals.
+  - Checked in the browser: sign-up → dashboard → request connection → add employee → profile.
+
 ### Dashboards plan (patient / doctor / admin)
 
 Owner decisions (2026-11-16): one admin per hospital; a doctor may open the records of any patient who has had an appointment at their hospital, and every view is logged; the logged-in pages follow the owner's reference design (the public home page keeps its own look).

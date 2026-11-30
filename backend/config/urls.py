@@ -34,6 +34,7 @@ urlpatterns = [
     # Payment slips (2026-11-21): before the other hospital-admin URLs.
     path("api/hospital-admin/payments/", include(billing_urls.hospital_urlpatterns)),
     path("api/hospital-admin/", include("apps.staff.urls")),
+    path("api/provider/", include("apps.providers.urls")),  # lab and pharmacy accounts (2026-11-30)
     path("api/payments/", include(billing_urls.patient_urlpatterns)),
     path("api/support/", include("apps.support.urls")),
     path("api/platform/", include("apps.analytics.urls")),
