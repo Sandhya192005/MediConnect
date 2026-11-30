@@ -14,7 +14,7 @@ Every tool is READ-ONLY (owner decision 2026-11-26). The only exception in spiri
 from apps.accounts.permissions import admin_hospital, is_platform_admin
 
 PATIENT, DOCTOR, HOSPITAL, PLATFORM = "patient", "doctor", "hospital", "platform_admin"
-LAB, PHARMACY = "lab", "pharmacy"  # 2026-11-30: no data tools yet (they get the "no data yet" note)
+LAB, PHARMACY = "lab", "pharmacy"  # 2026-11-30; read-only data tools since Step 10 (lab_tools.py, pharmacy_tools.py)
 
 TOOLS = {
     PATIENT: ["search_doctors", "get_available_slots", "find_hospitals", "my_appointments", "propose_booking",
@@ -22,6 +22,8 @@ TOOLS = {
     DOCTOR: ["my_schedule", "my_appointments", "requests_waiting_for_me", "my_working_hours"],
     HOSPITAL: ["hospital_summary", "hospital_appointments", "hospital_requests_waiting", "hospital_doctors",
                "hospital_payments"],
+    LAB: ["lab_summary", "lab_orders", "lab_home_visits", "lab_tests_catalog", "lab_bills"],
+    PHARMACY: ["pharmacy_summary", "find_on_shelf", "low_stock", "expiring_stock", "pharmacy_sales"],
     PLATFORM: ["platform_summary", "platform_growth", "connection_requests_waiting", "support_messages_open",
                "website_requests_waiting"],
 }

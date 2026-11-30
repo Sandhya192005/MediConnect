@@ -418,41 +418,45 @@ class LabDashboardView(APIView):
     permission_classes = [IsLab]
 
     def get(self, request):
-        lab = request.provider
-        now = timezone.now()
-        today = timezone.localdate(now)
-        month_start = today.replace(day=1)
-        orders = LabOrder.objects.filter(lab=lab)
-        S = LabOrder.Status
+        return Response(lab_dashboard(request.provider))
 
-        ready_30 = orders.filter(status=S.REPORT_READY, report_ready_at__gte=now - timezone.timedelta(days=30),
-                                 sample_collected_at__isnull=False).values_list("sample_collected_at", "report_ready_at")
-        hours = [(done - taken).total_seconds() / 3600 for taken, done in ready_30]
-        days = [today - timezone.timedelta(days=n) for n in range(13, -1, -1)]
-        per_day = dict(orders.filter(status=S.REPORT_READY, report_ready_at__date__gte=days[0])
-                       .values_list("report_ready_at__date").annotate(n=Count("id")).values_list("report_ready_at__date", "n"))
-        bills = LabBill.objects.filter(lab=lab)
-        top = (LabOrderItem.objects.filter(order__lab=lab, order__created_at__date__gte=month_start)
-               .exclude(order__status=S.CANCELLED).values("name").annotate(n=Count("id")).order_by("-n", "name")[:5])
-        return Response({
-            "today": {
-                "orders": orders.filter(created_at__date=today).count(),
-                "samples": orders.filter(sample_collected_at__date=today).count(),
-                "reports": orders.filter(report_ready_at__date=today).count(),
-                "home_visits": HomeCollection.objects.filter(order__lab=lab, status=HomeCollection.Status.BOOKED,
-                                                             slot_start__date=today).count(),
-            },
-            "open": {s: orders.filter(status=s).count() for s in (S.ORDERED, S.SAMPLE_COLLECTED, S.PROCESSING)},
-            "avg_report_hours": round(sum(hours) / len(hours), 1) if hours else None,
-            "reports_counted": len(hours),
-            "money": {
-                "paid_this_month": bills.filter(status=LabBill.Status.COMPLETED, paid_on__gte=month_start)
-                                        .aggregate(t=Sum("total"))["t"] or Decimal("0"),
-                "pending": bills.filter(status=LabBill.Status.PENDING).aggregate(t=Sum("total"))["t"] or Decimal("0"),
-                # Finished orders nobody has billed yet (a reminder, not money).
-                "unbilled_orders": orders.filter(status=S.REPORT_READY)
-                                         .exclude(bills__status__in=[LabBill.Status.PENDING, LabBill.Status.COMPLETED]).count(),
-            },
-            "daily_reports": {"labels": [f"{d:%d %b}" for d in days], "values": [per_day.get(d, 0) for d in days]},
-            "top_tests": [{"name": t["name"], "count": t["n"]} for t in top],
-        })
+
+def lab_dashboard(lab) -> dict:
+    """The lab dashboard's numbers. The chatbot's lab_summary uses this too, so both always agree."""
+    now = timezone.now()
+    today = timezone.localdate(now)
+    month_start = today.replace(day=1)
+    orders = LabOrder.objects.filter(lab=lab)
+    S = LabOrder.Status
+
+    ready_30 = orders.filter(status=S.REPORT_READY, report_ready_at__gte=now - timezone.timedelta(days=30),
+                             sample_collected_at__isnull=False).values_list("sample_collected_at", "report_ready_at")
+    hours = [(done - taken).total_seconds() / 3600 for taken, done in ready_30]
+    days = [today - timezone.timedelta(days=n) for n in range(13, -1, -1)]
+    per_day = dict(orders.filter(status=S.REPORT_READY, report_ready_at__date__gte=days[0])
+                   .values_list("report_ready_at__date").annotate(n=Count("id")).values_list("report_ready_at__date", "n"))
+    bills = LabBill.objects.filter(lab=lab)
+    top = (LabOrderItem.objects.filter(order__lab=lab, order__created_at__date__gte=month_start)
+           .exclude(order__status=S.CANCELLED).values("name").annotate(n=Count("id")).order_by("-n", "name")[:5])
+    return {
+        "today": {
+            "orders": orders.filter(created_at__date=today).count(),
+            "samples": orders.filter(sample_collected_at__date=today).count(),
+            "reports": orders.filter(report_ready_at__date=today).count(),
+            "home_visits": HomeCollection.objects.filter(order__lab=lab, status=HomeCollection.Status.BOOKED,
+                                                         slot_start__date=today).count(),
+        },
+        "open": {s: orders.filter(status=s).count() for s in (S.ORDERED, S.SAMPLE_COLLECTED, S.PROCESSING)},
+        "avg_report_hours": round(sum(hours) / len(hours), 1) if hours else None,
+        "reports_counted": len(hours),
+        "money": {
+            "paid_this_month": bills.filter(status=LabBill.Status.COMPLETED, paid_on__gte=month_start)
+                                    .aggregate(t=Sum("total"))["t"] or Decimal("0"),
+            "pending": bills.filter(status=LabBill.Status.PENDING).aggregate(t=Sum("total"))["t"] or Decimal("0"),
+            # Finished orders nobody has billed yet (a reminder, not money).
+            "unbilled_orders": orders.filter(status=S.REPORT_READY)
+                                     .exclude(bills__status__in=[LabBill.Status.PENDING, LabBill.Status.COMPLETED]).count(),
+        },
+        "daily_reports": {"labels": [f"{d:%d %b}" for d in days], "values": [per_day.get(d, 0) for d in days]},
+        "top_tests": [{"name": t["name"], "count": t["n"]} for t in top],
+    }

@@ -66,4 +66,9 @@ test("a pharmacy shelves a medicine, receives stock and finds it on the rack", a
   // The dashboard counts it.
   await page.getByRole("link", { name: "Dashboard", exact: true }).click();
   await expect(page.locator("div.dash-card").filter({ hasText: "Medicines stocked" })).toContainText("1");
+
+  // The assistant talks to a pharmacy as a pharmacy (Step 10), not as a patient. Its opening text needs no OpenAI.
+  await page.getByRole("button", { name: "Open assistant" }).click();
+  await expect(page.getByRole("button", { name: "Where is Dolo 650?" })).toBeVisible();
+  await expect(page.getByText("Find a heart doctor in Chennai")).toHaveCount(0);
 });

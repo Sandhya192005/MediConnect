@@ -195,33 +195,37 @@ class PharmacyDashboardView(APIView):
     permission_classes = [IsPharmacy]
 
     def get(self, request):
-        from django.db.models import F
+        return Response(pharmacy_dashboard(request.provider))
 
-        p = request.provider
-        today = timezone.localdate()
-        meds = with_stock(p.medicines.filter(is_active=True))
-        batches = StockBatch.objects.filter(medicine__pharmacy=p, quantity__gt=0)
-        soon = batches.filter(expiry_date__gte=today, expiry_date__lte=today + timedelta(days=EXPIRING_DAYS))
-        return Response({
-            "medicines": meds.count(),
-            "low_stock": meds.filter(stock__lte=F("reorder_level")).count(),
-            "out_of_stock": meds.filter(stock=0).count(),
-            "expiring_batches": soon.count(),
-            "expiring_units": soon.aggregate(n=Sum("quantity"))["n"] or 0,
-            "expired_units": batches.filter(expiry_date__lt=today).aggregate(n=Sum("quantity"))["n"] or 0,
-            "no_place": p.medicines.filter(is_active=True, rack__isnull=True).count(),
-            "racks": p.racks.count(),
-            # Step 7: paid sales (cancelled ones don't count)
-            "sales_today": self._sales(p, sold_at__date=today),
-            "sales_month": self._sales(p, sold_at__date__gte=today.replace(day=1)),
-        })
 
-    @staticmethod
-    def _sales(p, **when):
-        from .models import Sale
+def pharmacy_dashboard(p) -> dict:
+    """The pharmacy dashboard's numbers. The chatbot's pharmacy_summary uses this too, so both always agree."""
+    from django.db.models import F
 
-        qs = Sale.objects.filter(pharmacy=p, status=Sale.Status.COMPLETED, **when)
-        return {"count": qs.count(), "total": qs.aggregate(t=Sum("total"))["t"] or 0}
+    today = timezone.localdate()
+    meds = with_stock(p.medicines.filter(is_active=True))
+    batches = StockBatch.objects.filter(medicine__pharmacy=p, quantity__gt=0)
+    soon = batches.filter(expiry_date__gte=today, expiry_date__lte=today + timedelta(days=EXPIRING_DAYS))
+    return {
+        "medicines": meds.count(),
+        "low_stock": meds.filter(stock__lte=F("reorder_level")).count(),
+        "out_of_stock": meds.filter(stock=0).count(),
+        "expiring_batches": soon.count(),
+        "expiring_units": soon.aggregate(n=Sum("quantity"))["n"] or 0,
+        "expired_units": batches.filter(expiry_date__lt=today).aggregate(n=Sum("quantity"))["n"] or 0,
+        "no_place": p.medicines.filter(is_active=True, rack__isnull=True).count(),
+        "racks": p.racks.count(),
+        # Step 7: paid sales (cancelled ones don't count)
+        "sales_today": _paid_sales(p, sold_at__date=today),
+        "sales_month": _paid_sales(p, sold_at__date__gte=today.replace(day=1)),
+    }
+
+
+def _paid_sales(p, **when):
+    from .models import Sale
+
+    qs = Sale.objects.filter(pharmacy=p, status=Sale.Status.COMPLETED, **when)
+    return {"count": qs.count(), "total": qs.aggregate(t=Sum("total"))["t"] or 0}
 
 
 # ---------------- Counter sales (Step 7) ----------------
