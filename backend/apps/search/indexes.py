@@ -30,6 +30,10 @@ SYNONYMS = [
     "ear, nose, throat, ent",
     "women, pregnancy, gynecology, gynaecology, gynecologist, gynaecologist, obstetrics, obstetrician",
     "general, fever, physician, general medicine",
+    # Medicines (Step 9): the same medicine under its other common names.
+    "paracetamol, acetaminophen",
+    "salbutamol, albuterol",
+    "adrenaline, epinephrine",
 ]
 
 ANALYSIS = {
@@ -90,16 +94,47 @@ MAPPINGS = {
             "source": _keyword,
         }
     },
+    # Pharmacy medicines (lab & pharmacy Step 9). Names only: stock lives in PostgreSQL (it changes with every sale).
+    "medicines": {
+        "properties": {
+            "id": {"type": "integer"},
+            "pharmacy_id": {"type": "integer"},
+            "brand_name": {"type": "search_as_you_type"},
+            "generic_name": {**_text, "fields": {"suggest": {"type": "search_as_you_type"}}},
+            "manufacturer": _text,
+            "strength": _keyword,
+            "form": _keyword,
+            "active": {"type": "boolean"},
+        }
+    },
 }
 
 
 def create_index(kind: str, delete_existing: bool = False) -> None:
+    """
+    Create the index with our analyzers. Two processes may do this at the same moment (e.g. a rebuild while a
+    Celery worker indexes its first medicine): "already exists" then just means the other one won.
+    """
+    from elasticsearch import BadRequestError, NotFoundError
+
     name = index_name(kind)
-    if es().indices.exists(index=name):
-        if not delete_existing:
+    for attempt in range(2):
+        if es().indices.exists(index=name):
+            if not delete_existing:
+                return
+            try:
+                es().indices.delete(index=name)
+            except NotFoundError:
+                pass  # someone else deleted it first
+        try:
+            es().indices.create(index=name, settings={"analysis": ANALYSIS, "number_of_replicas": 0}, mappings=MAPPINGS[kind])
             return
-        es().indices.delete(index=name)
-    es().indices.create(index=name, settings={"analysis": ANALYSIS, "number_of_replicas": 0}, mappings=MAPPINGS[kind])
+        except BadRequestError as e:
+            if getattr(e, "error", "") != "resource_already_exists_exception":
+                raise
+            if not delete_existing:
+                return  # created by another process meanwhile, with the same mapping
+    # A rebuild that lost the race twice: the index exists, made by another process from the same mapping.
 
 
 def ensure_indexes() -> None:

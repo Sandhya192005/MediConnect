@@ -677,6 +677,10 @@ export type Provider = {
   is_approved: boolean;
   approved_at: string | null;
   created_at: string;
+  /** Step 9: the business's own map pin (counts as confirmed). */
+  latitude: number | null;
+  longitude: number | null;
+  location_verified: boolean;
 };
 
 export type ProviderConnectionRequest = {

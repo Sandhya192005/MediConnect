@@ -52,6 +52,22 @@ def hospital_doc(h: Hospital) -> dict:
     }
 
 
+def medicine_doc(m) -> dict:
+    return {"id": m.id, "pharmacy_id": m.pharmacy_id, "brand_name": m.brand_name, "generic_name": m.generic_name,
+            "manufacturer": m.manufacturer, "strength": m.strength, "form": m.form, "active": m.is_active}
+
+
+def index_medicine(medicine_id: int) -> None:
+    from apps.pharmacy.models import Medicine
+
+    _ensure_once()
+    m = Medicine.objects.filter(pk=medicine_id).first()
+    if m is None:
+        delete_doc("medicines", medicine_id)
+    else:
+        es().index(index=index_name("medicines"), id=m.id, document=medicine_doc(m))
+
+
 DOCTOR_QS = DoctorProfile.objects.select_related("user", "hospital", "department")
 HOSPITAL_QS = Hospital.objects.prefetch_related("departments")
 
@@ -104,10 +120,12 @@ def delete_doc(kind: str, doc_id: int) -> None:
 
 
 def rebuild_all(refresh: bool = True) -> dict:
-    """Delete and re-create both indexes, then bulk-load everything from PostgreSQL."""
+    """Delete and re-create the indexes, then bulk-load everything from PostgreSQL."""
+    from apps.pharmacy.models import Medicine
+
     from .indexes import create_index
 
-    for kind in ("doctors", "hospitals"):
+    for kind in ("doctors", "hospitals", "medicines"):
         create_index(kind, delete_existing=True)
     n_docs, _ = bulk(
         es(),
@@ -119,9 +137,13 @@ def rebuild_all(refresh: bool = True) -> dict:
         # cache its rows, and every later rebuild in the same process would index those stale rows.
         ({"_index": index_name("hospitals"), "_id": h.id, "_source": hospital_doc(h)} for h in HOSPITAL_QS.all()),
     )
+    n_meds, _ = bulk(
+        es(),
+        ({"_index": index_name("medicines"), "_id": m.id, "_source": medicine_doc(m)} for m in Medicine.objects.all().iterator()),
+    )
     if refresh:
-        es().indices.refresh(index=f"{index_name('doctors')},{index_name('hospitals')}")
-    return {"doctors": n_docs, "hospitals": n_hosp}
+        es().indices.refresh(index=f"{index_name('doctors')},{index_name('hospitals')},{index_name('medicines')}")
+    return {"doctors": n_docs, "hospitals": n_hosp, "medicines": n_meds}
 
 
-__all__ = ["ensure_indexes", "index_doctor", "index_hospital", "rebuild_all", "delete_doc"]
+__all__ = ["ensure_indexes", "index_doctor", "index_hospital", "index_medicine", "rebuild_all", "delete_doc"]
