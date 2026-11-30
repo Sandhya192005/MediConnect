@@ -7,7 +7,6 @@ import { bloodGroupLabel, bmiBand, CONDITIONS, fmtDate, timeAgo, type PatientDet
 import { EmptyState, IconTile, Panel, SkeletonRows } from "./DashboardShell";
 import Icon from "./Icons";
 import RecordList from "./RecordList";
-import { TreatmentNoteView } from "./TreatmentNotes";
 
 /**
  * Open a patient's records by patient ID (doctors and admins). The patient ID is a general ID:
@@ -94,19 +93,12 @@ export default function PatientRecordsLookup({ basePath }: { basePath: string })
               </p>
             </div>
             <p className="flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              <Icon name="eye" className="h-4 w-4" /> This visit is shown in the patient&apos;s access log.
+              <Icon name="eye" className="h-4 w-4" /> The patient can see that you opened their records (shown in their &apos;Who opened your records&apos; list).
             </p>
           </section>
           <HealthSummary d={result.details} />
           <Panel title={`Records (${result.records.length})`}>
             <RecordList records={result.records} empty={{ title: "This patient hasn't uploaded any records yet" }} />
-          </Panel>
-          <Panel title={`Visit notes (${result.notes.length})`}>
-            {result.notes.length === 0 ? (
-              <EmptyState icon="file" title="No treatment notes yet" text="Doctors write them after a visit on MediConnect." />
-            ) : (
-              <div className="space-y-3">{result.notes.map((n) => <TreatmentNoteView key={n.id} note={n} />)}</div>
-            )}
           </Panel>
         </>
       )}

@@ -37,6 +37,7 @@ export default function HospitalDetailPage() {
   const [refreshMsg, setRefreshMsg] = useState("");
   const [startedJob, setStartedJob] = useState<ScrapeJob | null>(null);
   const [requestDoctor, setRequestDoctor] = useState<number | null>(null);
+  const [requestStaff, setRequestStaff] = useState<number | null>(null); // a hospital-added doctor (2026-11-26)
   const [autoTried, setAutoTried] = useState(false);
   const [mapFocus, setMapFocus] = useState<number | null>(null); // "Show on map" (2026-11-24)
 
@@ -92,7 +93,8 @@ export default function HospitalDetailPage() {
   const matchDoc = (...fields: (string | null | undefined)[]) => !dq || fields.some((f) => (f ?? "").toLowerCase().includes(dq));
   const listedDoctors = hospital.scraped_doctors.filter((d) => matchDoc(d.name, d.specialization, d.qualification));
   const mcDoctors = (doctors ?? []).filter((d) => matchDoc(d.name, d.specialization, d.department_name));
-  const totalDoctors = hospital.scraped_doctors.length + (doctors?.length ?? 0);
+  const hospitalListed = (hospital.hospital_listed_doctors ?? []).filter((d) => matchDoc(d.name, d.specialization, d.department, d.qualification));
+  const totalDoctors = hospital.scraped_doctors.length + (doctors?.length ?? 0) + (hospital.hospital_listed_doctors?.length ?? 0);
 
   const phone = hospital.phone || info?.phones[0] || "";
   const busy = job?.status === "pending" || job?.status === "running";
@@ -214,7 +216,7 @@ export default function HospitalDetailPage() {
               </label>
               {dq && (
                 <p className="mt-2 text-xs text-slate-500">
-                  {mcDoctors.length + listedDoctors.length} of {totalDoctors} doctors match “{docQuery}”.
+                  {mcDoctors.length + hospitalListed.length + listedDoctors.length} of {totalDoctors} doctors match “{docQuery}”.
                 </p>
               )}
             </div>
@@ -225,6 +227,56 @@ export default function HospitalDetailPage() {
               <p className="mb-4 text-sm text-slate-500">MediConnect doctors at this hospital. Pick a specialist to see free slots and book instantly.</p>
               <SpecialistList doctors={mcDoctors} searching={!!dq} />
             </div>
+          )}
+
+          {/* Doctors the hospital added in Doctor management without online booking (owner request 2026-11-26). */}
+          {(hospital.hospital_listed_doctors?.length ?? 0) > 0 && (
+            <section className="card p-5" aria-label="Doctors listed by the hospital">
+              <h2 className="section-title">Doctors listed by the hospital</h2>
+              <p className="mb-4 text-sm text-slate-500">
+                Added by {hospital.name} itself. They have no free slots online: send a request and the hospital
+                confirms a time{phone ? <>, or call <a href={`tel:${phone}`} className="font-medium text-teal-700 hover:underline">{phone}</a></> : ""}.
+              </p>
+              {hospitalListed.length === 0 ? (
+                <p className="text-sm text-slate-500">No doctor here matches your search.</p>
+              ) : (
+                <ul className="grid gap-3 sm:grid-cols-2">
+                  {hospitalListed.map((d) => (
+                    <li key={d.id} className="flex gap-3 rounded-xl border border-slate-200 p-4" data-testid="listed-doctor">
+                      <Avatar name={d.name} />
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold text-navy-800">Dr. {d.name}</p>
+                        <p className="text-sm text-teal-700">{d.specialization || d.department}</p>
+                        {d.specialization && d.department !== d.specialization && <p className="text-xs text-slate-500">{d.department}</p>}
+                        {(d.qualification || d.designation) && (
+                          <p className="text-xs text-slate-500">{[d.qualification, d.designation].filter(Boolean).join(" · ")}</p>
+                        )}
+                        <span className="mt-2 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                          Not bookable online
+                        </span>
+                        {user?.role === "patient" ? (
+                          <button onClick={() => setRequestStaff(requestStaff === d.id ? null : d.id)} aria-expanded={requestStaff === d.id}
+                                  className="btn-outline mt-3 block px-3 py-1.5 text-sm">
+                            {requestStaff === d.id ? "Close" : "Request appointment"}
+                          </button>
+                        ) : !user ? (
+                          <Link href="/login" className="mt-3 block text-sm font-medium text-teal-700 hover:underline">Log in to request an appointment</Link>
+                        ) : null}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {requestStaff !== null && hospitalListed.some((d) => d.id === requestStaff) && (() => {
+                const d = hospitalListed.find((x) => x.id === requestStaff)!;
+                return (
+                  <div className="mt-4">
+                    <AppointmentRequestForm key={d.id} hospitalId={hospital.id} doctors={[]}
+                                            staffDoctor={{ id: d.id, name: d.name, department: d.department }} />
+                  </div>
+                );
+              })()}
+            </section>
           )}
 
           <div className="card p-5">
@@ -307,8 +359,8 @@ export default function HospitalDetailPage() {
             )}
           </div>
 
-          {/* Booking */}
-          {!partner && (
+          {/* Booking (website hospitals; a connected hospital's own doctors have their request buttons above) */}
+          {!partner && !(hospital.hospital_listed_doctors?.length) && (
             <div className="card space-y-4 p-5">
               <div>
                 <h2 className="section-title">How to book</h2>
