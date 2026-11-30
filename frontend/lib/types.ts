@@ -710,7 +710,7 @@ export type ProviderOverview = {
   request: ProviderConnectionRequest | null;
   staff: { active: number; left: number; monthly_salary: number; by_kind: { kind: string; label: string; count: number }[] };
   /** Labs only (Step 2): the lab's own uploads. Null for pharmacies. */
-  reports: { total: number; this_month: number; patients: number; orders_open: number } | null;
+  reports: { total: number; this_month: number; patients: number; orders_open: number; home_today: number } | null;
 };
 
 /** What a lab sees about a patient: enough to know it's the right person, never health details. */
@@ -819,6 +819,13 @@ export type LabOrder = {
   processing_at: string | null;
   report_ready_at: string | null;
   cancelled_at: string | null;
+  /** Step 4: the latest home visit. address/phone are null for anyone but the patient and the lab. */
+  home_visit: {
+    id: number; slot_start: string; slot_end: string; status: "booked" | "done" | "cancelled"; status_label: string;
+    collector_name: string; cancel_reason: string; address: string | null; phone: string | null;
+  } | null;
+  /** The patient may book a home visit now (every test allows it, sample not taken, none booked). */
+  home_possible: boolean;
 };
 
 /** A connected lab and its tests (GET /api/labs/). */
@@ -829,6 +836,8 @@ export type ConnectedLab = {
   address: string;
   phone: string;
   hospital_name: string | null;
+  /** Step 4: the lab has home-collection hours. */
+  home_collection: boolean;
   tests: LabTest[];
 };
 

@@ -178,13 +178,47 @@ Owner decisions: labs and pharmacies are **their own businesses** (own sign-up; 
 - [x] Step 1 — Roles and accounts (below)
 - [x] Step 2 — Lab reports into the patient's medical records (below)
 - [x] Step 3 — Lab test catalog, orders, result values and trends (below)
-- [ ] Step 4 — Home sample collection
+- [x] Step 4 — Home sample collection (below)
 - [ ] Step 5 — Lab bills and dashboard
 - [ ] Step 6 — Pharmacy medicines, shelves and batches
 - [ ] Step 7 — Pharmacy sales, bills, expiry and low-stock alerts
 - [ ] Step 8 — Prescription fill
 - [ ] Step 9 — Medicine finder for patients
 - [ ] Step 10 — Chatbot tools for labs and pharmacies
+
+#### Step 4: home sample collection (2026-11-30)
+
+Migration `labs 0002`; rules in `labs/home.py`.
+- **The lab's Home collection page** (`/lab/home`):
+  - Weekly **collection hours**: day + from/to with AM/PM (the duty schedule's `TimeSelect`); several blocks a day are allowed, but not overlapping.
+  - **Upcoming visits**, grouped by day, with the patient's address and phone, the tests and the collector. **Past** shows done and cancelled visits.
+  - In the Test catalog, each test says whether "Sample can be collected at home".
+- **Slots**: the hours are cut into 30-minute times, from 2 hours ahead up to 14 days ahead.
+  - A time is free while one of the lab's **collectors** has no visit then. Collectors are the phlebotomists and lab technicians working there that day.
+  - Booking picks the first free collector.
+- **Integrity in PostgreSQL**, as for appointments:
+  - Booking locks the lab row and checks the time again.
+  - A partial unique constraint refuses the same collector twice in one slot, and a second live visit for one order.
+- **Patients**:
+  - When ordering (only if the lab has hours and **every** chosen test allows it), they tick "Collect the sample at my home" and pick a day, a time, their address and phone. The order and the visit are saved together, or neither is.
+  - For an open order a doctor placed, they use **Book home collection** on the order. **Cancel home visit** keeps the order.
+  - The address and phone are shown only to the patient and the lab. The ordering doctor sees the time only.
+- **The lab**:
+  - **Sample collected** marks the visit done, and fills in "collected by" with the home collector.
+  - "Can't make the home visit" cancels just the visit, with a reason the patient sees.
+  - Cancelling the order also cancels its visit.
+  - Notifications go to the lab when a visit is booked or cancelled, and to the patient when the lab cancels.
+- **Lab dashboard**: "Home visits today". **Chatbot**: the patient and lab guides explain home collection.
+- **API**:
+  - `/api/labs/<lab>/home-slots/?date=`
+  - `/api/labs/orders/` with `home: {slot_start, address, phone}`
+  - `/api/labs/orders/<id>/home/` (POST to book, DELETE to cancel)
+  - `/api/lab/home-hours/` (GET/PUT), `/api/lab/home-visits/?when=`, `/api/lab/orders/<id>/home-cancel/`
+- **Fixed on the way**: on phones, the Lab tests, Lab orders and Patient reports pages could become wider than the screen. Their two-column grids now have an explicit single column on small screens.
+- **Tests**:
+  - `labs/test_home.py`: 8 tests, with the clock frozen at 09:00. They cover the slot rules, booking with the order, one collector never booked twice (and a second collector adding room), the database guard, the booking rules (nothing left behind when one fails), booking later, cancelling and rebooking, collecting, the lab cancelling, the hours editor, and the address hidden from doctors.
+  - The full backend suite passes (383, 1 skipped).
+  - New e2e `lab-home.spec.ts`: the lab sets its hours in the app, the patient books a home visit, the lab sees it and marks the sample collected. `lab.spec.ts` still passes.
 
 #### Step 3: lab test catalog, orders, results and trends (2026-11-30)
 

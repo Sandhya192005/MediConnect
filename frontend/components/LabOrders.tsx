@@ -6,6 +6,7 @@ import {
   fmtDate,
   fmtDateTime,
   fmtRupees,
+  fmtTime,
   LAB_STEPS,
   type ConnectedLab,
   type LabOrder,
@@ -13,6 +14,7 @@ import {
   type LabTrend,
 } from "@/lib/types";
 import { TrendChart } from "./Charts";
+import { HomePicker, type HomeChoice } from "./LabHome";
 import { EmptyState, IconTile, Panel, SkeletonRows } from "./DashboardShell";
 import PageHeader from "./PageHeader";
 import RoleGuard from "./RoleGuard";
@@ -151,6 +153,8 @@ function OrderCard({ order, viewer, onChange }: { order: LabOrder; viewer: "pati
         <LabStatusPill order={order} />
       </div>
       <LabSteps order={order} />
+      <HomeVisitLine order={order} />
+      {viewer === "patient" && <HomeVisitActions order={order} onChange={onChange} />}
       {order.status === "report_ready" && (
         <div className="space-y-2">
           <ResultsTable order={order} />
@@ -171,6 +175,66 @@ function OrderCard({ order, viewer, onChange }: { order: LabOrder; viewer: "pati
   );
 }
 
+/** The home visit, in one line: when, who, where (the address only for the patient and the lab). */
+export function HomeVisitLine({ order }: { order: LabOrder }) {
+  const v = order.home_visit;
+  if (!v) return null;
+  const when = `${new Date(v.slot_start).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}, ${fmtTime(v.slot_start)}–${fmtTime(v.slot_end)}`;
+  return (
+    <p data-testid="home-visit" className={`rounded-xl px-3 py-2 text-sm ${v.status === "booked" ? "bg-teal-50 text-[#00295c]" : "bg-slate-50 text-slate-600"}`}>
+      <span className="font-[650]">Home visit {v.status === "booked" ? "" : `(${v.status_label.toLowerCase()}) `}</span>
+      {when} · {v.collector_name}
+      {v.address && <span className="block text-xs text-slate-500">{v.address}{v.phone && ` · ${v.phone}`}</span>}
+      {v.status === "cancelled" && v.cancel_reason && <span className="block text-xs text-slate-500">Cancelled: {v.cancel_reason}</span>}
+    </p>
+  );
+}
+
+/** The patient books a home visit for an open order (e.g. one a doctor placed), or cancels the booked one. */
+function HomeVisitActions({ order, onChange }: { order: LabOrder; onChange: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [choice, setChoice] = useState<HomeChoice | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const pick = useCallback((c: HomeChoice | null) => setChoice(c), []);
+  const booked = order.home_visit?.status === "booked" && order.status === "ordered";
+  if (!order.home_possible && !booked) return null;
+
+  async function run(method: "POST" | "DELETE") {
+    if (method === "DELETE" && !window.confirm("Cancel the home visit? Your order stays open.")) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/api/labs/orders/${order.id}/home/`, { method, ...(method === "POST" && { body: JSON.stringify(choice) }) });
+      setOpen(false);
+      onChange();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      {booked ? (
+        <button onClick={() => run("DELETE")} disabled={busy} className="text-xs font-medium text-red-700 hover:underline">Cancel home visit</button>
+      ) : !open ? (
+        <button onClick={() => setOpen(true)} className="btn-outline px-3 py-1.5 text-xs">Book home collection</button>
+      ) : (
+        <>
+          <HomePicker labId={order.lab.id} onChange={pick} />
+          <div className="flex gap-2">
+            <button onClick={() => run("POST")} disabled={busy || !choice} className="btn-solid px-4 py-2 text-sm">{busy ? "Booking…" : "Book this time"}</button>
+            <button onClick={() => setOpen(false)} className="btn-ghost px-4 py-2 text-sm">Not now</button>
+          </div>
+        </>
+      )}
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+    </div>
+  );
+}
+
 /** Pick a connected lab and its tests (patients book; doctors order for a patient ID). */
 function OrderForm({ viewer, onPlaced }: { viewer: "patient" | "doctor"; onPlaced: () => void }) {
   const [labs, setLabs] = useState<ConnectedLab[] | null>(null);
@@ -182,6 +246,8 @@ function OrderForm({ viewer, onPlaced }: { viewer: "patient" | "doctor"; onPlace
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
+  const [atHome, setAtHome] = useState(false);
+  const [home, setHome] = useState<HomeChoice | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -192,6 +258,10 @@ function OrderForm({ viewer, onPlaced }: { viewer: "patient" | "doctor"; onPlace
 
   const lab = labs?.find((l) => l.id === labId) ?? null;
   const total = useMemo(() => (lab?.tests ?? []).filter((t) => picked.includes(t.id)).reduce((s, t) => s + Number(t.price), 0), [lab, picked]);
+  // Step 4: home collection is possible when the lab has hours and every picked test allows it.
+  const homeOk = viewer === "patient" && !!lab?.home_collection && picked.length > 0 &&
+    (lab?.tests ?? []).filter((t) => picked.includes(t.id)).every((t) => t.home_collection);
+  const pickHome = useCallback((c: HomeChoice | null) => setHome(c), []);
 
   async function place(e: React.FormEvent) {
     e.preventDefault();
@@ -202,9 +272,12 @@ function OrderForm({ viewer, onPlaced }: { viewer: "patient" | "doctor"; onPlace
     try {
       await api("/api/labs/orders/", {
         method: "POST",
-        body: JSON.stringify({ lab: lab.id, tests: picked, notes, ...(viewer === "doctor" && { patient_id: patientId }) }),
+        body: JSON.stringify({ lab: lab.id, tests: picked, notes, ...(viewer === "doctor" && { patient_id: patientId }),
+                               ...(homeOk && atHome && home && { home }) }),
       });
-      setDone(`Ordered at ${lab.name}. ${viewer === "patient" ? "Go to the lab with your patient ID; they'll take it from there." : "The patient and the lab are told."}`);
+      setDone(`Ordered at ${lab.name}. ${viewer === "doctor" ? "The patient and the lab are told."
+        : homeOk && atHome ? "A collector will come at the time you picked." : "Go to the lab with your patient ID; they'll take it from there."}`);
+      setAtHome(false);
       setPicked([]);
       setNotes("");
       setPatientId("");
@@ -264,13 +337,25 @@ function OrderForm({ viewer, onPlaced }: { viewer: "patient" | "doctor"; onPlace
                           {t.sample_type_label} · result in about {t.turnaround_hours} h{t.preparation && ` · ${t.preparation}`}
                         </span>
                       </span>
-                      <span className="text-sm font-[650] text-[#00295c]">{fmtRupees(t.price)}</span>
+                      <span className="text-right">
+                        <span className="block text-sm font-[650] text-[#00295c]">{fmtRupees(t.price)}</span>
+                        {t.home_collection && lab.home_collection && <span className="block text-[10px] text-teal-700">Home collection</span>}
+                      </span>
                     </label>
                   </li>
                 ))}
               </ul>
             )}
           </fieldset>
+        )}
+        {homeOk && (
+          <div className="space-y-3">
+            <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+              <input type="checkbox" className="h-4 w-4 accent-teal-600" checked={atHome} onChange={(e) => setAtHome(e.target.checked)} />
+              Collect the sample at my home
+            </label>
+            {atHome && <HomePicker labId={lab!.id} onChange={pickHome} />}
+          </div>
         )}
         {lab && (
           <label className="block text-sm font-medium text-slate-700">
@@ -282,7 +367,7 @@ function OrderForm({ viewer, onPlaced }: { viewer: "patient" | "doctor"; onPlace
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         {done && <p role="status" className="text-sm text-teal-700">{done}</p>}
         {lab && (
-          <button className="btn-solid rounded-xl px-5 py-2.5" disabled={busy || picked.length === 0}>
+          <button className="btn-solid rounded-xl px-5 py-2.5" disabled={busy || picked.length === 0 || (homeOk && atHome && !home)}>
             {busy ? "Ordering…" : `Order ${picked.length || ""} test${picked.length === 1 ? "" : "s"}${picked.length ? ` · ${fmtRupees(total)}` : ""}`}
           </button>
         )}
@@ -311,7 +396,7 @@ export function PatientLabTestsPage() {
       <PageHeader icon="flask" title="Lab tests" subtitle="Book tests at a lab on MediConnect, follow them, and see your results over time." />
       <div className="mt-6 space-y-6">
         <LabTrends key={trendsKey} />
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <OrderForm viewer="patient" onPlaced={() => { load(); setTrendsKey((k) => k + 1); }} />
           <Panel title={`My lab orders${orders ? ` (${orders.length})` : ""}`}>
             {error && <p role="alert" className="mb-3 text-sm text-red-600">{error}</p>}
@@ -376,7 +461,7 @@ export function DoctorLabOrdersPage() {
   return (
     <RoleGuard role="doctor">
       <PageHeader icon="flask" title="Lab orders" subtitle="Order tests for a patient at a lab on MediConnect. You're told when the report is ready." />
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <OrderForm viewer="doctor" onPlaced={load} />
         <Panel title={`Orders you placed${orders ? ` (${orders.length})` : ""}`}>
           {error && <p role="alert" className="mb-3 text-sm text-red-600">{error}</p>}

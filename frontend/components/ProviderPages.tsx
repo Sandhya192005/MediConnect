@@ -28,7 +28,6 @@ const WORDS: Record<ProviderKind, { one: string; icon: string; soon: { icon: str
     one: "lab",
     icon: "flask",
     soon: [
-      { icon: "pin", label: "Home collection", step: "Step 4", text: "Patients book a time for a sample to be collected at home." },
     ],
   },
   pharmacy: {
@@ -68,6 +67,8 @@ export function ProviderDashboard({ kind }: { kind: ProviderKind }) {
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <StatCard icon="flask" tone="orange" label="Test orders to do" value={data.reports.orders_open}
                         link={{ href: "/lab/orders", label: "Open test orders" }} />
+              <StatCard icon="pin" tone="teal" label="Home visits today" value={data.reports.home_today}
+                        link={{ href: "/lab/home", label: "See home visits" }} />
               <StatCard icon="file" tone="rose" label="Reports uploaded this month" value={data.reports.this_month}
                         link={{ href: "/lab/reports", label: "Upload a report" }} />
               <StatCard icon="folder" tone="blue" label="Reports in total" value={data.reports.total}
@@ -101,9 +102,9 @@ export function ProviderDashboard({ kind }: { kind: ProviderKind }) {
               </ul>
             )}
           </Panel>
-          <div className={`grid gap-4 ${w.soon.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+          {w.soon.length > 0 && <div className={`grid gap-4 ${w.soon.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
             {w.soon.map((s) => <StatCard key={s.label} icon={s.icon} tone="blue" label={s.label} soon={s.step} detail={s.text} />)}
-          </div>
+          </div>}
         </>
       )}
     </DashboardShell>

@@ -85,7 +85,7 @@ export default function LabReportsPage() {
                 Check the name with the patient before uploading. They are told when you add a report, and your visit is in their access history.
               </p>
             </section>
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_1fr]">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,22rem)_1fr]">
               <RecordUploadForm
                 title="Upload a report"
                 endpoint={`/api/provider/patients/${patient.patient.patient_id}/records/`}
