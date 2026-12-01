@@ -229,7 +229,7 @@ export default function HospitalDetailPage() {
             </div>
           )}
 
-          {/* Doctors the hospital added in Doctor management without online booking (owner request 2026-11-26). */}
+          {/* Doctors the hospital added in Doctor Management without online booking (owner request 2026-11-26). */}
           {(hospital.hospital_listed_doctors?.length ?? 0) > 0 && (
             <section className="card p-5" aria-label="Doctors listed by the hospital">
               <h2 className="section-title">Doctors listed by the hospital</h2>

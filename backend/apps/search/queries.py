@@ -92,7 +92,7 @@ def search_hospitals(q="", city=None, page=1, size=12, partners_only=False, excl
         filters.append({"term": {"city.raw": city}})
     if partners_only:  # "Instant booking only"
         filters.append({"term": {"is_partner": True}})
-    if exclude_partners:  # Book appointment lists MediConnect hospitals separately, above the others
+    if exclude_partners:  # Book Appointment lists MediConnect hospitals separately, above the others
         filters.append({"term": {"is_partner": False}})
     must = [hospital_text_query(q)] if q else [{"match_all": {}}]
     res = es().search(

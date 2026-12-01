@@ -1,5 +1,5 @@
 """
-Patient management for a hospital account (owner request 2026-11-21): everything about its patients in one
+Patient Management for a hospital account (owner request 2026-11-21): everything about its patients in one
 place — add a patient, see and edit their details, upload and delete medical records.
 
 - The hospital's patient list = patients it added (HospitalPatient) + everyone with a visit booked there.

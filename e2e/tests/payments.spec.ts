@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { e2e, login } from "./helpers";
 
 // Payment slips (owner request 2026-11-21): the hospital bills a patient with an itemised slip (live total),
-// prints it, marks it paid (then it's locked), and the patient sees it in My payments.
+// prints it, marks it paid (then it's locked), and the patient sees it in My Payments.
 test("the hospital bills a patient, marks the slip paid, and the patient sees it", async ({ page, browser }) => {
   test.setTimeout(120_000);
   const { patient, admin } = e2e();
@@ -56,10 +56,10 @@ test("the hospital bills a patient, marks the slip paid, and the patient sees it
   await expect(row.getByRole("button", { name: `Edit ${number}` })).toHaveCount(0);
   await expect(row.getByRole("button", { name: `Set ${number} back to pending` })).toBeVisible();
 
-  // The patient sees it in My payments, with the slip.
+  // The patient sees it in My Payments, with the slip.
   const p = await (await browser.newContext()).newPage();
   await login(p, patient.email);
-  await p.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "My payments" }).click();
+  await p.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "My Payments" }).click();
   const mine = p.getByRole("listitem", { name: `Slip ${number}` });
   await expect(mine).toContainText("E2E Partner Hospital");
   await expect(mine).toContainText("Completed");

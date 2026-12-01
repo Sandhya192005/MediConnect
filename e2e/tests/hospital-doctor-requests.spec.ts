@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Browser } from "@playwright/test";
 import { API, e2e, login, patientToken, tokenFor, tomorrow } from "./helpers";
 
-// Doctors a hospital adds in Doctor management without a MediConnect account (owner request 2026-11-26):
+// Doctors a hospital adds in Doctor Management without a MediConnect account (owner request 2026-11-26):
 // patients find them ("not bookable online") and send a request; the hospital confirms a time with that
 // doctor or another one of the same department, or declines with a reason.
 
@@ -47,7 +47,7 @@ test("patient requests a hospital-added doctor; the hospital gives the visit to 
 
   // The hospital gives it to the other neurologist at 11:30.
   const hp = await hospitalPage(browser);
-  const box = hp.getByRole("region", { name: "Appointment requests" });
+  const box = hp.getByRole("region", { name: "Appointment Requests" });
   const req = box.getByRole("listitem").filter({ hasText: shiva });
   await req.getByLabel(/^Doctor for/).selectOption({ label: `Dr. ${ravi}` });
   await req.getByLabel(/^Time for/).fill("11:30");
@@ -72,7 +72,7 @@ test("the hospital declines a request with a reason the patient reads", async ({
   expect(sent.ok()).toBeTruthy();
 
   const hp = await hospitalPage(browser);
-  const req = hp.getByRole("region", { name: "Appointment requests" }).getByRole("listitem").filter({ hasText: name });
+  const req = hp.getByRole("region", { name: "Appointment Requests" }).getByRole("listitem").filter({ hasText: name });
   const decline = req.getByRole("button", { name: "Decline" });
   await expect(decline).toBeDisabled(); // a reason is required
   await req.getByLabel(/^Reason if declining/).fill("No neurologist is available that week");

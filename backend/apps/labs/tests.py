@@ -1,4 +1,4 @@
-"""Lab tests, orders, results and trends (owner request 2026-11-30, lab & pharmacy Step 3)."""
+"""Lab Tests, orders, results and trends (owner request 2026-11-30, lab & pharmacy Step 3)."""
 
 from datetime import timedelta
 

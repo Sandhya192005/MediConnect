@@ -13,15 +13,15 @@ export type StaffPage = "doctor" | "nurse" | "other_staff";
 
 // page = the heading, matching the sidebar (owner request 2026-11-18); many = the list's title.
 export const WORDS: Record<StaffPage, { page: string; one: string; many: string; icon: string; designation: string }> = {
-  doctor: { page: "Doctor management", one: "doctor", many: "Doctors", icon: "stethoscope", designation: "e.g. Senior Consultant" },
-  nurse: { page: "Nurse management", one: "nurse", many: "Nurses", icon: "nurse", designation: "e.g. Staff Nurse" },
-  other_staff: { page: "Staff management", one: "staff member", many: "Other staff", icon: "user", designation: "e.g. Senior Pharmacist" },
+  doctor: { page: "Doctor Management", one: "doctor", many: "Doctors", icon: "stethoscope", designation: "e.g. Senior Consultant" },
+  nurse: { page: "Nurse Management", one: "nurse", many: "Nurses", icon: "nurse", designation: "e.g. Staff Nurse" },
+  other_staff: { page: "Staff Management", one: "staff member", many: "Other staff", icon: "user", designation: "e.g. Senior Pharmacist" },
 };
 const ROLES = Object.entries(OTHER_STAFF_KINDS) as [OtherStaffKind, string][];
 
 type Status = "active" | "left" | "";
 
-/** Where a staff member's own page is (owner request 2026-11-22: Open, like Patient management). */
+/** Where a staff member's own page is (owner request 2026-11-22: Open, like Patient Management). */
 export function staffHref(page: StaffPage, id: number) {
   return page === "doctor" ? `/admin/doctors/staff/${id}` : page === "nurse" ? `/admin/nurses/${id}` : `/admin/staff/${id}`;
 }
@@ -113,7 +113,7 @@ export default function StaffManager({ kind }: { kind: StaffPage }) {
           <ul className="divide-y divide-slate-100">
             {items.map((s) => (
               // Name, role, department and working status only (owner requests 2026-11-22), laid out in columns like
-              // Patient management; everything else is inside Open.
+              // Patient Management; everything else is inside Open.
               <li key={s.id} aria-label={s.full_name} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 md:flex-row md:items-center">
                 <div className="flex min-w-0 flex-1 items-center gap-3">
                   <IconTile icon={w.icon} tone={kind === "doctor" ? "blue" : kind === "nurse" ? "rose" : "indigo"} size="sm" />

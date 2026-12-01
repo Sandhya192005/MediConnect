@@ -30,7 +30,7 @@ SPECS = [
                        "description": "open = everything still to do (default)"}}}}},
     {"type": "function", "function": {
         "name": "lab_home_visits",
-        "description": "Booked home sample collections on one day (default today): time, patient name, tests and the collector. Addresses and phone numbers are not included (they are on the Home collection page).",
+        "description": "Booked home sample collections on one day (default today): time, patient name, tests and the collector. Addresses and phone numbers are not included (they are on the Home Collection page).",
         "parameters": {"type": "object", "properties": {"date": {"type": "string", "description": "YYYY-MM-DD; leave out for today"}}}}},
     {"type": "function", "function": {
         "name": "lab_tests_catalog",
@@ -87,7 +87,7 @@ def lab_orders(ctx, status: str = "open"):
         rows.append({"patient": o.patient.get_full_name() or "Patient", "patient_id": profile.patient_id if profile else None,
                      "tests": [i.name for i in o.items.all()], "status": o.get_status_display(), "sample_id": o.sample_id or None,
                      "ordered": _when(o.created_at), "source": o.get_source_display()})
-    return {"count": qs.count(), "showing": len(rows), "orders": rows, "where": "Test orders page"}
+    return {"count": qs.count(), "showing": len(rows), "orders": rows, "where": "Test Orders page"}
 
 
 def lab_home_visits(ctx, date: str | None = None):
@@ -106,7 +106,7 @@ def lab_home_visits(ctx, date: str | None = None):
         {"time": timezone.localtime(v.slot_start).strftime("%I:%M %p"), "patient": v.order.patient.get_full_name() or "Patient",
          "tests": [i.name for i in v.order.items.all()], "collector": v.collector.full_name}
         for v in visits[:30]
-    ], "addresses": "On the Home collection page"}
+    ], "addresses": "On the Home Collection page"}
 
 
 def lab_tests_catalog(ctx):

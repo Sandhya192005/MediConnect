@@ -22,7 +22,7 @@ export default function PatientAppointmentsPage() {
   return (
     <RoleGuard role="patient">
       <div className="mb-6">
-        <PageHeader icon="calendar" title="My appointments" subtitle="Your MediConnect bookings, requests and visits booked directly with hospitals.">
+        <PageHeader icon="calendar" title="My Appointments" subtitle="Your MediConnect bookings, requests and visits booked directly with hospitals.">
           <Link href="/doctors" className="btn-solid"><Icon name="search" className="h-4 w-4" /> Book new</Link>
         </PageHeader>
       </div>

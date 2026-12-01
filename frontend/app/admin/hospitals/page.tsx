@@ -8,7 +8,7 @@ import { api, errorMessage } from "@/lib/api";
 import { fmtDate, type ConnectedHospital } from "@/lib/types";
 
 /**
- * Connected hospitals (owner request 2026-11-20), for the platform admin. Replaces the old "Add hospital" /
+ * Connected Hospitals (owner request 2026-11-20), for the platform admin. Replaces the old "Add hospital" /
  * approval toggle page: hospitals now join only through their own sign-up and connection request
  * (/admin/connections). Here the platform admin sees who is connected and can disconnect one, with a reason
  * the hospital is told.
@@ -42,10 +42,10 @@ function ConnectedHospitals() {
     <>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="page-title">Connected hospitals</h1>
+          <h1 className="page-title">Connected Hospitals</h1>
           <p className="page-subtitle text-sm">
             Hospitals patients can find and book. New hospitals join by signing up and asking to connect: see{" "}
-            <Link href="/admin/connections" className="dash-link">Connection requests</Link>.
+            <Link href="/admin/connections" className="dash-link">Connection Requests</Link>.
           </p>
         </div>
         <label className="w-full sm:w-72">
@@ -60,8 +60,8 @@ function ConnectedHospitals() {
         !error && <SkeletonRows rows={4} />
       ) : rows.length === 0 ? (
         <EmptyState icon="hospital" title={q ? "No connected hospital matches" : "No hospitals connected yet"}
-                    text={q ? undefined : "When a hospital asks to connect, approve it under Connection requests."}>
-          {!q && <Link href="/admin/connections" className="dash-link mt-3">Connection requests</Link>}
+                    text={q ? undefined : "When a hospital asks to connect, approve it under Connection Requests."}>
+          {!q && <Link href="/admin/connections" className="dash-link mt-3">Connection Requests</Link>}
         </EmptyState>
       ) : (
         <ul className="space-y-3">

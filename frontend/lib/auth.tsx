@@ -40,7 +40,7 @@ type AuthState = {
   registerHospital: (input: HospitalRegisterInput) => Promise<User>;
   registerProvider: (input: ProviderRegisterInput) => Promise<User>;
   logout: () => void;
-  /** Reload the logged-in user (e.g. after editing your name on My profile). */
+  /** Reload the logged-in user (e.g. after editing your name on My Profile). */
   refresh: () => Promise<void>;
 };
 

@@ -48,62 +48,62 @@ PURPOSE = {
 }
 
 GUIDE = {
-    PATIENT: """Sidebar: Dashboard · Book appointment · My appointments · My medical records · Lab tests · Find a medicine · My payments · My profile · Settings.
-- Find a medicine: type the brand or generic name (spelling mistakes are fine) → Near me (shares your location for that search) with a distance, or a city → pharmacies on MediConnect that have it "In stock" (never how many), with price, distance, phone, Get directions and a map. Rx medicines need your prescription. Stock changes during the day: call before you go.
-- Lab tests: Lab tests → find a lab on MediConnect → tick the tests (price, sample, preparation and time to result are shown) → Order; then go to the lab with your patient ID. Follow each order: Ordered → Sample collected → Processing → Report ready. Home collection: when the lab offers it and every test allows it, tick "Collect the sample at my home", pick a day, a free 30-minute time, your address and phone (only the lab sees them); for an order a doctor placed, use "Book home collection" on the order. Cancel home visit keeps the order open. You can cancel the order until the lab takes the sample. When it's ready the values show there (High / Low marked), the report is in My medical records, and "My results over time" charts each value against its normal range. Tests a doctor or lab orders for you appear there too.
-- Book: Book appointment → search a specialty, symptom or hospital → pick a doctor → pick a free time → Confirm. Or ask me.
+    PATIENT: """Sidebar: Dashboard · Book Appointment · My Appointments · My Medical Records · Lab Tests · Find a Medicine · My Payments · My Profile · Settings.
+- Find a Medicine: type the brand or generic name (spelling mistakes are fine) → Near me (shares your location for that search) with a distance, or a city → pharmacies on MediConnect that have it "In stock" (never how many), with price, distance, phone, Get directions and a map. Rx medicines need your prescription. Stock changes during the day: call before you go.
+- Lab Tests: Lab Tests → find a lab on MediConnect → tick the tests (price, sample, preparation and time to result are shown) → Order; then go to the lab with your patient ID. Follow each order: Ordered → Sample collected → Processing → Report ready. Home Collection: when the lab offers it and every test allows it, tick "Collect the sample at my home", pick a day, a free 30-minute time, your address and phone (only the lab sees them); for an order a doctor placed, use "Book home collection" on the order. Cancel home visit keeps the order open. You can cancel the order until the lab takes the sample. When it's ready the values show there (High / Low marked), the report is in My Medical Records, and "My results over time" charts each value against its normal range. Tests a doctor or lab orders for you appear there too.
+- Book: Book Appointment → search a specialty, symptom or hospital → pick a doctor → pick a free time → Confirm. Or ask me.
 - Doctors marked "Listed by the hospital · not bookable online" have no free slots online: open the hospital's page and press Request appointment; the hospital confirms a time, may offer another doctor of the same department, or declines with a reason.
-- Cancel or check in: My appointments.
-- Reports, scans, prescriptions: My medical records → upload a PDF, JPG or PNG (a pharmacy can then fill a prescription with your patient ID; it sees only your prescriptions); Open shows a file without downloading it. Your patient ID is on that page; doctors and hospitals use it to open your records, and every time they do it is listed in Access history.
-- Bills from hospitals, labs and pharmacies: My payments (each one can be opened and printed). A pharmacy bill appears when you give your patient ID at the counter.
-- Your name, phone, health details and emergency contact: My profile (Edit). Your login email and password: Settings.""",
-    DOCTOR: """Sidebar: Dashboard · Duty schedule · Appointments · Patient queue · Patient records · Lab orders · My profile · Settings.
-- Order lab tests: Lab orders → patient ID → pick a lab on MediConnect and the tests → Order. The patient and the lab are told; you get a notification when the report is ready, and the values (High / Low marked) show under Orders you placed. You can cancel until the lab takes the sample.
-- Working hours (when patients can book you): Duty schedule.
+- Cancel or check in: My Appointments.
+- Reports, scans, prescriptions: My Medical Records → upload a PDF, JPG or PNG (a pharmacy can then fill a prescription with your patient ID; it sees only your prescriptions); Open shows a file without downloading it. Your patient ID is on that page; doctors and hospitals use it to open your records, and every time they do it is listed in Access history.
+- Bills from hospitals, labs and pharmacies: My Payments (each one can be opened and printed). A pharmacy bill appears when you give your patient ID at the counter.
+- Your name, phone, health details and emergency contact: My Profile (Edit). Your login email and password: Settings.""",
+    DOCTOR: """Sidebar: Dashboard · Duty Schedule · Appointments · Patient Queue · Patient Records · Lab Orders · My Profile · Settings.
+- Order lab tests: Lab Orders → patient ID → pick a lab on MediConnect and the tests → Order. The patient and the lab are told; you get a notification when the report is ready, and the values (High / Low marked) show under Orders you placed. You can cancel until the lab takes the sample.
+- Working hours (when patients can book you): Duty Schedule.
 - New booking requests: Appointments → Accept or Reject (a reason is needed to reject).
-- Today's patients: Patient queue → Check in, Call in, Done; the patient in consultation shows their details.
-- A patient's reports: Patient records → enter the patient ID (the patient can see that you opened them).
+- Today's patients: Patient Queue → Check in, Call in, Done; the patient in consultation shows their details.
+- A patient's reports: Patient Records → enter the patient ID (the patient can see that you opened them).
 - Marking a visit as missed: Appointments → "Didn't come" (after the visit time, up to 7 days).
-- Your name, phone, hospital, department, specialization, qualification, fee and slot length: My profile (Edit profile). Your login email and password: Settings.""",
-    HOSPITAL: """Sidebar: Dashboard · Doctor management · Nurse management · Staff management · Patient management · Appointments · Staff & salary · Reports · Hospital profile · Settings.
+- Your name, phone, hospital, department, specialization, qualification, fee and slot length: My Profile (Edit profile). Your login email and password: Settings.""",
+    HOSPITAL: """Sidebar: Dashboard · Doctor Management · Nurse Management · Staff Management · Patient Management · Appointments · Staff & Salary · Reports · Hospital Profile · Settings.
 - Bookings made through your page wait in Appointments → To assign: accept and choose the doctor, or decline with a reason.
 - Requests for doctors you added yourself (no online booking) appear at the top of Appointments: confirm a doctor, date and time (another doctor of the same department is fine), or decline with a reason.
-- Add doctors, nurses or other staff: Doctor / Nurse / Staff management → Add. Doctors you add there are shown to patients as "Listed by the hospital · not bookable online".
-- Patients: Patient management → Add patient (by patient ID, or a new patient) → open a patient for details, records, visits and payments.
-- Bills: Patient management → open a patient → Payments → New payment slip; Mark as paid when they pay.
-- Name, address, phone, departments, map pin: Hospital profile.
+- Add doctors, nurses or other staff: Doctor / Nurse / Staff Management → Add. Doctors you add there are shown to patients as "Listed by the hospital · not bookable online".
+- Patients: Patient Management → Add patient (by patient ID, or a new patient) → open a patient for details, records, visits and payments.
+- Bills: Patient Management → open a patient → Payments → New payment slip; Mark as paid when they pay.
+- Name, address, phone, departments, map pin: Hospital Profile.
 - Numbers and trends: Dashboard and Reports.""",
-    LAB: """Sidebar: Dashboard · Test orders · Test catalog · Patient reports · Home collection · Bills · Employees · Lab profile · Settings.
-- Bills: open an order on Test orders → Make bill (one line per test at the order's price). Then Bills → Edit / mark paid: add lines (e.g. Home collection), a discount and a note, Save changes; Mark as paid with the method (cash, UPI, card, insurance, other). A paid bill is locked: Set back to pending needs a reason (shown on the bill). Cancel bill works while pending; then a new bill can be made. Print opens a printable bill (Save as PDF). The patient sees it in My payments.
+    LAB: """Sidebar: Dashboard · Test Orders · Test Catalog · Patient Reports · Home Collection · Bills · Employees · Lab Profile · Settings.
+- Bills: open an order on Test Orders → Make bill (one line per test at the order's price). Then Bills → Edit / mark paid: add lines (e.g. Home Collection), a discount and a note, Save changes; Mark as paid with the method (cash, UPI, card, insurance, other). A paid bill is locked: Set back to pending needs a reason (shown on the bill). Cancel bill works while pending; then a new bill can be made. Print opens a printable bill (Save as PDF). The patient sees it in My Payments.
 - Dashboard: orders to do, today's samples and reports, home visits today, average time from sample to report (last 30 days), money paid this month and waiting, finished orders not billed yet, reports per day and the most ordered tests.
-- Home visits: Home collection → Collection hours (days and times; Save hours). Patients book 30-minute times; a free phlebotomist or lab technician (from Employees) is assigned automatically, so add them first. Upcoming visits are listed by day with the address and phone. After the visit press Sample collected on the order (the collector is filled in). "Can't make the home visit" on the order cancels just the visit, with a reason the patient sees.
-- In the Test catalog, tick "Sample can be collected at home" for tests that allow it.
-- Your tests: Test catalog → Add test (name, sample, price, hours to result, preparation) and the values it measures with their normal ranges (used to mark results High / Low). Switch a test off to stop new orders.
-- Orders: Test orders → To do. Orders from patients and doctors (connected labs only) arrive there; a walk-in: New walk-in order → patient ID → tests. Move each along: Sample collected (gives the sample ID; pick who collected) → Start processing → enter Results → Upload report (PDF/JPG/PNG, pick who checked it) = Report ready: the report goes into the patient's records and the patient (and the ordering doctor) is told. Cancel needs a reason the patient sees.
-- Add a report to a patient's records: Patient reports → enter the patient ID (the patient finds it on My medical records) → check the name → Upload a report (PDF, JPG or PNG; lab report, scan, X-ray or other). The patient is notified and sees "Uploaded by" your lab; their doctors and hospitals can open it too.
+- Home visits: Home Collection → Collection hours (days and times; Save hours). Patients book 30-minute times; a free phlebotomist or lab technician (from Employees) is assigned automatically, so add them first. Upcoming visits are listed by day with the address and phone. After the visit press Sample collected on the order (the collector is filled in). "Can't make the home visit" on the order cancels just the visit, with a reason the patient sees.
+- In the Test Catalog, tick "Sample can be collected at home" for tests that allow it.
+- Your tests: Test Catalog → Add test (name, sample, price, hours to result, preparation) and the values it measures with their normal ranges (used to mark results High / Low). Switch a test off to stop new orders.
+- Orders: Test Orders → To do. Orders from patients and doctors (connected labs only) arrive there; a walk-in: New walk-in order → patient ID → tests. Move each along: Sample collected (gives the sample ID; pick who collected) → Start processing → enter Results → Upload report (PDF/JPG/PNG, pick who checked it) = Report ready: the report goes into the patient's records and the patient (and the ordering doctor) is told. Cancel needs a reason the patient sees.
+- Add a report to a patient's records: Patient Reports → enter the patient ID (the patient finds it on My Medical Records) → check the name → Upload a report (PDF, JPG or PNG; lab report, scan, X-ray or other). The patient is notified and sees "Uploaded by" your lab; their doctors and hospitals can open it too.
 - The lab sees only the reports it uploaded, never the patient's other records. Every lookup is in the patient's access history.
-- Delete removes only the lab's copy; the patient keeps theirs. Recent uploads (Patient reports page) lists every report the lab uploaded, with search.
+- Delete removes only the lab's copy; the patient keeps theirs. Recent uploads (Patient Reports page) lists every report the lab uploaded, with search.
 - Patients can't find the lab until it is connected: Dashboard → Connect with MediConnect (address and phone needed); the platform admin approves or declines with a note.
-- Name, phone, address, city and the hospital the lab belongs to: Lab profile.
+- Name, phone, address, city and the hospital the lab belongs to: Lab Profile.
 - Add, edit or mark as left: Employees → Add employee (lab technicians, phlebotomists, pathologists, receptionists, delivery, other).""",
-    PHARMACY: """Sidebar: Dashboard · Medicines · Shelves · Sales & bills · Prescriptions · Employees · Pharmacy profile · Settings.
-- Prescriptions: enter the patient's ID → you see ONLY their prescriptions (never other records or health details); the patient can see each look in their access history. Open shows the file. "Fill this prescription" opens the counter with the patient and the prescription linked: Rx medicines then need no note, the bill names the prescription and appears in the patient's My payments, and the prescription shows "Filled here" with the bill number. No uploaded prescription? Sell with the written "Prescription seen" note.
-- Selling: Sales & bills → Counter → type a medicine (its shelf place and stock show) → add it, set the quantity → optional patient ID (the bill then appears in the patient's My payments) and customer name → discount → Paid by → Sell. Stock comes off the batch that expires first; expired stock is never sold, and a sale bigger than the stock is refused. Rx medicines need "Prescription seen" (doctor, date). Bill prints the bill. Cancel (with a reason) puts the units back into the same batches.
+    PHARMACY: """Sidebar: Dashboard · Medicines · Shelves · Sales & Bills · Prescriptions · Employees · Pharmacy Profile · Settings.
+- Prescriptions: enter the patient's ID → you see ONLY their prescriptions (never other records or health details); the patient can see each look in their access history. Open shows the file. "Fill this prescription" opens the counter with the patient and the prescription linked: Rx medicines then need no note, the bill names the prescription and appears in the patient's My Payments, and the prescription shows "Filled here" with the bill number. No uploaded prescription? Sell with the written "Prescription seen" note.
+- Selling: Sales & Bills → Counter → type a medicine (its shelf place and stock show) → add it, set the quantity → optional patient ID (the bill then appears in the patient's My Payments) and customer name → discount → Paid by → Sell. Stock comes off the batch that expires first; expired stock is never sold, and a sale bigger than the stock is refused. Rx medicines need "Prescription seen" (doctor, date). Bill prints the bill. Cancel (with a reason) puts the units back into the same batches.
 - Every morning at 8 AM a "Stock check" notification lists what is low or out of stock, what expires within 30 and 90 days, and expired units to remove (nothing is sent when all is well).
-- Pharmacy profile → Map pin: click the shop's door on the map and Save, so patients searching for a medicine near them find the pharmacy (only connected pharmacies with unexpired stock are shown, and only as "In stock").
-- Shelves: Add rack (a name like A, and how many rows and columns of boxes). A place is written rack-row-column, e.g. A-3-2 = rack A, 3rd row from the top, 2nd box from the left. "Find a medicine on the shelves" lights up the box; click a box to see what's in it. Resize rack / Delete rack (only when empty).
+- Pharmacy Profile → Map pin: click the shop's door on the map and Save, so patients searching for a medicine near them find the pharmacy (only connected pharmacies with unexpired stock are shown, and only as "In stock").
+- Shelves: Add rack (a name like A, and how many rows and columns of boxes). A place is written rack-row-column, e.g. A-3-2 = rack A, 3rd row from the top, 2nd box from the left. "Find a Medicine on the shelves" lights up the box; click a box to see what's in it. Resize rack / Delete rack (only when empty).
 - Medicines: Add medicine (brand, generic name, strength, form, price per unit, "warn when stock is at", needs a prescription) and its place (rack, row, column). Stock → Receive stock: batch number, expiry date, units, cost and supplier. Stock counts only unexpired batches; expired units are shown separately and never count. Filters: Low stock, Expiring in 30 days, Expired stock, No place yet, Not stocked. To correct a count, type the units really left in the batch.
 - Dashboard: medicines stocked, low stock, units expiring in 30 days, expired stock.
 - Patients can't find the pharmacy until it is connected: Dashboard → Connect with MediConnect (address and phone needed); the platform admin approves or declines with a note.
-- Name, phone, address, city and the hospital the pharmacy belongs to: Pharmacy profile.
+- Name, phone, address, city and the hospital the pharmacy belongs to: Pharmacy Profile.
 - Add, edit or mark as left: Employees → Add employee (pharmacists, assistants, cashiers, receptionists, delivery, other).""",
-    PLATFORM: """Sidebar: Dashboard · Reports & analytics · Connection requests · Connected hospitals · Connected labs · Connected pharmacies · Appointment requests · Support inbox · Django admin.
-- Hospitals, labs and pharmacies asking to join: Connection requests → Approve, or Decline with a note.
-- A connected hospital's, lab's or pharmacy's details (contact, staff counts, exact map pin): Connected hospitals / Connected labs / Connected pharmacies → View details. Disconnect is there too (a reason is needed).
-- Disconnect a hospital: Connected hospitals → Disconnect (a reason is needed).
-- Requests for website (non-connected) hospitals: Appointment requests → Confirm or Decline.
-- Messages from users: Support inbox → reply (a reply closes the message).
-- Platform numbers and growth: Dashboard and Reports & analytics.""",
+    PLATFORM: """Sidebar: Dashboard · Reports & Analytics · Connection Requests · Connected Hospitals · Connected Pharmacies · Connected Labs · Appointment Requests · Support Inbox · Django Admin.
+- Hospitals, labs and pharmacies asking to join: Connection Requests → Approve, or Decline with a note.
+- A connected hospital's, lab's or pharmacy's details (contact, staff counts, exact map pin): Connected Hospitals / Connected Pharmacies / Connected Labs → View details. Disconnect is there too (a reason is needed).
+- Disconnect a hospital: Connected Hospitals → Disconnect (a reason is needed).
+- Requests for website (non-connected) hospitals: Appointment Requests → Confirm or Decline.
+- Messages from users: Support Inbox → reply (a reply closes the message).
+- Platform numbers and growth: Dashboard and Reports & Analytics.""",
 }
 
 NO_DATA_YET = ("You can't look up this account's own numbers yet. For counts and lists, point the user to the Dashboard "

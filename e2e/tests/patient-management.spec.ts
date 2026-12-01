@@ -3,12 +3,12 @@ import { e2e, login } from "./helpers";
 
 const PDF = Buffer.from("%PDF-1.4\n% MediConnect e2e test report\n");
 
-// Hospital Patient management (owner request 2026-11-21): add patients, edit details, upload records —
+// Hospital Patient Management (owner request 2026-11-21): add patients, edit details, upload records —
 // all in one place. Records the hospital uploads show in the patient's own records; each side deletes its own copy.
 test("the hospital adds a new patient (no email, no password), edits details and uploads a record", async ({ page }) => {
   test.setTimeout(120_000);
   await login(page, e2e().admin.email);
-  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Patient management" }).click();
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Patient Management" }).click();
   await page.getByRole("button", { name: "Add patient" }).click();
   const add = page.getByRole("region", { name: "Add patient" });
   await add.getByRole("tab", { name: "New patient" }).click();
@@ -43,7 +43,7 @@ test("the hospital adds a new patient (no email, no password), edits details and
   await expect(records).toContainText("Uploaded by E2E Partner Hospital");
 
   // It's in the list, marked "Added by you".
-  await page.getByRole("link", { name: "Patient management" }).first().click();
+  await page.getByRole("link", { name: "Patient Management" }).first().click();
   const row = page.getByRole("listitem").filter({ hasText: "Ravi Walkin" });
   await expect(row).toContainText("Added by you");
 
@@ -73,7 +73,7 @@ test("the hospital adds a new patient (no email, no password), edits details and
   await expect(visit).toContainText("Upcoming");
 
   // The list's simple columns: Visit, Visit status, Records (uploaded by this hospital), Payment.
-  await page.getByRole("link", { name: "Patient management" }).first().click();
+  await page.getByRole("link", { name: "Patient Management" }).first().click();
   const listed = page.getByRole("listitem").filter({ hasText: "Ravi Walkin" });
   await expect(listed).toContainText(/Visit\s*15 Jan 2030/);
   await expect(listed).toContainText(/Visit status\s*Upcoming/);

@@ -2,7 +2,7 @@
 Lab reports into patients' medical records (owner request 2026-11-30, lab & pharmacy Step 2).
 
 A lab enters a patient's ID, sees who it is (name, age, gender) and the reports IT uploaded for them,
-and uploads new ones. An upload appears in the patient's My medical records ("Uploaded by <lab>"), where
+and uploads new ones. An upload appears in the patient's My Medical Records ("Uploaded by <lab>"), where
 the patient's doctors and hospitals can open it too. Owner decisions:
 - any signed-up lab may upload (connected with MediConnect or not): labs keep their own records here;
 - limited access: a lab never sees the patient's other records or health details;

@@ -43,7 +43,7 @@ export function LabBillsPage() {
   return (
     <RoleGuard role="lab">
       <PageHeader icon="rupee" title="Bills"
-                  subtitle="Bills for your test orders. Make one from an order on Test orders; the patient sees it in My payments." />
+                  subtitle="Bills for your test orders. Make one from an order on Test Orders; the patient sees it in My Payments." />
       <div className="mt-6 space-y-6">
         {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
         <div className="grid gap-4 sm:grid-cols-2">
@@ -64,7 +64,7 @@ export function LabBillsPage() {
                    value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
           {data === null ? <SkeletonRows rows={3} /> : data.bills.length === 0 ? (
-            <EmptyState icon="rupee" title={q ? "No bills match" : "No bills here"} text='Open an order on Test orders and press "Make bill".' />
+            <EmptyState icon="rupee" title={q ? "No bills match" : "No bills here"} text='Open an order on Test Orders and press "Make bill".' />
           ) : (
             <ul className="divide-y divide-slate-100">
               {data.bills.map((b) => (
@@ -138,7 +138,7 @@ function BillEditor({ bill, onChange }: { bill: LabBill; onChange: () => void })
                       className="btn-ghost px-2 text-xs text-red-700" aria-label={`Remove line ${n + 1}`}>Remove</button>
             </div>
           ))}
-          <button type="button" onClick={() => setItems([...items, { description: "Home collection", quantity: 1, unit_price: "0" }])}
+          <button type="button" onClick={() => setItems([...items, { description: "Home Collection", quantity: 1, unit_price: "0" }])}
                   className="btn-outline px-3 py-1.5 text-xs">+ Add a line</button>
           <div className="grid gap-2 sm:grid-cols-2">
             <label className="block text-sm font-medium text-slate-700">
@@ -245,7 +245,7 @@ export function LabDashboardBlocks() {
   );
 }
 
-/* ---------- The patient's lab bills (on My payments) ---------- */
+/* ---------- The patient's lab bills (on My Payments) ---------- */
 
 export function PatientLabBills() {
   const [data, setData] = useState<BillList | null>(null);

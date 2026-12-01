@@ -4,7 +4,7 @@ import { API, e2e, login } from "./helpers";
 /**
  * Counter sales (owner request 2026-11-30, lab & pharmacy Step 7). A fresh pharmacy sells at the counter: stock
  * comes off the batch that expires first; an Rx medicine needs the prescription note; a cancelled sale puts the
- * stock back; the E2E patient sees the bill in My payments. `e2e_cleanup` removes the pharmacy.
+ * stock back; the E2E patient sees the bill in My Payments. `e2e_cleanup` removes the pharmacy.
  */
 const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 
@@ -22,7 +22,7 @@ test("a pharmacy sells at the counter, first expiry first, and the patient sees 
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await login(page, shop.email, shop.password, "Pharmacy");
-  await page.getByRole("link", { name: "Sales & bills", exact: true }).click();
+  await page.getByRole("link", { name: "Sales & Bills", exact: true }).click();
 
   // Sell 8 Dolo to the E2E patient by UPI.
   await page.getByLabel("Add a medicine").fill("dolo");

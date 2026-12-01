@@ -27,7 +27,7 @@ export default function MyPaymentsPage() {
 
   return (
     <RoleGuard role="patient">
-      <div className="mb-6"><PageHeader icon="rupee" title="My payments" subtitle="Payment slips from your hospitals, and bills from your labs and pharmacies." /></div>
+      <div className="mb-6"><PageHeader icon="rupee" title="My Payments" subtitle="Payment slips from your hospitals, and bills from your labs and pharmacies." /></div>
       {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
       <Panel title={`Payment slips${data ? ` (${data.slips.length})` : ""}`}>
         {data === null ? (

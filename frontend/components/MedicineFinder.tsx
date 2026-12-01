@@ -16,7 +16,7 @@ const HospitalMap = dynamic(() => import("./HospitalMap"), {
 });
 
 /**
- * Find a medicine (owner request 2026-11-30, lab & pharmacy Step 9): which pharmacy on MediConnect, near me or in
+ * Find a Medicine (owner request 2026-11-30, lab & pharmacy Step 9): which pharmacy on MediConnect, near me or in
  * my city, has it in stock. Only "In stock" is shown, never how many. The server checks connected pharmacies and
  * unexpired stock (PostgreSQL); Elasticsearch only helps with names and typos.
  */
@@ -73,7 +73,7 @@ export default function MedicineFinderPage() {
 
   return (
     <RoleGuard role="patient">
-      <PageHeader icon="pill" title="Find a medicine" subtitle="See which pharmacies on MediConnect have it in stock, near you or in your city." />
+      <PageHeader icon="pill" title="Find a Medicine" subtitle="See which pharmacies on MediConnect have it in stock, near you or in your city." />
       <div className="mt-6 space-y-6">
         <form onSubmit={search} className="dash-card space-y-3 p-5">
           <div className="flex flex-col gap-2 sm:flex-row">

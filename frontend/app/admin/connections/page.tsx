@@ -54,12 +54,12 @@ export default function ConnectionRequestsPage() {
   return (
     <RoleGuard role="admin">
       {!user?.is_platform_admin ? (
-        <EmptyState icon="hospital" title="Connection requests are for the MediConnect platform admin" />
+        <EmptyState icon="hospital" title="Connection Requests are for the MediConnect platform admin" />
       ) : (
         <>
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="page-title">Connection requests</h1>
+              <h1 className="page-title">Connection Requests</h1>
               <p className="page-subtitle text-sm">
                 Hospitals, labs and pharmacies that signed up and want patients to find them. Check they are real before approving.
               </p>

@@ -14,10 +14,10 @@ import Icon from "./Icons";
 
 /** The platform admin's view of lab and pharmacy connections (2026-11-30), next to the hospital requests. */
 const ICON: Record<ProviderKind, string> = { lab: "flask", pharmacy: "pill" };
-/** Connected labs and Connected pharmacies are separate pages, like Connected hospitals (owner request 2026-11-30). */
+/** Connected Labs and Connected Pharmacies are separate pages, like Connected Hospitals (owner request 2026-11-30). */
 const WORDS: Record<ProviderKind, { title: string; one: string; many: string; base: string }> = {
-  lab: { title: "Connected labs", one: "lab", many: "labs", base: "/admin/labs" },
-  pharmacy: { title: "Connected pharmacies", one: "pharmacy", many: "pharmacies", base: "/admin/pharmacies" },
+  lab: { title: "Connected Labs", one: "lab", many: "labs", base: "/admin/labs" },
+  pharmacy: { title: "Connected Pharmacies", one: "pharmacy", many: "pharmacies", base: "/admin/pharmacies" },
 };
 
 const HospitalMap = dynamic(() => import("./HospitalMap"), {
@@ -108,7 +108,7 @@ export function ProviderRequests({ show }: { show: "pending" | "" }) {
   );
 }
 
-/** Connected labs, or connected pharmacies: View details, and Disconnect (a reason is needed). */
+/** Connected Labs, or connected pharmacies: View details, and Disconnect (a reason is needed). */
 export function ConnectedProvidersPage({ kind }: { kind: ProviderKind }) {
   const { user } = useAuth();
   const w = WORDS[kind];
@@ -153,7 +153,7 @@ export function ConnectedProvidersPage({ kind }: { kind: ProviderKind }) {
         <>
           <div className="mb-6">
             <h1 className="page-title">{w.title}</h1>
-            <p className="page-subtitle text-sm">The {w.many} patients can find on MediConnect. New ones ask on Connection requests.</p>
+            <p className="page-subtitle text-sm">The {w.many} patients can find on MediConnect. New ones ask on Connection Requests.</p>
           </div>
           {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
           <Panel title={`Connected${items ? ` (${items.length})` : ""}`}>
@@ -319,7 +319,7 @@ function ProviderProfile({ p }: { p: ProviderDetail }) {
             <DetailRow k="Orders to do" v={String(n("orders_to_do"))} />
             <DetailRow k="Orders this month" v={String(n("orders_this_month"))} />
             <DetailRow k="Reports this month" v={String(n("reports_this_month"))} />
-            <DetailRow k="Home collection" v={p.work.home_collection ? "Offered" : "Not offered"} />
+            <DetailRow k="Home Collection" v={p.work.home_collection ? "Offered" : "Not offered"} />
             <DetailRow k="Patients served" v={String(n("patients_served"))} />
           </DetailSection>
         ) : (

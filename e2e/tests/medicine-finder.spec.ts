@@ -26,7 +26,7 @@ test("a patient finds a pharmacy that has a medicine in stock", async ({ page, r
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await login(page, e2e().patient.email);
-  await page.getByRole("link", { name: "Find a medicine", exact: true }).click();
+  await page.getByRole("link", { name: "Find a Medicine", exact: true }).click();
 
   // Near me, with a typo; the search index is updated in the background, so give it a moment.
   await page.getByRole("button", { name: "Near me" }).click();

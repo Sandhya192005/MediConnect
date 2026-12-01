@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { API, e2e, login, tokenFor } from "./helpers";
 
-// Doctor, nurse and staff pages (owner request 2026-11-22): like Patient management, the list shows each
+// Doctor, nurse and staff pages (owner request 2026-11-22): like Patient Management, the list shows each
 // person with their department, and "Open" shows all their details, with Edit and Delete there.
 test("a nurse's page: details, edit and delete", async ({ page }) => {
   test.setTimeout(120_000);
   await login(page, e2e().admin.email);
-  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Nurse management" }).click();
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Nurse Management" }).click();
   await page.getByRole("button", { name: "Add nurse" }).click();
   const form = page.getByRole("region", { name: "Add nurse" });
   await form.getByLabel("Full name").fill("Kavya Staffpage");

@@ -11,7 +11,7 @@ import RoleGuard from "./RoleGuard";
 const label = "block text-sm font-medium text-slate-700";
 
 /**
- * The patient's "My profile" (owner request 2026-11-30, "one place for each fact"): who they are and their health
+ * The patient's "My Profile" (owner request 2026-11-30, "one place for each fact"): who they are and their health
  * details, read-only first, with Edit. The password and login email are on Settings, never here.
  */
 export default function PatientProfilePage() {
@@ -41,7 +41,7 @@ export default function PatientProfilePage() {
     <RoleGuard role="patient">
       <div className="mx-auto max-w-3xl">
         <div className="mb-6">
-          <h1 className="page-title">My profile</h1>
+          <h1 className="page-title">My Profile</h1>
           <p className="page-subtitle text-sm">
             {mode === "edit" ? "Change your details, then save." : "Your details and health details. Doctors see the health details when they open your records."}
           </p>

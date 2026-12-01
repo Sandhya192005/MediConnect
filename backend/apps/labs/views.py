@@ -1,5 +1,5 @@
 """
-Lab tests and orders (owner request 2026-11-30, lab & pharmacy Step 3).
+Lab Tests and orders (owner request 2026-11-30, lab & pharmacy Step 3).
 
 The lab's own side (IsLab, everything limited to request.provider):
   CRUD  /api/lab/tests/                           its catalog, with the values each test measures
@@ -200,7 +200,7 @@ class LabHomeVisitsView(APIView):
 # ---------------- Patients and doctors ----------------
 
 class ConnectedLabsView(APIView):
-    """Connected labs (unconnected ones are invisible) and their active tests, for ordering."""
+    """Connected Labs (unconnected ones are invisible) and their active tests, for ordering."""
 
     permission_classes = [IsAuthenticated]
 

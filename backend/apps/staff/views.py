@@ -86,7 +86,7 @@ class DoctorAccountsView(APIView):
 def hospital_patients(hospital):
     """
     The hospital's patients: everyone with a booked, confirmed or completed visit there, plus the patients
-    it added in Patient management (owner request 2026-11-21).
+    it added in Patient Management (owner request 2026-11-21).
     """
     from .patients import hospital_patient_q
 
@@ -168,7 +168,7 @@ class ReportsView(APIView):
 class DoctorAppointmentsView(APIView):
     """
     GET /api/hospital-admin/doctors/<doctor_profile_id>/appointments/ — one doctor's appointments at this
-    hospital for Doctor management (booking flow, owner decision 2026-11-21): waiting for their answer,
+    hospital for Doctor Management (booking flow, owner decision 2026-11-21): waiting for their answer,
     accepted (confirmed or done) and rejected (every DoctorRejection, also after the hospital reassigned it).
     """
 

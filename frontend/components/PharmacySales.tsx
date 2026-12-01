@@ -55,7 +55,7 @@ export function PharmacySalesPage() {
 
   return (
     <RoleGuard role="pharmacy">
-      <PageHeader icon="rupee" title="Sales & bills" subtitle="Sell at the counter. Stock comes off the batch that expires first; expired stock is never sold." />
+      <PageHeader icon="rupee" title="Sales & Bills" subtitle="Sell at the counter. Stock comes off the batch that expires first; expired stock is never sold." />
       <div className="mt-6 space-y-6">
         <Counter onSold={load} />
         {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
@@ -270,7 +270,7 @@ function Counter({ onSold }: { onSold: () => void }) {
                 </select>
               </label>
             </div>
-            <p className="text-xs text-slate-500">With a patient ID, the bill also appears in the patient&apos;s My payments.</p>
+            <p className="text-xs text-slate-500">With a patient ID, the bill also appears in the patient&apos;s My Payments.</p>
             {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
             <div className="flex flex-wrap items-center gap-3">
               <button onClick={sell} disabled={busy || (needsRx && rxNote.trim().length < 3)} className="btn-solid rounded-xl px-5 py-2.5">
@@ -285,7 +285,7 @@ function Counter({ onSold }: { onSold: () => void }) {
   );
 }
 
-/* ---------- The patient's pharmacy bills (on My payments) ---------- */
+/* ---------- The patient's pharmacy bills (on My Payments) ---------- */
 
 export function PatientPharmacyBills() {
   const [sales, setSales] = useState<PharmacySale[] | null>(null);

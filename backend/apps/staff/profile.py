@@ -1,5 +1,5 @@
 """
-Hospital profile (owner request 2026-11-20): a hospital account edits its own hospital's details.
+Hospital Profile (owner request 2026-11-20): a hospital account edits its own hospital's details.
 
 GET/PATCH /api/hospital-admin/profile/
 
@@ -178,7 +178,7 @@ class HospitalProfileView(APIView):
 
                 _notify(User.objects.filter(is_superuser=True, is_active=True), "hospital_updated",
                         "Hospital details changed", f"{h.name} changed its " + " and ".join(changes) + ".",
-                        "/admin/hospitals")  # Connected hospitals
+                        "/admin/hospitals")  # Connected Hospitals
         return Response(HospitalProfileSerializer(h).data)
 
 

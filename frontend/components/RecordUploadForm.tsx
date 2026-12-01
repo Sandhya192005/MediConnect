@@ -10,7 +10,7 @@ const MAX_MB = 10;
 
 /**
  * Upload a medical record (PDF, JPG or PNG). The patient uploads to /api/records/; a hospital uploads for a
- * patient to /api/hospital-admin/patients/<id>/records/ (Patient management, 2026-11-21).
+ * patient to /api/hospital-admin/patients/<id>/records/ (Patient Management, 2026-11-21).
  */
 export default function RecordUploadForm({ onUploaded, endpoint = "/api/records/", title: panelTitle = "Add a record", types = RECORD_TYPES }: {
   onUploaded: () => void;

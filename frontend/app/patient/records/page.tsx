@@ -34,7 +34,7 @@ export default function PatientRecordsPage() {
   return (
     <RoleGuard role="patient">
       <div className="mb-6">
-        <h1 className="page-title">My medical records</h1>
+        <h1 className="page-title">My Medical Records</h1>
         <p className="page-subtitle text-sm">Keep your reports, scans and X-rays in one place, ready for your doctor.</p>
       </div>
       {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}

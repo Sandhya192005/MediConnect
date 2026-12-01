@@ -28,7 +28,7 @@ const FILTERS: { key: Filter; label: string }[] = [
 ];
 
 /**
- * Access history (owner request 2026-11-26): every time a doctor, hospital or the MediConnect admin opened the
+ * Access History (owner request 2026-11-26): every time a doctor, hospital or the MediConnect admin opened the
  * patient's records or a file, on its own page with filters. My records links here.
  */
 export default function AccessHistoryPage() {
@@ -47,9 +47,9 @@ export default function AccessHistoryPage() {
 
   return (
     <RoleGuard role="patient">
-      <Link href="/patient/records" className="dash-link mb-4 inline-flex items-center gap-1 text-sm">← My medical records</Link>
+      <Link href="/patient/records" className="dash-link mb-4 inline-flex items-center gap-1 text-sm">← My Medical Records</Link>
       <div className="mb-6">
-        <h1 className="page-title">Access history</h1>
+        <h1 className="page-title">Access History</h1>
         <p className="page-subtitle text-sm">
           Any doctor or hospital on MediConnect can open your records with your patient ID; a lab sees only the reports it uploaded, and a pharmacy only your prescriptions. Every time anyone opens them, it&apos;s listed here.
         </p>

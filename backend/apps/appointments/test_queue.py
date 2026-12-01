@@ -1,4 +1,4 @@
-"""Patient queue (Step 3): check-in, tokens, call-in, people ahead, and the hourly auto-complete."""
+"""Patient Queue (Step 3): check-in, tokens, call-in, people ahead, and the hourly auto-complete."""
 
 from datetime import datetime, timedelta
 

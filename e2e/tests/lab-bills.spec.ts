@@ -3,7 +3,7 @@ import { API, e2e, login } from "./helpers";
 
 /**
  * Lab bills and the lab dashboard (owner request 2026-11-30, lab & pharmacy Step 5). A fresh lab makes a bill
- * from a walk-in order, edits it, marks it paid and prints it; the patient sees it in My payments; the dashboard
+ * from a walk-in order, edits it, marks it paid and prints it; the patient sees it in My Payments; the dashboard
  * counts it. `e2e_cleanup` removes the lab, its orders and bills.
  */
 test("a lab bills an order, the patient sees the bill, the dashboard counts it", async ({ page, request }) => {
@@ -21,7 +21,7 @@ test("a lab bills an order, the patient sees the bill, the dashboard counts it",
   await login(page, lab.email, lab.password, "Lab");
 
   // Make the bill from the order.
-  await page.getByRole("link", { name: "Test orders", exact: true }).click();
+  await page.getByRole("link", { name: "Test Orders", exact: true }).click();
   const row = page.getByRole("listitem", { name: /Order for/ }).first();
   await row.getByRole("button", { name: "Make bill" }).click();
   await expect(row.getByText(/₹600 · Pending/)).toBeVisible();
@@ -35,7 +35,7 @@ test("a lab bills an order, the patient sees the bill, the dashboard counts it",
   await bill.getByLabel("Discount (₹)").fill("50");
   await expect(bill.getByText("Total: ₹650.00")).toBeVisible();
   await bill.getByRole("button", { name: "Save changes" }).click();
-  await expect(bill.getByText("Thyroid profile, Home collection")).toBeVisible(); // saved (the editor stays open)
+  await expect(bill.getByText("Thyroid profile, Home Collection")).toBeVisible(); // saved (the editor stays open)
   await bill.getByLabel("Paid by").selectOption("upi");
   await bill.getByRole("button", { name: "Mark as paid" }).click();
   await page.getByRole("button", { name: "Paid", exact: true }).click();
@@ -52,7 +52,7 @@ test("a lab bills an order, the patient sees the bill, the dashboard counts it",
   await expect(page.locator("div.dash-card").filter({ hasText: "Paid this month" })).toContainText("₹650.00");
   await page.getByRole("button", { name: "Log out" }).click();
 
-  // The patient sees it in My payments.
+  // The patient sees it in My Payments.
   await login(page, e2e().patient.email);
   await page.goto("/patient/payments");
   const mine = page.getByRole("listitem", { name: /Lab bill / }).filter({ hasText: lab.name }).first();

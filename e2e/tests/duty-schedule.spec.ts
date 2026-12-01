@@ -1,14 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { e2e, login } from "./helpers";
 
-// Duty schedule with AM/PM (owner request 2026-11-21): hour · minutes · AM/PM dropdowns instead of the
+// Duty Schedule with AM/PM (owner request 2026-11-21): hour · minutes · AM/PM dropdowns instead of the
 // browser's time box (which showed 24-hour time on some computers). The E2E doctor works 6 AM–10 PM every
 // day and other tests book inside those hours, so this test puts the time back at the end.
 test("the doctor sets working hours with AM/PM", async ({ page }) => {
   await login(page, e2e().doctor.email);
   await expect(page.getByRole("region", { name: "Today's duty" })).toContainText("6:00 AM – 10:00 PM"); // dashboard panel
 
-  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Duty schedule" }).click();
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Duty Schedule" }).click();
   const to = page.getByRole("group", { name: "To, block 1" });
   await expect(to.getByLabel("To, block 1: hour")).toHaveValue("10");
   await expect(to.getByLabel("To, block 1: minutes")).toHaveValue("0");

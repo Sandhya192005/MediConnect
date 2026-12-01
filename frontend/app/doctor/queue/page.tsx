@@ -58,7 +58,7 @@ export default function DoctorQueuePage() {
     <RoleGuard role="doctor">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="page-title">Patient queue</h1>
+          <h1 className="page-title">Patient Queue</h1>
           <p className="page-subtitle text-sm">{today ? `${today} · ` : ""}Patients get a token when they check in. Call them in by token.</p>
         </div>
         {q && (

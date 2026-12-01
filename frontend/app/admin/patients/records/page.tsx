@@ -5,8 +5,8 @@ import { useEffect } from "react";
 import RoleGuard from "@/components/RoleGuard";
 
 /**
- * The hospital's old "Patient records" page. Since 2026-11-21 (owner request) everything about a patient is in
- * Patient management, so old links (`?id=P483920`) open that patient's page there.
+ * The hospital's old "Patient Records" page. Since 2026-11-21 (owner request) everything about a patient is in
+ * Patient Management, so old links (`?id=P483920`) open that patient's page there.
  */
 export default function OldPatientRecordsPage() {
   const router = useRouter();
@@ -16,7 +16,7 @@ export default function OldPatientRecordsPage() {
   }, [router]);
   return (
     <RoleGuard role="hospital">
-      <p className="text-sm text-slate-500">Opening Patient management…</p>
+      <p className="text-sm text-slate-500">Opening Patient Management…</p>
     </RoleGuard>
   );
 }

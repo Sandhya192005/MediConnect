@@ -15,7 +15,7 @@ type Visit = { id: number; start: string; doctor_name: string };
 const lineAmount = (l: Line) => Math.round((Number(l.quantity) || 0) * (Number(l.unit_price) || 0) * 100) / 100;
 
 /**
- * Payment slips for one patient, in the hospital's Patient management (owner request 2026-11-21):
+ * Payment slips for one patient, in the hospital's Patient Management (owner request 2026-11-21):
  * itemised slips with a live total, Pending → Completed (method + date, then locked), back to pending with a
  * reason, cancel, and a printable slip page. The server works the real totals out.
  */

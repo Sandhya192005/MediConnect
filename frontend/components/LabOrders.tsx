@@ -20,7 +20,7 @@ import PageHeader from "./PageHeader";
 import RoleGuard from "./RoleGuard";
 
 /**
- * Lab orders for patients and doctors (owner request 2026-11-30, lab & pharmacy Step 3), and the pieces the
+ * Lab Orders for patients and doctors (owner request 2026-11-30, lab & pharmacy Step 3), and the pieces the
  * lab's own pages share: the status steps, the results table and the status pill.
  */
 
@@ -160,13 +160,13 @@ function OrderCard({ order, viewer, onChange }: { order: LabOrder; viewer: "pati
           <ResultsTable order={order} />
           <p className="text-xs text-slate-500">
             {order.verified_by_name && `Checked by ${order.verified_by_name}. `}
-            {viewer === "patient" ? "The full report is in My medical records." : "The full report is in the patient's records."}
+            {viewer === "patient" ? "The full report is in My Medical Records." : "The full report is in the patient's records."}
           </p>
         </div>
       )}
       {order.bill && viewer === "patient" && (
         <p className="text-xs text-slate-500">
-          Bill <span className="font-mono">{order.bill.number}</span> · {fmtRupees(order.bill.total)} · {order.bill.status_label} (see My payments)
+          Bill <span className="font-mono">{order.bill.number}</span> · {fmtRupees(order.bill.total)} · {order.bill.status_label} (see My Payments)
         </p>
       )}
       {order.notes && <p className="text-xs text-slate-500">Note: {order.notes}</p>}
@@ -344,7 +344,7 @@ function OrderForm({ viewer, onPlaced }: { viewer: "patient" | "doctor"; onPlace
                       </span>
                       <span className="text-right">
                         <span className="block text-sm font-[650] text-[#00295c]">{fmtRupees(t.price)}</span>
-                        {t.home_collection && lab.home_collection && <span className="block text-[10px] text-teal-700">Home collection</span>}
+                        {t.home_collection && lab.home_collection && <span className="block text-[10px] text-teal-700">Home Collection</span>}
                       </span>
                     </label>
                   </li>
@@ -391,14 +391,14 @@ function useOrders() {
   return { orders, error, load };
 }
 
-/* ---------- Patient: Lab tests ---------- */
+/* ---------- Patient: Lab Tests ---------- */
 
 export function PatientLabTestsPage() {
   const { orders, error, load } = useOrders();
   const [trendsKey, setTrendsKey] = useState(0);
   return (
     <RoleGuard role="patient">
-      <PageHeader icon="flask" title="Lab tests" subtitle="Book tests at a lab on MediConnect, follow them, and see your results over time." />
+      <PageHeader icon="flask" title="Lab Tests" subtitle="Book tests at a lab on MediConnect, follow them, and see your results over time." />
       <div className="mt-6 space-y-6">
         <LabTrends key={trendsKey} />
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -459,13 +459,13 @@ function LabTrends() {
   );
 }
 
-/* ---------- Doctor: Lab orders ---------- */
+/* ---------- Doctor: Lab Orders ---------- */
 
 export function DoctorLabOrdersPage() {
   const { orders, error, load } = useOrders();
   return (
     <RoleGuard role="doctor">
-      <PageHeader icon="flask" title="Lab orders" subtitle="Order tests for a patient at a lab on MediConnect. You're told when the report is ready." />
+      <PageHeader icon="flask" title="Lab Orders" subtitle="Order tests for a patient at a lab on MediConnect. You're told when the report is ready." />
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <OrderForm viewer="doctor" onPlaced={load} />
         <Panel title={`Orders you placed${orders ? ` (${orders.length})` : ""}`}>

@@ -32,7 +32,7 @@ const toForm = (h: HospitalProfile): Form => ({
 });
 
 /**
- * Hospital profile (owner request 2026-11-20): the hospital edits its own details, departments and map pin.
+ * Hospital Profile (owner request 2026-11-20): the hospital edits its own details, departments and map pin.
  * Changes apply at once (also when connected); the pin it sets counts as confirmed, so patients'
  * "Get directions" goes straight to it. The hospital email is the login and can't be changed here.
  */
@@ -76,7 +76,7 @@ function ProfileView({ h, flash, onEdit }: { h: HospitalProfile; flash: string; 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="page-title">Hospital profile</h1>
+        <h1 className="page-title">Hospital Profile</h1>
         <p className="page-subtitle text-sm">What patients see about your hospital on MediConnect.</p>
       </div>
       {flash && <p role="status" className="rounded-xl bg-green-50 px-4 py-2 text-sm text-green-800">{flash}</p>}
@@ -303,7 +303,7 @@ function ProfileEditor({ initial, onCancel, onSaved }: { initial: HospitalProfil
     <form onSubmit={save} className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="page-title">Edit hospital profile</h1>
+          <h1 className="page-title">Edit Hospital Profile</h1>
           <p className="page-subtitle text-sm">
             {h.connected
               ? "Your hospital is connected: patients see these details as soon as you save."
