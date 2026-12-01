@@ -89,7 +89,7 @@ def test_sending_is_rate_limited(monkeypatch):
     assert c.get("/api/support/").status_code == 200  # reading isn't limited
 
 
-# ---- Support inbox in the app (owner request 2026-11-20) ------------------------------------------------------
+# ---- Support Inbox in the app (owner request 2026-11-20) ------------------------------------------------------
 
 INBOX = "/api/support/inbox/"
 

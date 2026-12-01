@@ -24,7 +24,7 @@ import RoleGuard from "./RoleGuard";
  * ordered → sample collected → processing → report ready. The server checks every step (labs/services.py).
  */
 
-/* ---------- Test catalog ---------- */
+/* ---------- Test Catalog ---------- */
 
 const blankTest = (): LabTest => ({
   id: 0, name: "", code: "", sample_type: "blood", sample_type_label: "", price: "", turnaround_hours: 24,
@@ -42,7 +42,7 @@ export function LabCatalogPage() {
 
   return (
     <RoleGuard role="lab">
-      <PageHeader icon="flask" title="Test catalog" subtitle="The tests your lab offers. Patients and doctors order from this list once your lab is connected.">
+      <PageHeader icon="flask" title="Test Catalog" subtitle="The tests your lab offers. Patients and doctors order from this list once your lab is connected.">
         <button onClick={() => setEditing(blankTest())} className="btn-solid rounded-xl px-4 py-2.5">
           <Icon name="flask" className="h-4 w-4" /> Add test
         </button>
@@ -233,7 +233,7 @@ export function LabOrdersPage() {
 
   return (
     <RoleGuard role="lab">
-      <PageHeader icon="flask" title="Test orders" subtitle="Orders from patients, doctors and walk-ins. Move each one along; the patient is told at each step.">
+      <PageHeader icon="flask" title="Test Orders" subtitle="Orders from patients, doctors and walk-ins. Move each one along; the patient is told at each step.">
         <button onClick={() => setAdding(true)} className="btn-solid rounded-xl px-4 py-2.5">
           <Icon name="user" className="h-4 w-4" /> New walk-in order
         </button>
@@ -300,7 +300,7 @@ function WalkInForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => 
       <fieldset>
         <legend className="text-sm font-medium text-slate-700">Tests</legend>
         {tests.length === 0 ? (
-          <p className="mt-1 text-sm text-slate-500">Add tests on the Test catalog page first.</p>
+          <p className="mt-1 text-sm text-slate-500">Add tests on the Test Catalog page first.</p>
         ) : (
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             {tests.map((t) => (

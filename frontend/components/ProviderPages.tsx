@@ -68,7 +68,7 @@ export function ProviderDashboard({ kind }: { kind: ProviderKind }) {
   useEffect(load, [load]);
 
   return (
-    <DashboardShell role={kind} heading={`${cap(w.one)} dashboard`} subtitle={`Run your ${w.one} on MediConnect.`} wave={false}>
+    <DashboardShell role={kind} heading={`${cap(w.one)} Dashboard`} subtitle={`Run your ${w.one} on MediConnect.`} wave={false}>
       {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
       <ConnectProvider kind={kind} onChange={load} />
       {data === null ? (
@@ -86,7 +86,7 @@ export function ProviderDashboard({ kind }: { kind: ProviderKind }) {
             <StatCard icon={data.connected ? "check" : w.icon} tone={data.connected ? "teal" : "orange"} label="On MediConnect"
                       value={data.connected ? "Connected" : "Not yet"}
                       detail={data.connected ? `Since ${fmtDate(data.provider.approved_at!)}` : "Patients can't find you yet"}
-                      link={{ href: `/${kind}/profile`, label: `${cap(w.one)} profile` }} />
+                      link={{ href: `/${kind}/profile`, label: `${cap(w.one)} Profile` }} />
           </div>
           <Panel title="Employees by role">
             {data.staff.active === 0 ? (
@@ -273,7 +273,7 @@ function ProfileView({ kind, p, flash, onEdit }: { kind: ProviderKind; p: Provid
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="page-title">{cap(w.one)} profile</h1>
+        <h1 className="page-title">{cap(w.one)} Profile</h1>
         <p className="page-subtitle text-sm">What patients see about your {w.one} on MediConnect.</p>
       </div>
       {flash && <p role="status" className="rounded-xl bg-green-50 px-4 py-2 text-sm text-green-800">{flash}</p>}
@@ -430,7 +430,7 @@ function ProfileEditor({ kind, initial, onCancel, onSaved }: { kind: ProviderKin
     <form onSubmit={save} className="space-y-6" aria-label={`Edit ${w.one} profile`}>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="page-title">Edit {w.one} profile</h1>
+          <h1 className="page-title">Edit {cap(w.one)} Profile</h1>
           <p className="page-subtitle text-sm">
             {p.is_approved
               ? `Your ${w.one} is connected: patients see these details as soon as you save.`

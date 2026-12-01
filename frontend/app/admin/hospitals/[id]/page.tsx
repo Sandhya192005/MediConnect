@@ -54,7 +54,7 @@ function Screen() {
   if (!user?.is_platform_admin) return <EmptyState icon="hospital" title="This page is for the MediConnect platform admin" />;
   return (
     <div className="space-y-6">
-      <Link href="/admin/hospitals" className="dash-link text-sm"><Icon name="arrow" className="h-4 w-4 rotate-180" /> Connected hospitals</Link>
+      <Link href="/admin/hospitals" className="dash-link text-sm"><Icon name="arrow" className="h-4 w-4 rotate-180" /> Connected Hospitals</Link>
       {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
       {!h ? (!error && <SkeletonRows rows={6} />) : <Profile h={h} />}
     </div>
@@ -149,7 +149,7 @@ function Profile({ h }: { h: Detail }) {
             </a>
           </div>
         ) : (
-          <p className="py-1 text-sm text-slate-400">The hospital hasn&apos;t placed its map pin yet (Hospital profile → Edit profile → Location).</p>
+          <p className="py-1 text-sm text-slate-400">The hospital hasn&apos;t placed its map pin yet (Hospital Profile → Edit profile → Location).</p>
         )}
       </Section>
 

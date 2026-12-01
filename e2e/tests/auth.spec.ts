@@ -15,9 +15,9 @@ test("a new patient can sign up and lands on their dashboard", async ({ page }) 
   await page.getByRole("button", { name: "Sign up" }).click();
 
   await expect(page).toHaveURL(/\/patient$/);
-  await expect(page.getByRole("heading", { name: "Patient dashboard" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Patient Dashboard" })).toBeVisible();
   await expect(page.getByText(email)).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "My appointments" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "My Appointments" })).toBeVisible();
 
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/login$/);
@@ -127,12 +127,12 @@ test("role pages are protected", async ({ page }) => {
 test("each role gets its own dashboard and menu", async ({ page }) => {
   await login(page, e2e().doctor.email);
   await expect(page).toHaveURL(/\/doctor$/);
-  await expect(page.getByRole("heading", { name: "Doctor dashboard" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Doctor Dashboard" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Today's schedule" })).toBeVisible();
   const menu = page.getByRole("navigation", { name: "Main menu" });
-  await expect(menu.getByRole("link", { name: "Duty schedule" })).toHaveAttribute("href", "/doctor/availability");
-  await expect(menu.getByRole("link", { name: "Patient queue" })).toHaveAttribute("href", "/doctor/queue");
-  await expect(menu.getByRole("link", { name: "Patient records" })).toHaveAttribute("href", "/doctor/records");
+  await expect(menu.getByRole("link", { name: "Duty Schedule" })).toHaveAttribute("href", "/doctor/availability");
+  await expect(menu.getByRole("link", { name: "Patient Queue" })).toHaveAttribute("href", "/doctor/queue");
+  await expect(menu.getByRole("link", { name: "Patient Records" })).toHaveAttribute("href", "/doctor/records");
   await expect(page.getByText("Emergency? Call")).toHaveCount(0); // patients only (2026-11-21)
   await expect(page.getByText("MediConnect is your Better Partner")).toBeVisible(); // top bar (2026-11-21)
 
@@ -142,10 +142,10 @@ test("each role gets its own dashboard and menu", async ({ page }) => {
   // Today's appointments without a comparison with yesterday (owner request 2026-11-25).
   await expect(page.getByText(/from yesterday$|^Same as yesterday$/)).toHaveCount(0);
 
-  // Patient records by ID is its own menu item (2026-11-21): no ID box on the dashboard or in the top bar.
+  // Patient Records by ID is its own menu item (2026-11-21): no ID box on the dashboard or in the top bar.
   await expect(page.getByLabel("Search patient by ID")).toHaveCount(0);
   await expect(page.getByLabel("Patient ID")).toHaveCount(0);
-  await menu.getByRole("link", { name: "Patient records" }).click();
+  await menu.getByRole("link", { name: "Patient Records" }).click();
   const search = page.getByLabel("Patient ID");
   await search.fill(e2e().patient.patient_id.toLowerCase());
   await search.press("Enter");

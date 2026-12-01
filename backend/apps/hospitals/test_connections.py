@@ -110,7 +110,7 @@ def test_only_the_right_people_use_each_side(world):
     assert client_for(other_admin).get(URL).json()["request"] is None
 
 
-# ---- Connected hospitals + Disconnect (owner request 2026-11-20) ----------------------------------------------
+# ---- Connected Hospitals + Disconnect (owner request 2026-11-20) ----------------------------------------------
 
 CONNECTED = "/api/platform/connected-hospitals/"
 

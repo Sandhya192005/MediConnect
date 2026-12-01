@@ -4,7 +4,7 @@ import { API, bookAsPatient, cancelPatientBookings, e2e, login, patientToken, to
 const PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
 const PASSWORD = "Start-pass-71!";
 
-test("patient dashboard: Book appointment menu, report download and the nearest hospital", async ({ browser, request }) => {
+test("patient dashboard: Book Appointment menu, report download and the nearest hospital", async ({ browser, request }) => {
   // A fresh patient with one report (deleted by the next e2e_setup).
   const email = `e2e.new.dash.${Date.now()}@mediconnect.dev`;
   expect((await request.post(`${API}/api/auth/register/`, { data: { email, password: PASSWORD, first_name: "Dash", last_name: "Tester" } })).status()).toBe(201);
@@ -27,7 +27,7 @@ test("patient dashboard: Book appointment menu, report download and the nearest 
 
   await expect(page.getByText(/^Good (morning|afternoon|evening), Dash!/)).toBeVisible(); // same greeting for every role
   const menu = page.getByRole("navigation", { name: "Main menu" });
-  await expect(menu.getByRole("link", { name: "Book appointment" })).toHaveAttribute("href", "/doctors");
+  await expect(menu.getByRole("link", { name: "Book Appointment" })).toHaveAttribute("href", "/doctors");
 
   // Recent medical reports: Download right from the dashboard.
   const reports = page.getByRole("region", { name: "Recent medical reports" });

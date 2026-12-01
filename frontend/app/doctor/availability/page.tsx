@@ -122,7 +122,7 @@ function AssignedDuty() {
 export default function AvailabilityPage() {
   return (
     <RoleGuard role="doctor">
-      <div className="mb-6"><PageHeader icon="clock" title="Duty schedule" subtitle="Your accepted duties, and the weekly hours patients can book." /></div>
+      <div className="mb-6"><PageHeader icon="clock" title="Duty Schedule" subtitle="Your accepted duties, and the weekly hours patients can book." /></div>
       <AssignedDuty />
       <h2 className="section-title mb-3">Weekly working hours</h2>
       <AvailabilityEditor />

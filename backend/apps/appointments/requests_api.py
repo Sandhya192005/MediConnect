@@ -3,7 +3,7 @@ Appointment REQUESTS. Kept apart from real bookings on purpose: a request never 
 always shown as "Pending – not confirmed" until someone confirms it. Two kinds:
 
   - website hospitals (not on MediConnect): the platform admin answers (`confirm/`, `decline/`);
-  - a doctor a connected hospital added in Doctor management, who can't be booked online
+  - a doctor a connected hospital added in Doctor Management, who can't be booked online
     (owner request 2026-11-26, `staff_doctor`, `for_hospital=True`): that hospital answers.
     `hospital-confirm/` sets the doctor (the one asked for, or another, e.g. another neurologist),
     the date and the time; `hospital-decline/` needs a reason the patient can read.

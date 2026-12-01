@@ -23,7 +23,7 @@ test("a patient books a home visit and the lab collects the sample", async ({ pa
   // The lab sets its hours in the app.
   await page.setViewportSize({ width: 1280, height: 900 });
   await login(page, lab.email, lab.password, "Lab");
-  await page.getByRole("link", { name: "Home collection", exact: true }).click();
+  await page.getByRole("link", { name: "Home Collection", exact: true }).click();
   await expect(page.getByText(/Collectors: Priya Home/)).toBeVisible();
   await page.getByRole("button", { name: "Every day 7–10 AM" }).click();
   await page.getByRole("button", { name: "Save hours" }).click();
@@ -48,9 +48,9 @@ test("a patient books a home visit and the lab collects the sample", async ({ pa
 
   // The lab sees the visit with the address, then collects the sample.
   await login(page, lab.email, lab.password, "Lab");
-  await page.getByRole("link", { name: "Home collection", exact: true }).click();
+  await page.getByRole("link", { name: "Home Collection", exact: true }).click();
   await expect(page.getByRole("listitem", { name: /Visit to/ }).first()).toContainText("12 Lake Road, Anna Nagar, Chennai");
-  await page.getByRole("link", { name: "Test orders", exact: true }).click();
+  await page.getByRole("link", { name: "Test Orders", exact: true }).click();
   const row = page.getByRole("listitem", { name: /Order for/ }).first();
   await expect(row.getByTestId("home-visit")).toContainText("Priya Home");
   await row.getByRole("button", { name: "Sample collected" }).click();

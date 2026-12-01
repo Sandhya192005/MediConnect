@@ -11,7 +11,7 @@ import type { DoctorAppointments } from "@/lib/types";
 
 /**
  * A MediConnect doctor's appointments at this hospital, by their doctor account id (links from Appointments and
- * from doctors not on the staff list yet). Doctors on the staff list have a full page under Doctor management.
+ * from doctors not on the staff list yet). Doctors on the staff list have a full page under Doctor Management.
  */
 export default function DoctorAppointmentsPage() {
   const { id } = useParams<{ id: string }>();
@@ -21,7 +21,7 @@ export default function DoctorAppointmentsPage() {
   return (
     <RoleGuard role="hospital">
       <Link href="/admin/doctors" className="dash-link mb-3">
-        <Icon name="arrow" className="h-4 w-4 rotate-180" /> Doctor management
+        <Icon name="arrow" className="h-4 w-4 rotate-180" /> Doctor Management
       </Link>
       <div className="space-y-6">
         {d && (

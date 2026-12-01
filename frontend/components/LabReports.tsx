@@ -14,8 +14,8 @@ import RoleGuard from "./RoleGuard";
 const LAB_TYPES = RECORD_TYPES.filter((t) => ["lab_report", "scan", "xray", "other"].includes(t.value));
 
 /**
- * Patient reports (owner request 2026-11-30, lab & pharmacy Step 2): the lab enters a patient ID, checks it's
- * the right person, and uploads a report that appears in the patient's My medical records. The lab sees only
+ * Patient Reports (owner request 2026-11-30, lab & pharmacy Step 2): the lab enters a patient ID, checks it's
+ * the right person, and uploads a report that appears in the patient's My Medical Records. The lab sees only
  * the reports it uploaded itself; every lookup is in the patient's access history.
  */
 export default function LabReportsPage() {
@@ -48,8 +48,8 @@ export default function LabReportsPage() {
 
   return (
     <RoleGuard role="lab">
-      <PageHeader icon="file" title="Patient reports"
-                  subtitle="Enter the patient's ID (they find it on My medical records) and upload their report. It appears in their records straight away." />
+      <PageHeader icon="file" title="Patient Reports"
+                  subtitle="Enter the patient's ID (they find it on My Medical Records) and upload their report. It appears in their records straight away." />
       <div className="mt-6 space-y-6">
         <form
           onSubmit={(e) => {

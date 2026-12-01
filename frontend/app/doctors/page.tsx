@@ -161,7 +161,7 @@ function PartnerCard({ h, department, selected, onShowOnMap }: { h: PartnerHospi
                   </span>
                 </li>
               ))}
-              {/* Added by the hospital in Doctor management: shown, but clearly not bookable online. */}
+              {/* Added by the hospital in Doctor Management: shown, but clearly not bookable online. */}
               {h.matching_listed_doctors.slice(0, Math.max(0, 3 - h.matching_doctors.length)).map((d) => (
                 <li key={`l${d.id}`} className="flex items-center gap-2" data-testid="listed-doctor">
                   <Avatar name={d.name} size="sm" />
@@ -200,7 +200,7 @@ function PartnerCard({ h, department, selected, onShowOnMap }: { h: PartnerHospi
 }
 
 /**
- * Book appointment (owner requests 2026-11-18): the one place where patients find a hospital and book.
+ * Book Appointment (owner requests 2026-11-18): the one place where patients find a hospital and book.
  * - Search a hospital, doctor, specialty or area; filter by specialty, city, fee, "Instant booking only".
  * - MediConnect hospitals first (book instantly), then every other hospital (request an appointment).
  * - Near me: hospitals around the patient, nearest first (location asked only when pressed).
@@ -347,7 +347,7 @@ export default function BookPage() {
     <div className="space-y-8">
       <PageHeader
         icon="calendar"
-        title="Book an appointment"
+        title="Book an Appointment"
         subtitle="Find a hospital or doctor: search a name, a specialty or your area. Try “Apollo”, “heart”, “kids”, or even a typo like “cardiolgist”."
       />
 

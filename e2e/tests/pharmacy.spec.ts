@@ -56,7 +56,7 @@ test("a pharmacy shelves a medicine, receives stock and finds it on the rack", a
 
   // Find it on the shelves: the box A-3-2 lights up.
   await page.getByRole("link", { name: "Shelves", exact: true }).click();
-  await page.getByLabel("Find a medicine", { exact: true }).fill("paracet");
+  await page.getByLabel("Find a Medicine", { exact: true }).fill("paracet");
   await page.getByRole("button", { name: "Show Dolo 650 650 mg on the rack" }).click();
   const box = page.getByRole("gridcell", { name: /Row 3, column 2: 1 medicines/ });
   await expect(box).toHaveAttribute("data-lit", "true");

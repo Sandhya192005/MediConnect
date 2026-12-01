@@ -34,12 +34,12 @@ export default function HospitalRequests() {
   const answered = items.filter((r) => r.status !== "pending").slice(0, 10);
 
   return (
-    <section id="requests" aria-label="Appointment requests" className="dash-card mb-6 scroll-mt-24 p-5">
+    <section id="requests" aria-label="Appointment Requests" className="dash-card mb-6 scroll-mt-24 p-5">
       <h2 className="text-lg font-[650] text-[#00295c]">
-        Appointment requests {pending.length > 0 && <span className="ml-1 rounded-full bg-orange-100 px-2 text-sm text-orange-800">{pending.length} waiting</span>}
+        Appointment Requests {pending.length > 0 && <span className="ml-1 rounded-full bg-orange-100 px-2 text-sm text-orange-800">{pending.length} waiting</span>}
       </h2>
       <p className="mt-1 text-sm text-slate-600">
-        For doctors you added in Doctor management (they have no free slots online). Confirm a time with the doctor asked for,
+        For doctors you added in Doctor Management (they have no free slots online). Confirm a time with the doctor asked for,
         give the visit to another doctor (same department first), or decline with a reason.
       </p>
       {error && <p role="alert" className="mt-3 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
@@ -138,7 +138,7 @@ function RequestCard({ r, doctors, onDone, onError }: {
                placeholder="Note for the patient (optional), e.g. come 15 minutes early" aria-label={`Note for ${r.patient_name}`} />
       </div>
       {same.length <= 1 && dept && (
-        <p className="mt-2 text-xs text-slate-500">No other {dept} doctor in your Doctor management. If the doctor asked for isn&apos;t free, decline with a reason.</p>
+        <p className="mt-2 text-xs text-slate-500">No other {dept} doctor in your Doctor Management. If the doctor asked for isn&apos;t free, decline with a reason.</p>
       )}
 
       <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">

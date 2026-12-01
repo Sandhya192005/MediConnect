@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { e2e, login } from "./helpers";
 
-// "My profile" (owner requests 2026-11-21, 2026-11-30): a read-only profile first (personal and practice details),
+// "My Profile" (owner requests 2026-11-21, 2026-11-30): a read-only profile first (personal and practice details),
 // Edit opens the form, saving goes back to the profile.
 test("the doctor's profile: view, edit, cancel and save", async ({ page }) => {
   await login(page, e2e().doctor.email);
-  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "My profile" }).click();
-  await expect(page.getByRole("heading", { name: "My profile" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "My Profile" }).click();
+  await expect(page.getByRole("heading", { name: "My Profile" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Personal details" })).toContainText("Eshwar Testdoctor");
 
   const profile = page.getByRole("region", { name: "Profile" });

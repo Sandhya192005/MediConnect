@@ -59,13 +59,13 @@ def test_each_role_gets_its_own_tools_and_instructions(people):
                                      "support_messages_open", "website_requests_waiting"}
 
     doctor_prompt = service.system_prompt(p["doctor_user"], has_location=False)
-    assert "a DOCTOR" in doctor_prompt and "Patient queue" in doctor_prompt and "READ-ONLY" in doctor_prompt
+    assert "a DOCTOR" in doctor_prompt and "Patient Queue" in doctor_prompt and "READ-ONLY" in doctor_prompt
     assert "propose_booking" not in doctor_prompt and "Share my location" not in doctor_prompt
     hospital_prompt = service.system_prompt(p["hospital_user"], has_location=False)
-    assert "HOSPITAL account" in hospital_prompt and "Doctor management" in hospital_prompt
+    assert "HOSPITAL account" in hospital_prompt and "Doctor Management" in hospital_prompt
     assert "never guess a number" not in hospital_prompt  # it has data tools since phase 2
     platform_prompt = service.system_prompt(p["platform"], has_location=False)
-    assert "PLATFORM ADMIN" in platform_prompt and "Support inbox" in platform_prompt
+    assert "PLATFORM ADMIN" in platform_prompt and "Support Inbox" in platform_prompt
     assert "propose_booking" in service.system_prompt(p["patient"], has_location=False)
 
 
@@ -146,7 +146,7 @@ class CapturingOpenAI:
 def test_the_api_offers_only_the_roles_tools(people, monkeypatch, settings):
     settings.OPENAI_API_KEY = "test-key"
     fake = CapturingOpenAI(answer(calls=[tool_call("my_schedule", {})]), answer("You have 0 patients today."),
-                           answer("Use Doctor management, then Add."))
+                           answer("Use Doctor Management, then Add."))
     monkeypatch.setattr(service, "get_client", lambda: fake)
 
     c = APIClient()

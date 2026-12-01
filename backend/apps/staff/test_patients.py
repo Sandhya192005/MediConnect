@@ -1,4 +1,4 @@
-"""Patient management for hospitals (owner request 2026-11-21): add, open, edit, upload and delete records."""
+"""Patient Management for hospitals (owner request 2026-11-21): add, open, edit, upload and delete records."""
 
 from datetime import timedelta
 

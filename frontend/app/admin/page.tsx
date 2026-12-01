@@ -33,7 +33,7 @@ function Pick() {
   if (user?.is_platform_admin) return <PlatformDashboard />;
   return (
     <div className="mx-auto max-w-lg py-16">
-      <h1 className="sr-only">Admin dashboard</h1>
+      <h1 className="sr-only">Admin Dashboard</h1>
       <EmptyState
         icon="hospital"
         title="Your account isn't linked to a hospital yet"
@@ -57,7 +57,7 @@ function HospitalDashboard() {
   return (
     <DashboardShell
       role="hospital"
-      heading="Hospital dashboard"
+      heading="Hospital Dashboard"
       greeting={greetingFor(user)}
       subtitle={`Hospital overview${o ? ` · ${o.hospital.name}${o.hospital.city ? `, ${o.hospital.city}` : ""}` : ""} · Manage your hospital operations efficiently.`}
     >
@@ -95,7 +95,7 @@ function HospitalDashboard() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-5">
-        <Panel title="Staff summary" action={{ href: "/admin/salary", label: "Staff & salary" }} className="lg:col-span-3">
+        <Panel title="Staff summary" action={{ href: "/admin/salary", label: "Staff & Salary" }} className="lg:col-span-3">
           {o === null ? (
             <SkeletonRows rows={4} />
           ) : o.counts.doctors + o.counts.nurses === 0 && o.staff_chart.every((p) => p.doctors + p.nurses === 0) ? (
@@ -151,7 +151,7 @@ function PlatformDashboard() {
     const fail = () => setFailed(true);
     api<PlatformOverview>("/api/platform/overview/").then(setO).catch(fail);
     // Hospitals join only through their own connection request (2026-11-20: the old "Add hospital" /
-    // approval toggle page is now "Connected hospitals").
+    // approval toggle page is now "Connected Hospitals").
     api<ConnectionRequest[]>("/api/platform/connection-requests/?status=pending")
       .then((rs) => setCounts((c) => ({ ...c, connections: rs })))
       .catch(fail);
@@ -169,7 +169,7 @@ function PlatformDashboard() {
   const newThisMonth = (n: number | undefined) => (n ? `+${n} this month` : "None new this month");
 
   return (
-    <DashboardShell role="admin" heading="Admin dashboard" greeting={greetingFor(user)} subtitle="Platform overview · How many people use MediConnect, and how it grows.">
+    <DashboardShell role="admin" heading="Admin Dashboard" greeting={greetingFor(user)} subtitle="Platform overview · How many people use MediConnect, and how it grows.">
       {failed && (
         <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
           Some numbers couldn&apos;t be loaded. Refresh the page to try again.
@@ -181,7 +181,7 @@ function PlatformDashboard() {
                   trend={o?.patients.change_pct} trendLabel="since the start of the month" detail={o ? newThisMonth(o.patients.new_this_month) : undefined} />
         <StatCard icon="stethoscope" tone="blue" label="Doctor accounts" value={o ? o.doctors.total : "…"}
                   trend={o?.doctors.change_pct} trendLabel="since the start of the month" detail={o ? newThisMonth(o.doctors.new_this_month) : undefined} />
-        <StatCard icon="hospital" tone="indigo" label="Connected hospitals" value={o ? o.hospitals.total : "…"}
+        <StatCard icon="hospital" tone="indigo" label="Connected Hospitals" value={o ? o.hospitals.total : "…"}
                   trend={o?.hospitals.change_pct} trendLabel="since the start of the month"
                   detail={o ? `${o.hospitals.bookable} with instant booking` : undefined}
                   link={{ href: "/admin/reports#growth", label: "Hospital growth" }} />
@@ -193,7 +193,7 @@ function PlatformDashboard() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-5">
-        <Panel title="Platform usage" action={{ href: "/admin/reports", label: "Reports & analytics" }} className="lg:col-span-3">
+        <Panel title="Platform usage" action={{ href: "/admin/reports", label: "Reports & Analytics" }} className="lg:col-span-3">
           <p className="-mt-2 mb-3 text-xs text-slate-500">Patients and doctors with at least one appointment each month.</p>
           {o === null ? <SkeletonRows rows={4} /> : (
             <LineChart

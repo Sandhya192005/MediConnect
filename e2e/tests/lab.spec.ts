@@ -34,7 +34,7 @@ test("a lab uploads a report into a patient's records", async ({ page, request }
 
   // A report for the E2E patient, by patient ID (an unconnected lab may upload: owner decision)
   const { patient_id } = e2e().patient;
-  await page.getByRole("link", { name: "Patient reports", exact: true }).click();
+  await page.getByRole("link", { name: "Patient Reports", exact: true }).click();
   await page.getByLabel("Patient ID").fill(patient_id.toLowerCase());
   await page.getByRole("button", { name: "Find patient" }).click();
   await expect(page.getByRole("region", { name: "Patient" })).toContainText(patient_id);
@@ -83,7 +83,7 @@ test("a patient books a lab test and sees the flagged result and trend", async (
   // The lab adds a test with one measured value.
   await page.setViewportSize({ width: 1280, height: 900 });
   await login(page, lab.email, lab.password, "Lab");
-  await page.getByRole("link", { name: "Test catalog", exact: true }).click();
+  await page.getByRole("link", { name: "Test Catalog", exact: true }).click();
   await page.getByRole("button", { name: "Add test" }).click();
   const form = page.getByRole("form", { name: "Add test" });
   await form.getByLabel("Test name").fill("Fasting blood sugar");
@@ -111,7 +111,7 @@ test("a patient books a lab test and sees the flagged result and trend", async (
 
   // The lab takes it to "Report ready".
   await login(page, lab.email, lab.password, "Lab");
-  await page.getByRole("link", { name: "Test orders", exact: true }).click();
+  await page.getByRole("link", { name: "Test Orders", exact: true }).click();
   const row = page.getByRole("listitem", { name: /Order for/ }).first();
   await row.getByRole("button", { name: "Sample collected" }).click();
   await expect(row.getByTestId("lab-status")).toHaveText("Sample collected");

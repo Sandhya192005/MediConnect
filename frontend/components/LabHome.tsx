@@ -88,7 +88,7 @@ export function HomePicker({ labId, onChange, defaultPhone = "" }: { labId: numb
   );
 }
 
-/* ---------- The lab's Home collection page ---------- */
+/* ---------- The lab's Home Collection page ---------- */
 
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 type Block = { weekday: number; start_time: string; end_time: string };
@@ -119,7 +119,7 @@ export function LabHomePage() {
 
   return (
     <RoleGuard role="lab">
-      <PageHeader icon="pin" title="Home collection"
+      <PageHeader icon="pin" title="Home Collection"
                   subtitle="Set when your collectors visit homes. Patients book a 30-minute time; a free phlebotomist or lab technician is assigned." />
       <div className="mt-6 space-y-6">
         {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
@@ -162,7 +162,7 @@ export function LabHomePage() {
                 </section>
               ))}
               {when === "upcoming" && (
-                <p className="text-xs text-slate-500">After the visit, open the order on Test orders and press Sample collected (the collector is filled in).</p>
+                <p className="text-xs text-slate-500">After the visit, open the order on Test Orders and press Sample collected (the collector is filled in).</p>
               )}
             </div>
           )}

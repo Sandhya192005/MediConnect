@@ -57,7 +57,7 @@ export type ScrapedDoctor = {
   collected_at: string;
 };
 
-/** A doctor the hospital added in Doctor management, without online booking (no account or no working hours). */
+/** A doctor the hospital added in Doctor Management, without online booking (no account or no working hours). */
 export type HospitalListedDoctor = {
   id: number;
   name: string;
@@ -212,7 +212,7 @@ export type Appointment = {
   created_at: string;
   /** The patient's ID (for the doctor, to open their records). */
   patient_id: string | null;
-  // Patient queue (Step 3)
+  // Patient Queue (Step 3)
   queue_status: QueueStatus;
   token: number | null;
   checked_in_at: string | null;
@@ -237,7 +237,7 @@ export type AssignableDoctor = {
   chosen_by_patient: boolean; free: boolean; rejected: boolean;
 };
 
-/** One doctor's appointments for the hospital's Doctor management page. */
+/** One doctor's appointments for the hospital's Doctor Management page. */
 export type DoctorAppointments = {
   doctor: { id: number; name: string; specialization: string; department: string; email: string; is_bookable: boolean };
   counts: { waiting: number; accepted: number; rejected: number };
@@ -299,7 +299,7 @@ export type RecordAccess = {
   created_at: string;
 };
 
-/** A patient's details and health details: their own (My profile) or, read-only, for doctors and admins. */
+/** A patient's details and health details: their own (My Profile) or, read-only, for doctors and admins. */
 export type PatientDetails = {
   patient_id: string;
   date_of_birth: string | null;
@@ -620,7 +620,7 @@ export type SupportInboxItem = {
   sender_role: string;
 };
 
-/** A patient's page in the hospital's Patient management (GET /api/hospital-admin/patients/<id>/, 2026-11-21). */
+/** A patient's page in the hospital's Patient Management (GET /api/hospital-admin/patients/<id>/, 2026-11-21). */
 export type HospitalPatientPage = {
   patient: {
     patient_id: string; name: string; first_name: string; last_name: string; email: string | null; phone: string;
@@ -757,7 +757,7 @@ export type ConnectedProvider = {
   staff_count: number;
 };
 
-/* ---------- Lab tests, orders and results (2026-11-30, lab & pharmacy Step 3) ---------- */
+/* ---------- Lab Tests, orders and results (2026-11-30, lab & pharmacy Step 3) ---------- */
 
 export type LabParameter = { id?: number; name: string; unit: string; normal_low: string | null; normal_high: string | null };
 

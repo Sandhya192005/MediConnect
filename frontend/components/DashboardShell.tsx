@@ -22,7 +22,7 @@ export default function DashboardShell({
   children,
 }: {
   role: Role;
-  /** The page's h1, e.g. "Patient dashboard" (kept for screen readers and tests). */
+  /** The page's h1, e.g. "Patient Dashboard" (kept for screen readers and tests). */
   heading: string;
   /** Big friendly line, e.g. "Hello Nila!". Defaults to a time-of-day greeting. */
   greeting?: string;

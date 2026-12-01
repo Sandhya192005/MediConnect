@@ -110,7 +110,7 @@ def book_home(order: LabOrder, *, slot_start, address: str, phone: str, by) -> H
     from .services import _notify, lab_accounts, test_names
 
     when = f"{timezone.localtime(visit.slot_start):%a %d %b, %I:%M %p}"
-    _notify(lab_accounts(order.lab), "lab_home_booked", "Home collection booked",
+    _notify(lab_accounts(order.lab), "lab_home_booked", "Home Collection booked",
             f"{order.patient.get_full_name() or 'A patient'}: {test_names(order)} on {when}. {collector.full_name} is assigned.",
             "/lab/home")
     return visit

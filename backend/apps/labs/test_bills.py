@@ -77,7 +77,7 @@ def test_edit_pay_reopen_cancel(world, django_capture_on_commit_callbacks):
     c = w["c"]
     bid = c.post("/api/lab/bills/", {"order": w["oid"]}, format="json").json()["id"]
     r = c.patch(f"/api/lab/bills/{bid}/", {"items": [{"description": "Fasting blood sugar", "unit_price": 150},
-                                                     {"description": "Home collection", "unit_price": 100}],
+                                                     {"description": "Home Collection", "unit_price": 100}],
                                            "discount": 50, "notes": "Senior citizen"}, format="json")
     assert (r.json()["subtotal"], r.json()["discount"], r.json()["total"]) == (250, 50, 200)
     assert c.patch(f"/api/lab/bills/{bid}/", {"discount": 999}, format="json").status_code == 400

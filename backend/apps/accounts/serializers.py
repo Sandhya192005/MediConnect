@@ -28,7 +28,7 @@ class UserSerializer(serializers.ModelSerializer):
     # Hospital, lab and pharmacy accounts (owner decision 2026-11-30, "one place for each fact"): the business IS the
     # account, so its name and phone live only on the business profile, which copies them onto the account.
     # Here they are read-only, so there is never a second, different phone number.
-    BUSINESS_PROFILE = {"hospital": "Hospital profile", "lab": "Lab profile", "pharmacy": "Pharmacy profile"}
+    BUSINESS_PROFILE = {"hospital": "Hospital Profile", "lab": "Lab Profile", "pharmacy": "Pharmacy Profile"}
 
     def validate(self, attrs):
         page = self.BUSINESS_PROFILE.get(getattr(self.instance, "role", ""))
@@ -143,7 +143,7 @@ HEALTH_FIELDS = [
 
 class PatientDetailsSerializer(serializers.ModelSerializer):
     """
-    A patient's own details on My profile: date of birth, gender and health details.
+    A patient's own details on My Profile: date of birth, gender and health details.
     Doctors and admins get the same data (read-only) when they open the patient's records.
     """
 

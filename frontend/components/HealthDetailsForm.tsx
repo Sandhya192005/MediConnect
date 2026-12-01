@@ -45,7 +45,7 @@ function missingDetails(f: Form): string {
 }
 
 /**
- * A patient's health details on My profile: age (from date of birth), gender, height, weight, blood
+ * A patient's health details on My Profile: age (from date of birth), gender, height, weight, blood
  * group, allergies, long-term conditions, current medicines and an emergency contact. All optional.
  * Doctors and admins see them (read-only) when they open the patient's records with the patient ID.
  */
@@ -58,7 +58,7 @@ export default function HealthDetailsForm({ personal, beforeSave, onDone, onCanc
   onDone?: (d: PatientDetails) => void;
   onCancel?: () => void;
   /** Where the details come from and go to; default: the patient's own (/api/auth/me/patient/). A hospital edits
-   * a patient's details from Patient management (2026-11-21). */
+   * a patient's details from Patient Management (2026-11-21). */
   load?: () => Promise<PatientDetails>;
   save?: (body: object) => Promise<PatientDetails>;
 } = {}) {

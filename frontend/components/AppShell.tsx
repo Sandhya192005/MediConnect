@@ -11,10 +11,10 @@ import { activeHref, matches, navFor, type NavItem } from "@/lib/nav";
 import Icon from "./Icons";
 import NotificationBell from "./NotificationBell";
 
-/** Pages without the top-bar search (owner requests 2026-11-21): My appointments, My medical records, My profile, Settings. */
+/** Pages without the top-bar search (owner requests 2026-11-21): My Appointments, My Medical Records, My Profile, Settings. */
 const NO_SEARCH_PAGES = ["/patient/appointments", "/patient/records", "/patient/payments", "/patient/profile", "/settings"];
 
-/** Each role's profile page (the avatar menu's "My profile"); the platform admin has none. */
+/** Each role's profile page (the avatar menu's "My Profile"); the platform admin has none. */
 const PROFILE_HREF: Record<string, string> = {
   patient: "/patient/profile", doctor: "/doctor/profile", hospital: "/admin/hospital", lab: "/lab/profile", pharmacy: "/pharmacy/profile",
 };
@@ -103,7 +103,7 @@ function Sidebar({ role, dark }: { role: Role; dark: boolean }) {
       </nav>
 
       {/* Reference design: "Need Help? Contact Support". The emergency numbers stay just below it. The platform
-          admin IS the support, so they get their Support inbox here instead (owner request 2026-11-20). */}
+          admin IS the support, so they get their Support Inbox here instead (owner request 2026-11-20). */}
       {user?.is_platform_admin ? (
         <SupportInboxLink />
       ) : (
@@ -195,14 +195,14 @@ function useOpenSupportCount(enabled: boolean): number | null {
   return count;
 }
 
-/** The platform admin's sidebar box (in place of "Need help?"): their Support inbox, with the open count. */
+/** The platform admin's sidebar box (in place of "Need help?"): their Support Inbox, with the open count. */
 function SupportInboxLink() {
   const open = useOpenSupportCount(true);
   return (
     <Link href="/admin/support" className="mt-4 flex items-center gap-3 rounded-2xl bg-white/10 p-4 transition hover:bg-white/15">
       <Icon name="chat" className="h-5 w-5 text-white" />
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-[650] text-white">Support inbox</span>
+        <span className="block text-sm font-[650] text-white">Support Inbox</span>
         <span className="block text-xs text-white/75">
           {open === null ? "Messages from users" : open === 0 ? "No open messages" : `${open} open message${open === 1 ? "" : "s"}`}
         </span>
@@ -212,7 +212,7 @@ function SupportInboxLink() {
   );
 }
 
-/** The avatar in the top bar (reference design): My profile, Settings, Contact support and Log out. */
+/** The avatar in the top bar (reference design): My Profile, Settings, Contact support and Log out. */
 function UserMenu({ initials, name, email }: { initials: string; name: string; email: string }) {
   const { logout, user } = useAuth();
   const router = useRouter();
@@ -256,12 +256,12 @@ function UserMenu({ initials, name, email }: { initials: string; name: string; e
           {/* Profile = who you are; Settings = the account (owner request 2026-11-30). */}
           {user && PROFILE_HREF[user.role] && (
             <Link role="menuitem" href={PROFILE_HREF[user.role]} className={item}>
-              <Icon name="user" className="h-4 w-4" /> {["hospital", "lab", "pharmacy"].includes(user.role) ? `${user.role[0].toUpperCase()}${user.role.slice(1)} profile` : "My profile"}
+              <Icon name="user" className="h-4 w-4" /> {["hospital", "lab", "pharmacy"].includes(user.role) ? `${user.role[0].toUpperCase()}${user.role.slice(1)} Profile` : "My Profile"}
             </Link>
           )}
           <Link role="menuitem" href="/settings" className={item}><Icon name="settings" className="h-4 w-4" /> Settings</Link>
           {user?.is_platform_admin
-            ? <Link role="menuitem" href="/admin/support" className={item}><Icon name="chat" className="h-4 w-4" /> Support inbox</Link>
+            ? <Link role="menuitem" href="/admin/support" className={item}><Icon name="chat" className="h-4 w-4" /> Support Inbox</Link>
             : <Link role="menuitem" href="/support" className={item}><Icon name="chat" className="h-4 w-4" /> Contact support</Link>}
           <button
             role="menuitem"
@@ -289,8 +289,8 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
   const initials = user ? (`${user.first_name?.[0] ?? ""}${user.last_name?.[0] ?? ""}` || user.email[0]).toUpperCase() : "";
 
   // Patients (and the platform admin) search hospitals and doctors here. Doctors and hospitals get no top-bar
-  // search: finding a patient by ID is the "Patient records" menu item (owner request 2026-11-21).
-  // Not on My appointments, My medical records, My profile or Settings either (owner requests 2026-11-21).
+  // search: finding a patient by ID is the "Patient Records" menu item (owner request 2026-11-21).
+  // Not on My Appointments, My Medical Records, My Profile or Settings either (owner requests 2026-11-21).
   const showSearch = user?.role !== "doctor" && user?.role !== "hospital" && pathname !== "/doctors"
     && !NO_SEARCH_PAGES.some((p) => matches(pathname, p));
 

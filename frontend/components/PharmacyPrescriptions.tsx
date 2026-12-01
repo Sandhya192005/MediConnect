@@ -69,7 +69,7 @@ export default function PharmacyPrescriptionsPage() {
             <Panel title={`Prescriptions (${data.prescriptions.length})`}>
               {data.prescriptions.length === 0 ? (
                 <EmptyState icon="file" title="No prescriptions in this patient's records"
-                            text="Ask them to upload it on My medical records (type: Prescription), or sell with a written note at the counter." />
+                            text="Ask them to upload it on My Medical Records (type: Prescription), or sell with a written note at the counter." />
               ) : (
                 <ul className="space-y-4">
                   {data.prescriptions.map((r) => (

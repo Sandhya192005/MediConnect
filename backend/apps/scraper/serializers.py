@@ -29,7 +29,7 @@ class HospitalWithScrapeSerializer(HospitalSerializer):
     has_bookable_doctors = serializers.SerializerMethodField()
     active_job = serializers.SerializerMethodField()
     can_search_website = serializers.SerializerMethodField()
-    # Doctors the hospital added in Doctor management who can't be booked online (owner request 2026-11-26).
+    # Doctors the hospital added in Doctor Management who can't be booked online (owner request 2026-11-26).
     hospital_listed_doctors = serializers.SerializerMethodField()
 
     class Meta(HospitalSerializer.Meta):

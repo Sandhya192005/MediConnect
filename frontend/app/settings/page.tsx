@@ -11,7 +11,7 @@ import { api, errorMessage, type User } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 /**
- * Account settings, the same for every role (owner decision 2026-11-30, "one place for each fact"):
+ * Account Settings, the same for every role (owner decision 2026-11-30, "one place for each fact"):
  * - Settings = the account only: who is signed in, the login email and the password.
  * - Profile = who you are and what others see; it is edited only on the role's profile page, which this page links to.
  * The platform admin has no profile page, so their name and phone are edited here.
@@ -19,15 +19,15 @@ import { useAuth } from "@/lib/auth";
 
 type ProfileLink = { kind: string; profile: string; href: string; icon: string; holds: string };
 const PROFILE: Record<string, ProfileLink> = {
-  patient: { kind: "Patient account", profile: "My profile", href: "/patient/profile", icon: "user",
+  patient: { kind: "Patient account", profile: "My Profile", href: "/patient/profile", icon: "user",
              holds: "Your name, phone, health details and emergency contact" },
-  doctor: { kind: "Doctor account", profile: "My profile", href: "/doctor/profile", icon: "stethoscope",
+  doctor: { kind: "Doctor account", profile: "My Profile", href: "/doctor/profile", icon: "stethoscope",
             holds: "Your name, phone, hospital and practice details" },
-  hospital: { kind: "Hospital account", profile: "Hospital profile", href: "/admin/hospital", icon: "hospital",
+  hospital: { kind: "Hospital account", profile: "Hospital Profile", href: "/admin/hospital", icon: "hospital",
               holds: "The hospital's name, phone, address, departments and map pin" },
-  lab: { kind: "Lab account", profile: "Lab profile", href: "/lab/profile", icon: "flask",
+  lab: { kind: "Lab account", profile: "Lab Profile", href: "/lab/profile", icon: "flask",
          holds: "The lab's name, phone, address and map pin" },
-  pharmacy: { kind: "Pharmacy account", profile: "Pharmacy profile", href: "/pharmacy/profile", icon: "pill",
+  pharmacy: { kind: "Pharmacy account", profile: "Pharmacy Profile", href: "/pharmacy/profile", icon: "pill",
               holds: "The pharmacy's name, phone, address and map pin" },
 };
 
@@ -51,7 +51,7 @@ function AccountSettings() {
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <div className="mb-2">
-        <h1 className="page-title">Account settings</h1>
+        <h1 className="page-title">Account Settings</h1>
         <p className="page-subtitle text-sm">
           How you sign in to MediConnect.{link && ` Your details are on ${link.profile}.`}
         </p>

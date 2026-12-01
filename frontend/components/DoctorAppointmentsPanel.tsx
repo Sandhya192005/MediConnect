@@ -11,7 +11,7 @@ type Tab = "accepted" | "rejected" | "waiting";
 /**
  * One doctor's appointments at this hospital (booking flow, 2026-11-21): accepted, rejected (with the reason,
  * also after the hospital gave it to another doctor) and waiting for their answer. Used on the doctor's page in
- * Doctor management and on /admin/doctors/<id>.
+ * Doctor Management and on /admin/doctors/<id>.
  */
 export default function DoctorAppointmentsPanel({ doctorId, onLoaded }: { doctorId: number | string; onLoaded?: (d: DoctorAppointments) => void }) {
   const [data, setData] = useState<DoctorAppointments | null>(null);

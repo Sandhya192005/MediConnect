@@ -45,13 +45,13 @@ test("doctor and hospital mark a missed visit; the patient is told; reports coun
   await expect(page.getByLabel("Quick search")).toHaveCount(0); // no top-bar search here (2026-11-21)…
   await expect(page.getByText("MediConnect is your Better Partner")).toBeVisible(); // …a brand line instead
   await page.goto("/patient/profile");
-  await expect(page.getByRole("heading", { name: "My profile" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My Profile" })).toBeVisible();
   await expect(page.getByLabel("Quick search")).toHaveCount(0);
   await page.goto("/settings");
-  await expect(page.getByRole("heading", { name: "Account settings" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Account Settings" })).toBeVisible();
   await expect(page.getByLabel("Quick search")).toHaveCount(0);
   await expect(page.getByText("MediConnect is your Better Partner")).toBeVisible();
-  await page.goto("/doctors"); // Book appointment: its own search box, the brand line in the top bar
+  await page.goto("/doctors"); // Book Appointment: its own search box, the brand line in the top bar
   await expect(page.getByText("MediConnect is your Better Partner")).toBeVisible();
   await page.goto("/patient/appointments");
   await expect(page.getByLabel("Quick search")).toHaveCount(0);

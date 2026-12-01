@@ -16,8 +16,8 @@ test("a hospital edits its profile, departments and map pin", async ({ page, req
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Log in" }).click();
 
-  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Hospital profile" }).click();
-  await expect(page.getByRole("heading", { name: "Hospital profile" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Hospital Profile" }).click();
+  await expect(page.getByRole("heading", { name: "Hospital Profile" })).toBeVisible();
   // It opens as a read-only profile (owner request 2026-11-24); Edit profile opens the form.
   const card = page.getByRole("region", { name: "Hospital", exact: true });
   await expect(card).toContainText(name);
@@ -25,7 +25,7 @@ test("a hospital edits its profile, departments and map pin", async ({ page, req
   await expect(page.getByRole("region", { name: "Contact" })).toContainText(email);
   await expect(page.getByLabel("Hospital name")).toHaveCount(0);
   await card.getByRole("button", { name: "Edit profile" }).click();
-  await expect(page.getByRole("heading", { name: "Edit hospital profile" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Edit Hospital Profile" })).toBeVisible();
   await expect(page.getByLabel("Hospital name")).toHaveValue(name);
   await expect(page.getByText(`${email} · to change it, contact support.`)).toBeVisible(); // the login email, read-only
 

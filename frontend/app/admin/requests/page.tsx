@@ -61,7 +61,7 @@ function Requests() {
 export default function AdminRequestsPage() {
   return (
     <RoleGuard role="admin">
-      <div className="mb-6"><PageHeader icon="chat" title="Appointment requests" subtitle="Requests to non-partner hospitals. Confirm only after checking with the hospital." /></div>
+      <div className="mb-6"><PageHeader icon="chat" title="Appointment Requests" subtitle="Requests to non-partner hospitals. Confirm only after checking with the hospital." /></div>
       <Requests />
     </RoleGuard>
   );

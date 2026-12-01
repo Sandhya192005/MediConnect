@@ -13,7 +13,7 @@ router.register("staff", StaffViewSet, basename="staff")
 urlpatterns = [
     path("overview/", OverviewView.as_view(), name="hospital-admin-overview"),
     path("patients/", PatientsView.as_view(), name="hospital-admin-patients"),
-    # Patient management (owner request 2026-11-21): add, open, edit; records upload and delete.
+    # Patient Management (owner request 2026-11-21): add, open, edit; records upload and delete.
     path("patients/add/", PatientAddView.as_view(), name="hospital-admin-patient-add"),
     path("patients/<str:patient_id>/", PatientManageView.as_view(), name="hospital-admin-patient"),
     path("patients/<str:patient_id>/records/", PatientRecordsView.as_view(), name="hospital-admin-patient-records"),

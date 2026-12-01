@@ -21,7 +21,7 @@ export default function Footer() {
           <ul className="mt-3 space-y-2 text-sm text-slate-600">
             <li><Link href="/doctors" className="hover:text-teal-700">Find hospitals or doctors</Link></li>
             <li><Link href="/doctors?near=1" className="hover:text-teal-700">Hospitals near me</Link></li>
-            <li><Link href="/patient/appointments" className="hover:text-teal-700">My appointments</Link></li>
+            <li><Link href="/patient/appointments" className="hover:text-teal-700">My Appointments</Link></li>
           </ul>
         </div>
         <div>

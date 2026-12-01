@@ -18,7 +18,7 @@ test("patient checks in, the doctor calls them in, and the patient is told it's 
   const doctorContext = await browser.newContext();
   const doctorPage = await doctorContext.newPage();
   await login(doctorPage, e2e().doctor.email);
-  await doctorPage.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Patient queue" }).click();
+  await doctorPage.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Patient Queue" }).click();
   const waiting = doctorPage.getByRole("region", { name: /^Waiting/ });
   await expect(waiting.getByText("Esha Patient")).toBeVisible();
   await doctorPage.getByRole("button", { name: /^Call next: token \d+$/ }).click();
@@ -36,6 +36,6 @@ test("patient checks in, the doctor calls them in, and the patient is told it's 
   await doctorContext.close();
 
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Patient dashboard" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Patient Dashboard" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Today's visit" })).toHaveCount(0);
 });

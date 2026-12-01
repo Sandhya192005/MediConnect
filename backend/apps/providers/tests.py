@@ -292,7 +292,7 @@ def test_one_place_for_each_fact_business_name_and_phone_live_on_the_profile(dja
     c = client_for(lab_user)
     # The account API refuses a second name or phone...
     r = c.patch("/api/auth/me/", {"phone": "99999 00000"}, format="json")
-    assert r.status_code == 400 and "Lab profile" in str(r.json())
+    assert r.status_code == 400 and "Lab Profile" in str(r.json())
     assert c.patch("/api/auth/me/", {"first_name": "Something else"}, format="json").status_code == 400
     # ...(sending the same values back is harmless)...
     assert c.patch("/api/auth/me/", {"first_name": lab_user.first_name}, format="json").status_code == 200
@@ -306,7 +306,7 @@ def test_one_place_for_each_fact_business_name_and_phone_live_on_the_profile(dja
     hu = User.objects.create_user("abc@x.com", "pw", role="hospital", first_name="ABC Hospital")
     HospitalAdmin.objects.create(user=hu, hospital=h)
     hc = client_for(hu)
-    assert "Hospital profile" in str(hc.patch("/api/auth/me/", {"phone": "1"}, format="json").json())
+    assert "Hospital Profile" in str(hc.patch("/api/auth/me/", {"phone": "1"}, format="json").json())
     hc.patch("/api/hospital-admin/profile/", {"phone": "044 2222 3333"}, format="json")
     hu.refresh_from_db()
     assert hu.phone == "044 2222 3333"
@@ -319,7 +319,7 @@ def test_one_place_for_each_fact_business_name_and_phone_live_on_the_profile(dja
 
 @pytest.mark.django_db
 def test_the_platform_admin_opens_a_connected_lab_and_pharmacy():
-    """Owner request 2026-11-30: Connected labs / Connected pharmacies, each with its own details page."""
+    """Owner request 2026-11-30: Connected Labs / Connected Pharmacies, each with its own details page."""
     from datetime import timedelta
 
     from django.contrib.gis.geos import Point
@@ -356,7 +356,7 @@ def test_the_platform_admin_opens_a_connected_lab_and_pharmacy():
     assert (d["kind"], d["work"]["medicines_stocked"], d["work"]["low_stock"], d["work"]["expiring_in_30_days"]) == ("pharmacy", 1, 1, 1)
     assert d["latitude"] is None  # no pin yet: never invented
 
-    # Lists can be filtered by kind (Connected labs / Connected pharmacies pages).
+    # Lists can be filtered by kind (Connected Labs / Connected Pharmacies pages).
     assert [x["name"] for x in admin.get("/api/platform/connected-providers/?kind=lab").json()] == ["City Diagnostics"]
     assert [x["name"] for x in admin.get("/api/platform/connected-providers/?kind=pharmacy").json()] == ["Lake Pharmacy"]
     # Only the platform admin; only connected ones.

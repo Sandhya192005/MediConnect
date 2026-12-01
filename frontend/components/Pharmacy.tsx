@@ -335,8 +335,8 @@ export function PharmacyShelvesPage() {
         {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
         {adding && <RackForm onClose={() => setAdding(false)} onSaved={(id) => { setAdding(false); setCurrent(id); loadRacks(); }} />}
 
-        <Panel title="Find a medicine on the shelves">
-          <input className="input rounded-xl py-2" placeholder="Type a brand or generic name, e.g. dolo or paracetamol" aria-label="Find a medicine"
+        <Panel title="Find a Medicine on the shelves">
+          <input className="input rounded-xl py-2" placeholder="Type a brand or generic name, e.g. dolo or paracetamol" aria-label="Find a Medicine"
                  value={q} onChange={(e) => setQ(e.target.value)} />
           {found.length > 0 && (
             <ul className="mt-3 divide-y divide-slate-100" aria-label="Found">

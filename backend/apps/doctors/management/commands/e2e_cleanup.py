@@ -29,7 +29,7 @@ class Command(BaseCommand):
         with transaction.atomic():
             users = User.objects.filter(
                 Q(email__startswith="e2e.", email__endswith="@mediconnect.dev")
-                # patients an E2E hospital created in Patient management (they may have no email)
+                # patients an E2E hospital created in Patient Management (they may have no email)
                 | Q(hospital_links__created_account=True, hospital_links__hospital__name__startswith="E2E ")
             ).distinct()
             n_users = users.count()

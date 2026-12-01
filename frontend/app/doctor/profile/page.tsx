@@ -10,7 +10,7 @@ import { useAuth } from "@/lib/auth";
 import type { Department, Doctor, Hospital } from "@/lib/types";
 
 /**
- * The doctor's "My profile" (owner requests 2026-11-21 and 2026-11-30): everything about the doctor in one place,
+ * The doctor's "My Profile" (owner requests 2026-11-21 and 2026-11-30): everything about the doctor in one place,
  * personal details (name, phone) and practice details. Opens read-only; "Edit profile" shows the form, and saving
  * goes back to the profile. The login email and password are on Settings, never here.
  */
@@ -33,7 +33,7 @@ export default function DoctorProfilePage() {
   return (
     <RoleGuard role="doctor">
       <div className="mb-6">
-        <h1 className="page-title">My profile</h1>
+        <h1 className="page-title">My Profile</h1>
         <p className="page-subtitle text-sm">{editing ? "Change your details, then save." : "What patients see on your page."}</p>
       </div>
       {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
