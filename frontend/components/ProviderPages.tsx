@@ -6,6 +6,7 @@ import type { PinPoint } from "./PinPicker";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { directionsUrl } from "@/lib/directions";
+import { greetingFor } from "@/lib/greeting";
 import {
   fmtDate,
   fmtRupees,
@@ -59,6 +60,7 @@ const PinPicker = dynamic(() => import("./PinPicker"), {
 
 export function ProviderDashboard({ kind }: { kind: ProviderKind }) {
   const w = WORDS[kind];
+  const { user } = useAuth();
   const [data, setData] = useState<ProviderOverview | null>(null);
   const [error, setError] = useState("");
 
@@ -68,7 +70,8 @@ export function ProviderDashboard({ kind }: { kind: ProviderKind }) {
   useEffect(load, [load]);
 
   return (
-    <DashboardShell role={kind} heading={`${cap(w.one)} Dashboard`} subtitle={`Run your ${w.one} on MediConnect.`} wave={false}>
+    // The same greeting and 👋 as every other role (owner request 2026-12-01): "Good morning, City Diagnostics! 👋".
+    <DashboardShell role={kind} heading={`${cap(w.one)} Dashboard`} greeting={greetingFor(user)} subtitle={`Run your ${w.one} on MediConnect.`}>
       {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
       <ConnectProvider kind={kind} onChange={load} />
       {data === null ? (
