@@ -38,7 +38,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       {/* Desktop sidebar */}
       <aside
         className={`fixed inset-y-0 left-0 z-30 hidden w-64 flex-col lg:flex ${
-          dark ? "bg-gradient-to-b from-[#0b3a78] to-[#00295c] text-white" : "border-r border-slate-200/80 bg-white"
+          dark ? "bg-gradient-to-b from-[#0b2a5c] to-[#041c42] text-white" : "border-r border-slate-200/80 bg-white"
         }`}
       >
         <Sidebar role={role} dark={dark} />
@@ -51,7 +51,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <div className="absolute inset-0 bg-slate-900/40" aria-hidden="true" onClick={() => setMenuOpen(false)} />
           <aside
             className={`relative flex h-full w-72 max-w-[85vw] flex-col shadow-xl ${
-              dark ? "bg-gradient-to-b from-[#0b3a78] to-[#00295c] text-white" : "bg-white"
+              dark ? "bg-gradient-to-b from-[#0b2a5c] to-[#041c42] text-white" : "bg-white"
             }`}
           >
             <button
@@ -162,7 +162,7 @@ function SidebarItem({ item, active, dark }: { item: NavItem; active: boolean; d
 
   const tone = active
     ? dark
-      ? "bg-[#dbe6f6] font-[650] text-[#00295c] shadow-sm"
+      ? "bg-[#dcefff] font-[650] text-[#082149] shadow-sm" // sky-tinted, from the reference image (2026-12-01)
       : "bg-teal-50 font-[650] text-teal-800"
     : dark
       ? "text-white/85 hover:bg-white/10 hover:text-white"

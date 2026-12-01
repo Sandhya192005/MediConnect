@@ -80,7 +80,7 @@ export default function RegisterPage() {
   const label = "block text-sm font-medium text-slate-700";
 
   return (
-    <AuthLayout title="Create an account" subtitle="Free for patients. Doctors and hospitals can join too.">
+    <AuthLayout title="Create an Account" subtitle="Free for patients. Doctors and hospitals can join too.">
       <form onSubmit={onSubmit} className="space-y-4">
         <div>
           <label className={label}>
