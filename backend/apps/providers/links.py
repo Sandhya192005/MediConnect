@@ -16,6 +16,10 @@ Lab or pharmacy account (IsProvider, its own business only):
   POST  /api/provider/hospital-links/ {hospital, message?}         ask a hospital
   POST  /api/provider/hospital-links/<id>/accept/ | decline/ | cancel/ | disconnect/
   GET   /api/provider/hospital-links/directory/?q=                 connected hospitals to ask
+
+The details of one connected link (phases 3-4), only while connected, each side its own link only:
+  GET   /api/hospital-admin/provider-links/<id>/report/     the hospital's view (no profit)
+  GET   /api/provider/hospital-links/<id>/report/           the pharmacy's or lab's view (with its profit)
 """
 
 from django.db import IntegrityError, transaction
@@ -24,7 +28,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from apps.accounts.permissions import IsHospitalAdmin, IsProvider
@@ -176,6 +180,23 @@ class _LinkViewSet(viewsets.ViewSet):
 
     def _one(self, request, link):
         return Response(link_data(self.links(request).get(pk=link.pk), self.side))
+
+    @action(detail=True)
+    def report(self, request, pk=None):
+        """One connected link's details: that hospital's patients at that pharmacy or lab, nothing else."""
+        link = self.links(request).filter(pk=pk).first()
+        if link is None:
+            raise NotFound()
+        if link.status != S.CONNECTED:
+            raise PermissionDenied("The details show only while you're connected.")
+        business_side = self.side == SIDE.PROVIDER
+        if link.provider.kind == Provider.Kind.PHARMACY:
+            from apps.pharmacy.hospital_report import report
+
+            data = report(link, for_pharmacy=business_side, request=request)
+        else:
+            raise NotFound("Lab details arrive in the next phase.")  # connections phase 4
+        return Response({"link": link_data(link, self.side), "kind": link.provider.kind, **data})
 
     @action(detail=True, methods=["post"])
     def accept(self, request, pk=None):

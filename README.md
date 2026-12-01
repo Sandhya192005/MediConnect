@@ -176,9 +176,16 @@ Owner request: a hospital connects with pharmacies (**Connect Pharmacy**) and la
 
 - [x] Phase 1 — Connections (below)
 - [x] Phase 2 — The hospital saved on prescriptions and test recommendations (below)
-- [ ] Phase 3 — Pharmacy report (pharmacy and hospital views)
+- [x] Phase 3 — Pharmacy report (pharmacy and hospital views) (below)
 - [ ] Phase 4 — Lab report (lab and hospital views)
 - [ ] Phase 5 — Chatbot, README, e2e and full runs
+
+#### Phase 3: the pharmacy report (2026-12-01)
+
+- Clicking a connected pharmacy (hospital, **Connect Pharmacy → View details**, `/admin/connect-pharmacy/<id>`) or a connected hospital (pharmacy, **Connected Hospitals → View details**, `/pharmacy/hospitals/<id>`) opens the details: medicine orders, patients, medicines sold, total sales, and each order with the patient (name, ID), medicines, the prescription (open / download) and the payment status (**Completed**, or Cancelled: pharmacy sales are paid at the counter).
+- Only sales filled against a prescription from that hospital or its doctors (`issued_by_hospital`, phase 2); sales without a prescription and other hospitals' prescriptions are never included. Only while connected (403 otherwise), each side its own links only (404).
+- **Profit only on the pharmacy's view**: price − the purchase price of the batch each unit came from (first to expire first), less discounts; units whose batch has no purchase price are left out and counted.
+- Code: `pharmacy/hospital_report.py`, `report/` on both link APIs (`providers/links.py`), `components/LinkReport.tsx`. Tests: `pharmacy/test_hospital_report.py` (what counts, the profit sum, the hospital never sees profit, connected-only, own links only), e2e `pharmacy-link-report.spec.ts`.
 
 #### Phase 2: the hospital saved on prescriptions and test recommendations (2026-12-01)
 

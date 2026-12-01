@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import { fmtDate } from "@/lib/types";
@@ -76,6 +77,9 @@ function Links({ side, kind }: { side: Side; kind: Kind }) {
   const connected = (links ?? []).filter((l) => l.status === "connected");
   const past = (links ?? []).filter((l) => !["pending", "connected"].includes(l.status));
   const what = side === "hospital" ? ONE[kind] : "hospital";
+  // A connected link opens its details (phase 3: pharmacies; labs follow in phase 4).
+  const details = (l: HospitalLink) => kind !== "pharmacy" ? undefined
+    : side === "hospital" ? `/admin/connect-pharmacy/${l.id}` : `/pharmacy/hospitals/${l.id}`;
 
   return (
     <div className="mt-6 space-y-6">
@@ -95,7 +99,7 @@ function Links({ side, kind }: { side: Side; kind: Kind }) {
                 <EmptyState icon={side === "hospital" ? (kind === "pharmacy" ? "pill" : "flask") : "hospital"} title={`No connected ${side === "hospital" ? MANY[kind] : "hospitals"} yet`}
                             text={`Find a ${what} and send a request, or accept one sent to you.`} />
               ) : (
-                <ul className="space-y-3">{connected.map((l) => <LinkRow key={l.id} link={l} who={other(l)} base={base} onChange={load} />)}</ul>
+                <ul className="space-y-3">{connected.map((l) => <LinkRow key={l.id} link={l} who={other(l)} base={base} onChange={load} href={details(l)} />)}</ul>
               )}
             </Panel>
             <FindPanel side={side} kind={kind} base={base} onSent={load} />
@@ -116,7 +120,7 @@ function Links({ side, kind }: { side: Side; kind: Kind }) {
   );
 }
 
-function LinkRow({ link, who, base, onChange }: { link: HospitalLink; who: Party; base: string; onChange: () => void }) {
+function LinkRow({ link, who, base, onChange, href }: { link: HospitalLink; who: Party; base: string; onChange: () => void; href?: string }) {
   const [mode, setMode] = useState<"" | "decline" | "disconnect">("");
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -146,7 +150,7 @@ function LinkRow({ link, who, base, onChange }: { link: HospitalLink; who: Party
       <div className="flex flex-wrap items-start gap-3">
         <IconTile icon="hospital" size="sm" />
         <div className="min-w-0 flex-1">
-          <p className="font-[650] text-[#00295c]">{who.name}</p>
+          {href ? <Link href={href} className="font-[650] text-[#00295c] hover:underline">{who.name}</Link> : <p className="font-[650] text-[#00295c]">{who.name}</p>}
           <p className="text-xs text-slate-500">{[who.address, who.city].filter(Boolean).join(", ")}{who.phone && ` · ${who.phone}`}</p>
           <p className="text-xs text-slate-400" data-testid="link-status">{when}</p>
           {link.message && <p className="mt-1 text-sm text-slate-600">&ldquo;{link.message}&rdquo;</p>}
@@ -162,6 +166,7 @@ function LinkRow({ link, who, base, onChange }: { link: HospitalLink; who: Party
               </>
             )}
             {link.can_cancel && <button onClick={() => run("cancel")} disabled={busy} className="btn-outline px-4 py-2 text-sm">Withdraw</button>}
+            {href && <Link href={href} className="btn-solid px-3 py-1.5 text-xs" aria-label={`View ${who.name}`}>View details</Link>}
             {link.can_disconnect && (
               <button onClick={() => setMode("disconnect")} className="btn border border-red-200 bg-white px-3 py-1.5 text-xs text-red-700 hover:bg-red-50">Disconnect</button>
             )}
