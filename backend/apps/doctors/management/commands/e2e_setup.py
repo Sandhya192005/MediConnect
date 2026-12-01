@@ -67,7 +67,7 @@ class Command(BaseCommand):
         HospitalAdmin.objects.update_or_create(user=admin_user, defaults={"hospital": partner})
         Hospital.objects.filter(pk=partner.pk).update(email=ADMIN_EMAIL)
         StaffMember.objects.filter(hospital=partner).delete()
-        # Patient management (2026-11-21): patients the test hospital created go, and its added-patient list is reset.
+        # Patient Management (2026-11-21): patients the test hospital created go, and its added-patient list is reset.
         User.objects.filter(hospital_links__created_account=True, hospital_links__hospital=partner).delete()
         HospitalPatient.objects.filter(hospital=partner).delete()
         PaymentSlip.objects.filter(hospital=partner).delete()  # payment slips (2026-11-21) start fresh too

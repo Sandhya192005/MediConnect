@@ -163,7 +163,7 @@ class AppointmentViewSet(
         appointment = no_show.undo_no_show(self.get_object(), request.user)
         return Response(self.get_serializer(appointment).data)
 
-    # ---- Patient queue (Step 3): see queue.py ----
+    # ---- Patient Queue (Step 3): see queue.py ----
 
     @action(detail=True, methods=["post"], url_path="check-in")
     def check_in(self, request, pk=None):

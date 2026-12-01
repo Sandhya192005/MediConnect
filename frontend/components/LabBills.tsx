@@ -1,0 +1,281 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { api, errorMessage } from "@/lib/api";
+import { fmtDate, fmtMoney, fmtRupees, PAYMENT_METHODS, type PaymentMethod, type PaymentSlip } from "@/lib/types";
+import { BarChart } from "./Charts";
+import { EmptyState, Panel, SkeletonRows, StatCard } from "./DashboardShell";
+import Icon from "./Icons";
+import PageHeader from "./PageHeader";
+import { SlipStatus } from "./PaymentSlipView";
+import RoleGuard from "./RoleGuard";
+
+/**
+ * Lab bills and the lab dashboard (owner request 2026-11-30, lab & pharmacy Step 5).
+ * Bills follow the hospital payment-slip rules and come back in the same shape, so the slip view prints them.
+ */
+
+export type LabBill = PaymentSlip & { order: number };
+type BillList = { totals: { pending: number; completed: number }; bills: LabBill[] };
+
+
+/* ---------- The lab's Bills page ---------- */
+
+type Tab = "pending" | "completed" | "cancelled" | "";
+
+export function LabBillsPage() {
+  const [tab, setTab] = useState<Tab>("pending");
+  const [q, setQ] = useState("");
+  const [data, setData] = useState<BillList | null>(null);
+  const [error, setError] = useState("");
+  const [open, setOpen] = useState<number | null>(null);
+
+  const load = useCallback(() => {
+    const p = new URLSearchParams({ ...(tab && { status: tab }), ...(q.trim() && { q: q.trim() }) });
+    api<BillList>(`/api/lab/bills/?${p}`).then(setData).catch((e) => setError(errorMessage(e)));
+  }, [tab, q]);
+  useEffect(() => {
+    const t = setTimeout(load, 250);
+    return () => clearTimeout(t);
+  }, [load]);
+
+  return (
+    <RoleGuard role="lab">
+      <PageHeader icon="rupee" title="Bills"
+                  subtitle="Bills for your test orders. Make one from an order on Test Orders; the patient sees it in My Payments." />
+      <div className="mt-6 space-y-6">
+        {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <StatCard icon="clock" tone="orange" label="Waiting to be paid" value={data ? fmtMoney(data.totals.pending) : "…"} detail="Pending bills (this list's filter)" />
+          <StatCard icon="check" tone="teal" label="Paid" value={data ? fmtMoney(data.totals.completed) : "…"} detail="Completed bills (this list's filter)" />
+        </div>
+        <Panel title={`Bills${data ? ` (${data.bills.length})` : ""}`}>
+          <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div role="group" aria-label="Show" className="inline-flex rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200">
+              {([["pending", "Pending"], ["completed", "Paid"], ["cancelled", "Cancelled"], ["", "All"]] as [Tab, string][]).map(([v, label]) => (
+                <button key={label} onClick={() => setTab(v)} aria-pressed={tab === v}
+                        className={`rounded-lg px-3 py-1.5 text-sm ${tab === v ? "bg-teal-600 font-[650] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <input className="input flex-1 rounded-xl py-2" placeholder="Search by bill number, patient name or patient ID" aria-label="Search bills"
+                   value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+          {data === null ? <SkeletonRows rows={3} /> : data.bills.length === 0 ? (
+            <EmptyState icon="rupee" title={q ? "No bills match" : "No bills here"} text='Open an order on Test Orders and press "Make bill".' />
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {data.bills.map((b) => (
+                <li key={b.id} aria-label={`Bill ${b.number}`} className="py-3 first:pt-0 last:pb-0">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="flex flex-wrap items-center gap-2 text-sm font-[650] text-[#00295c]">
+                        {b.patient.name} <span className="font-mono text-xs font-normal text-slate-500">{b.patient.patient_id}</span> <SlipStatus s={b} />
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        <span className="font-mono">{b.number}</span> · {fmtDate(b.issued_on)} · {b.items.map((i) => i.description).join(", ")}
+                        {b.status === "completed" && b.paid_on && ` · paid ${fmtDate(b.paid_on)} by ${b.method_label}`}
+                      </p>
+                    </div>
+                    <span className="text-sm font-bold tabular-nums text-[#00295c]">{fmtMoney(b.total)}</span>
+                    <button onClick={() => setOpen(open === b.id ? null : b.id)} aria-expanded={open === b.id} className="btn-outline px-3 py-1.5 text-xs">
+                      {open === b.id ? "Close" : b.status === "pending" ? "Edit / mark paid" : "Manage"}
+                    </button>
+                    <Link href={`/lab/bills/${b.id}`} className="btn-outline px-3 py-1.5 text-xs" aria-label={`Print bill ${b.number}`}>
+                      <Icon name="file" className="h-3.5 w-3.5" /> Print
+                    </Link>
+                  </div>
+                  {open === b.id && <BillEditor bill={b} onChange={() => { load(); }} />}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
+    </RoleGuard>
+  );
+}
+
+function BillEditor({ bill, onChange }: { bill: LabBill; onChange: () => void }) {
+  const [items, setItems] = useState(bill.items.map((i) => ({ description: i.description, quantity: i.quantity, unit_price: String(i.unit_price) })));
+  const [discount, setDiscount] = useState(String(bill.discount));
+  const [notes, setNotes] = useState(bill.notes);
+  const [method, setMethod] = useState<PaymentMethod>("cash");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const pending = bill.status === "pending";
+  const subtotal = items.reduce((s, i) => s + (Number(i.unit_price) || 0) * (Number(i.quantity) || 0), 0);
+
+  async function run(path: string, method_: "POST" | "PATCH", body: object) {
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/api/lab/bills/${bill.id}/${path}`, { method: method_, body: JSON.stringify(body) });
+      onChange();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-3 space-y-3 rounded-xl bg-slate-50 p-4">
+      {pending ? (
+        <>
+          {items.map((it, n) => (
+            <div key={n} className="grid grid-cols-[1fr_4rem_6rem_auto] gap-2">
+              <input className="input py-2" aria-label={`Line ${n + 1}`} maxLength={150} value={it.description}
+                     onChange={(e) => setItems(items.map((x, k) => (k === n ? { ...x, description: e.target.value } : x)))} />
+              <input className="input py-2" aria-label={`Line ${n + 1} quantity`} type="number" min={1} max={999} value={it.quantity}
+                     onChange={(e) => setItems(items.map((x, k) => (k === n ? { ...x, quantity: Number(e.target.value) } : x)))} />
+              <input className="input py-2" aria-label={`Line ${n + 1} price`} type="number" min={0} step="0.01" value={it.unit_price}
+                     onChange={(e) => setItems(items.map((x, k) => (k === n ? { ...x, unit_price: e.target.value } : x)))} />
+              <button type="button" onClick={() => setItems(items.filter((_, k) => k !== n))} disabled={items.length === 1}
+                      className="btn-ghost px-2 text-xs text-red-700" aria-label={`Remove line ${n + 1}`}>Remove</button>
+            </div>
+          ))}
+          <button type="button" onClick={() => setItems([...items, { description: "Home Collection", quantity: 1, unit_price: "0" }])}
+                  className="btn-outline px-3 py-1.5 text-xs">+ Add a line</button>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="block text-sm font-medium text-slate-700">
+              Discount (₹)
+              <input className="input mt-1 py-2" type="number" min={0} step="0.01" value={discount} onChange={(e) => setDiscount(e.target.value)} />
+            </label>
+            <label className="block text-sm font-medium text-slate-700">
+              Note <span className="font-normal text-slate-400">(optional, on the bill)</span>
+              <input className="input mt-1 py-2" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
+            </label>
+          </div>
+          <p className="text-sm text-slate-600">Total: <span className="font-[650] text-[#00295c]">{fmtMoney(Math.max(0, subtotal - (Number(discount) || 0)))}</span></p>
+          <div className="flex flex-wrap items-end gap-2">
+            <button disabled={busy} onClick={() => run("", "PATCH", { items, discount: discount || 0, notes })} className="btn-outline px-4 py-2 text-sm">Save changes</button>
+            <label className="block text-sm font-medium text-slate-700">
+              Paid by
+              <select className="input mt-1 py-2" value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
+                {PAYMENT_METHODS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+              </select>
+            </label>
+            <button disabled={busy} onClick={() => run("complete/", "POST", { method })} className="btn-solid px-4 py-2 text-sm">
+              <Icon name="check" className="h-4 w-4" /> Mark as paid
+            </button>
+            <button disabled={busy} onClick={() => window.confirm(`Cancel bill ${bill.number}?`) && run("cancel/", "POST", { reason })}
+                    className="btn border border-red-200 bg-white px-4 py-2 text-sm text-red-700 hover:bg-red-50">Cancel bill</button>
+          </div>
+        </>
+      ) : bill.status === "completed" ? (
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input className="input flex-1 py-2" maxLength={300} aria-label="Reason for setting it back to pending"
+                 placeholder="Why it's no longer paid (shown on the bill)" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <button disabled={busy || !reason.trim()} onClick={() => run("reopen/", "POST", { reason })} className="btn-outline px-4 py-2 text-sm">
+            Set back to pending
+          </button>
+        </div>
+      ) : (
+        <p className="text-sm text-slate-600">Cancelled{bill.cancel_reason && `: ${bill.cancel_reason}`}. Make a new bill from the order if needed.</p>
+      )}
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+    </div>
+  );
+}
+
+/* ---------- Dashboard blocks ---------- */
+
+type LabDashboard = {
+  today: { orders: number; samples: number; reports: number; home_visits: number };
+  open: { ordered: number; sample_collected: number; processing: number };
+  avg_report_hours: number | null;
+  reports_counted: number;
+  money: { paid_this_month: number; pending: number; unbilled_orders: number };
+  daily_reports: { labels: string[]; values: number[] };
+  top_tests: { name: string; count: number }[];
+};
+
+/** The lab's working numbers, all from its own rows (never invented). */
+export function LabDashboardBlocks() {
+  const [d, setD] = useState<LabDashboard | null>(null);
+  useEffect(() => {
+    api<LabDashboard>("/api/lab/dashboard/").then(setD).catch(() => setD(null));
+  }, []);
+  if (!d) return <SkeletonRows rows={3} />;
+  const open = d.open.ordered + d.open.sample_collected + d.open.processing;
+  return (
+    <>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard icon="flask" tone="orange" label="Orders to do" value={open}
+                  detail={`${d.open.ordered} waiting for a sample · ${d.open.sample_collected + d.open.processing} in the lab`}
+                  link={{ href: "/lab/orders", label: "Open test orders" }} />
+        <StatCard icon="activity" tone="blue" label="Today" value={`${d.today.samples} samples`}
+                  detail={`${d.today.reports} reports ready · ${d.today.orders} new orders`} />
+        <StatCard icon="pin" tone="teal" label="Home visits today" value={d.today.home_visits} link={{ href: "/lab/home", label: "See home visits" }} />
+        <StatCard icon="clock" tone="indigo" label="Average time to report"
+                  value={d.avg_report_hours === null ? "—" : d.avg_report_hours < 1 ? "Under 1 h" : d.avg_report_hours < 48 ? `${d.avg_report_hours} h` : `${(d.avg_report_hours / 24).toFixed(1)} days`}
+                  detail={d.reports_counted ? `From sample to report, last 30 days (${d.reports_counted} reports)` : "No reports in the last 30 days"} />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <StatCard icon="rupee" tone="teal" label="Paid this month" value={fmtMoney(d.money.paid_this_month)} link={{ href: "/lab/bills", label: "Open bills" }} />
+        <StatCard icon="rupee" tone="orange" label="Waiting to be paid" value={fmtMoney(d.money.pending)} detail="Pending bills" />
+        <StatCard icon="file" tone="rose" label="Reports not billed yet" value={d.money.unbilled_orders} detail="Finished orders without a bill" />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <Panel title="Reports ready per day (last 14 days)">
+          {d.daily_reports.values.every((v) => v === 0) ? (
+            <EmptyState icon="activity" title="No reports in the last 14 days" />
+          ) : (
+            <BarChart labels={d.daily_reports.labels} series={{ label: "Reports", values: d.daily_reports.values }} ariaLabel="Reports ready per day, last 14 days" />
+          )}
+        </Panel>
+        <Panel title="Most ordered tests this month">
+          {d.top_tests.length === 0 ? <EmptyState icon="flask" title="No orders this month" /> : (
+            <ol className="space-y-2">
+              {d.top_tests.map((t, n) => (
+                <li key={t.name} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2 text-sm">
+                  <span className="truncate text-[#00295c]">{n + 1}. {t.name}</span>
+                  <span className="font-[650] text-[#00295c]">{t.count}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Panel>
+      </div>
+    </>
+  );
+}
+
+/* ---------- The patient's lab bills (on My Payments) ---------- */
+
+export function PatientLabBills() {
+  const [data, setData] = useState<BillList | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    api<BillList>("/api/labs/bills/").then(setData).catch((e) => setError(errorMessage(e)));
+  }, []);
+  return (
+    <Panel title={`Lab bills${data ? ` (${data.bills.length})` : ""}`}>
+      {error && <p role="alert" className="mb-3 text-sm text-red-600">{error}</p>}
+      {data === null ? <SkeletonRows rows={2} /> : data.bills.length === 0 ? (
+        <EmptyState icon="flask" title="No lab bills yet" text="When a lab bills you for tests, the bill appears here." />
+      ) : (
+        <ul className="divide-y divide-slate-100">
+          {data.bills.map((b) => (
+            <li key={b.id} aria-label={`Lab bill ${b.number}`} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-center gap-2 text-sm font-[650] text-[#00295c]">{b.hospital.name} <SlipStatus s={b} /></p>
+                <p className="text-xs text-slate-500">
+                  <span className="font-mono">{b.number}</span> · {fmtDate(b.issued_on)} · {b.items.map((i) => i.description).join(", ")}
+                </p>
+              </div>
+              <span className="text-sm font-bold tabular-nums text-[#00295c]">{fmtRupees(b.total)}</span>
+              <Link href={`/patient/payments/lab/${b.id}`} className="btn-outline px-3 py-1.5 text-xs" aria-label={`Open lab bill ${b.number}`}>
+                <Icon name="file" className="h-3.5 w-3.5" /> Bill
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}

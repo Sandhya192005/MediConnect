@@ -25,6 +25,8 @@ type Props = {
   selectedId?: number | null;
   onSelect?: (id: number) => void;
   height?: number;
+  /** The popup's "View hospital" link; null hides it (e.g. pharmacies on the medicine finder, Step 9). */
+  viewHref?: ((id: number) => string) | null;
 };
 
 /** Zooms/pans the map so every marker (and the user) is visible. */
@@ -54,7 +56,8 @@ function FocusSelected({ pin, markers }: { pin: Pin | undefined; markers: Mutabl
   return null;
 }
 
-export default function HospitalMap({ hospitals, user, radiusKm, selectedId, onSelect, height = 420 }: Props) {
+export default function HospitalMap({ hospitals, user, radiusKm, selectedId, onSelect, height = 420,
+                                      viewHref = (id) => `/hospitals/${id}` }: Props) {
   const markers = useRef<Record<number, LeafletCircleMarker | null>>({});
   const pinned = hospitals.filter((h) => h.latitude != null && h.longitude != null);
   const points: [number, number][] = pinned.map((h) => [h.latitude!, h.longitude!]);
@@ -118,9 +121,8 @@ export default function HospitalMap({ hospitals, user, radiusKm, selectedId, onS
                 </>
               )}
               <br />
-              <a href={`/hospitals/${h.id}`}>View hospital →</a>
+              {viewHref && <><a href={viewHref(h.id)}>View hospital →</a>{" · "}</>}
               {/* Directions on the map too (owner request 2026-11-24), the same link as on appointments. */}
-              {" · "}
               <a href={directionsUrl(h.name, h)} target="_blank" rel="noopener noreferrer">Get directions ↗</a>
             </Popup>
           </CircleMarker>

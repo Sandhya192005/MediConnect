@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en" data-type="software" data-radius="round" data-ground="sand" data-buttons="pill" data-motion>
+<html lang="en" data-type="software" data-radius="round" data-ground="sky" data-buttons="pill" data-motion>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>MediConnect: hospital booking in Chennai</title>
-<meta name="description" content="Book a specialist at a MediConnect partner hospital in Chennai, find every other hospital near you, and get reminders 24 hours and 1 hour before. Free for patients.">
+<title>MediConnect: hospitals, labs and pharmacies in Chennai</title>
+<meta name="description" content="Book a specialist at a MediConnect partner hospital in Chennai, get lab reports in your records, and find which pharmacy near you has your medicine. Free for patients.">
 <meta name="site-kind" content="software">
 <meta name="page-type" content="software">
 <link rel="icon" href="/icon.png">
@@ -17,16 +17,16 @@
 <link rel="stylesheet" href="/home/assets/backgrounds/backgrounds.css">
 <link rel="stylesheet" href="/home/assets/layout/layout.css">
 <link rel="stylesheet" href="/home/assets/icons/icon.css">
-<!-- start.mjs brand --page software --bg #f3f6fb --surface #dbe3ef --ink #00295c --muted #3b4f6e --accent #1f4f9e --type funnel --radius round
-     (MediConnect's new logo, 2026-11-19: logo navy #00295c as ink, a brand blue made from it as the accent).
-     One change by hand: the inverse ground is the deepest shade of the logo navy, so --g-dark stays
-     at lightness 0.05 or less (backgrounds.md). -->
+<!-- start.mjs brand --page software --bg #f3f6fb --surface #e5eeff --ink #082149 --muted #3b4f6e --accent #183c78 --type funnel --radius round
+     (the owner's login reference image, 2026-12-01: deep navy #082149 as ink and the dark ground, link blue
+     #183c78 as the accent, the light wave #e5eeff as the surface; the sky blue #a4d6f9 marks words on navy only).
+     Kept as printed. Owner's choice: the dark ground is the reference's navy, lighter than backgrounds.md's 0.05. -->
 <style>
 :root {
-  --p-bg: #f3f6fb; --p-surface: #dbe3ef; --p-ink: #00295c; --p-muted: #3b4f6e;
-  --p-accent: #1f4f9e; --p-accent-ink: #f3f6fb; --p-action: #1f4f9e; --p-action-ink: #f3f6fb;
-  --p-inv-bg: #020b1a; --p-inv-surface: #0b1d38; --p-inv-ink: #f3f6fb; --p-inv-muted: #92a4be;
-  --p-inv-accent: #f3f6fb; --p-inv-accent-ink: #00295c; --p-inv-action: #f3f6fb; --p-inv-action-ink: #00295c;
+  --p-bg: #f3f6fb; --p-surface: #e5eeff; --p-ink: #082149; --p-muted: #3b4f6e;
+  --p-accent: #183c78; --p-accent-ink: #f3f6fb; --p-action: #183c78; --p-action-ink: #f3f6fb;
+  --p-inv-bg: #082149; --p-inv-surface: #172e55; --p-inv-ink: #f3f6fb; --p-inv-muted: #929fb5;
+  --p-inv-accent: #f3f6fb; --p-inv-accent-ink: #082149; --p-inv-action: #f3f6fb; --p-inv-action-ink: #082149;
   --font-display: "Funnel Display", system-ui, sans-serif;
   --font-text: "Funnel Sans", system-ui, sans-serif;
   --font-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
@@ -54,31 +54,66 @@
   /* the logo in the bar and the footer: the client's own mark (its file has an off-white ground) */
   .nav__logo img { width: 32px; height: 32px; }
 
-  /* hero window: the assistant's exchange (the centred hero's window, light) */
-  .d-win { background: #fff; color: #00295c; border-radius: 12px; overflow: hidden; font: 400 14px/1.4 var(--font-text); box-shadow: 0 0 0 1px rgb(0 41 92 / .1), 0 30px 70px -30px rgb(0 41 92 / .35); }
-  .d-win__bar { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; border-bottom: 1px solid rgb(0 41 92 / .08); font-size: 13px; color: #3b4f6e; }
-  .d-win__bar b { color: #00295c; font-weight: 500; } .d-win__bar .sp { flex: 1; }
-  .d-win__dots { display: flex; gap: 6px; } .d-win__dots i { width: 10px; height: 10px; border-radius: 50%; background: #dbe3ef; }
-  .d-win__body { display: grid; grid-template-columns: 250px 1fr; min-height: 420px; }
-  .slots { border-right: 1px solid rgb(0 41 92 / .08); padding: 10px; display: grid; align-content: start; gap: 2px; }
-  .slots .q { height: 34px; margin-bottom: 6px; border-radius: 9px; background: #eef3fb; display: flex; align-items: center; padding: 0 10px; color: #3b4f6e; font-size: 13px; }
-  .slots .t { display: grid; grid-template-columns: 30px 1fr auto; gap: 1px 10px; padding: 9px 8px; border-radius: 9px; font-size: 13px; }
-  .slots .t.is-on { background: #eef3fb; }
-  .slots .t i { grid-row: 1 / span 2; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font: 500 13px/1 var(--font-text); font-style: normal; color: #00295c; }
-  .slots .t b { font-weight: 500; color: #00295c; } .slots .t time { color: #3b4f6e; font-size: 13px; }
-  .slots .t span { grid-column: 2 / -1; color: #3b4f6e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .convo { display: grid; min-width: 0; align-content: start; }
-  .d-chat { display: grid; gap: 8px; align-content: start; padding: 14px 18px; font-size: 14px; }
-  .d-msg { max-width: 86%; padding: 10px 14px; border-radius: 16px; line-height: 1.45; }
-  .d-msg--me { justify-self: end; background: #00295c; color: #fff; border-bottom-right-radius: 6px; }
-  .d-msg--bot { background: #eef3fb; color: #00295c; border-bottom-left-radius: 6px; }
-  .d-msg small { display: inline; margin: 0 0 0 8px; font-size: 13px; color: #3b4f6e; white-space: nowrap; }
-  .d-tool { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #3b4f6e; }
-  .d-tool::before { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #1f4f9e; border-right-color: transparent; }
-  .acts { display: flex; gap: 8px; } .acts span { height: 30px; padding: 0 12px; border-radius: 99px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 500; background: var(--action); color: var(--action-ink, #fff); }
-  .acts span + span { background: #e0e5ec; color: #00295c; }
-  @media (max-width: 1023px) { .d-win__body { grid-template-columns: 1fr; } .slots { display: none; } }
-  @media (max-width: 639px) { .d-chat { font-size: 13px; padding: 12px 14px; } .d-win__bar .sp ~ span { display: none; } }
+  /* hero (dealt collage) on the reference's navy: the sky blue marks one phrase of the h1 */
+  .hero .sky { color: #a4d6f9; }
+  .hero__proof { font-size: var(--t-small); color: #c9d8ee; }
+  .hero .btn-row { align-items: center; column-gap: var(--s-6); }
+  /* the art frame's lit ground: the effect (gradient-mesh) in the reference's navy and sky */
+  .hero__art > .ly-piece--note { left: var(--s-6); bottom: var(--s-6); width: 300px; z-index: 2; }
+  @media (max-width: 1023px) { .hero__art > .ly-piece--note { left: var(--s-4); bottom: var(--s-4); width: 270px; } }
+
+  /* the window: MediConnect's Book Appointment page (light, like every UI on a lit ground) */
+  .d-win { background: #fff; color: #082149; border-radius: 14px; overflow: hidden; font: 400 14px/1.4 var(--font-text);
+    box-shadow: 0 0 0 1px rgb(8 33 73 / .1), 0 30px 70px -30px rgb(0 0 0 / .55); }
+  .d-win__bar { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; border-bottom: 1px solid rgb(8 33 73 / .08); font-size: 13px; color: #3b4f6e; }
+  .d-win__bar b { color: #082149; font-weight: 500; }
+  .d-win__dots { display: flex; gap: 6px; } .d-win__dots i { width: 10px; height: 10px; border-radius: 50%; background: #d6deeb; }
+  .d-win__body { display: grid; grid-template-columns: 172px 1fr; min-height: 460px; }
+  .d-side { padding: 14px 10px; border-right: 1px solid rgb(8 33 73 / .08); display: grid; align-content: start; gap: 2px; font-size: 13px; color: #3b4f6e; background: #f6f9fe; }
+  .d-side > span { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 8px; white-space: nowrap; }
+  .d-side > span.is-on { background: #0a2250; color: #fff; font-weight: 500; }
+  .d-side > span i { width: 14px; height: 14px; border-radius: 4px; background: currentColor; opacity: .3; flex: none; }
+  .d-side > span.is-on i { opacity: .6; }
+  .d-main { padding: 16px 18px; display: grid; align-content: start; gap: 12px; min-width: 0; }
+  .d-main__head { display: flex; align-items: center; gap: 12px; }
+  .d-main__head h4 { font: 500 16px/1.2 var(--font-text); letter-spacing: -0.01em; margin: 0; color: #082149; }
+  .d-tabs { display: flex; gap: 4px; font-size: 13px; } .d-tabs span { padding: 4px 10px; border-radius: 99px; color: #3b4f6e; white-space: nowrap; }
+  .d-tabs span.is-on { background: #e5eeff; color: #082149; font-weight: 500; }
+  .d-rows { display: grid; border-top: 1px solid rgb(8 33 73 / .08); }
+  .d-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) 56px 108px; align-items: center; gap: 12px; padding: 9px 2px; border-bottom: 1px solid rgb(8 33 73 / .08); font-size: 13px; }
+  .d-thumb { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font: 500 13px/1 var(--font-text); color: #183c78; box-shadow: inset 0 0 0 1.5px #c9d8ee; }
+  .d-row b { display: block; font-weight: 500; color: #082149; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .d-row small { display: block; color: #3b4f6e; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .d-row .num { text-align: right; font-variant-numeric: tabular-nums; color: #3b4f6e; }
+  .d-chip { justify-self: end; display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 99px; font-size: 13px; font-weight: 500; background: #e7f4ec; color: #17673f; white-space: nowrap; }
+  .d-chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .d-chip--low { background: #fdf0dc; color: #8a5300; }
+  .d-chip--out { background: #eef1f6; color: #3b4f6e; }
+  .ly-piece--main .d-main { padding-right: var(--ly-cut-room); }
+  .d-card { background: #fff; color: #082149; border-radius: 14px; padding: 14px 16px; font: 400 14px/1.4 var(--font-text); box-shadow: 0 0 0 1px rgb(8 33 73 / .08), 0 18px 40px -18px rgb(0 0 0 / .5); }
+  .d-card h5 { margin: 0; font: 500 14px/1.3 var(--font-text); }
+  .d-card__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+  .d-note__line { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 13px; color: #3b4f6e; border-top: 1px solid rgb(8 33 73 / .07); }
+  .d-note__line:first-of-type { border-top: 0; }
+  .d-note__line i { width: 18px; height: 18px; border-radius: 50%; flex: none; display: grid; place-items: center; background: #e7f4ec; color: #17673f; font-style: normal; font-size: 13px; font-weight: 700; }
+  .d-note__line b { font-weight: 500; color: #082149; }
+  @media (max-width: 1279px) { .d-win__body { grid-template-columns: 1fr; } .d-side { display: none; } }
+  @media (max-width: 639px) { .d-row { grid-template-columns: 36px minmax(0, 1fr) 108px; } .d-row .num { display: none; } }
+
+  /* lab tests and medicines: three cards, the third a photograph from the owner's reference image */
+  #care .panel { --p-h: 400px; }
+  /* the lit ground of the two UI panels: the reference's light blues with one soft light (no effect: one effect id in two sections at most) */
+  #care .panel:not(:has(> img)) { background: radial-gradient(80% 70% at 20% 0%, #f3f8ff, transparent 70%), radial-gradient(60% 60% at 100% 100%, #a9c3e6, transparent 70%), #d6e2f3; }
+  @media (max-height: 820px) and (min-width: 1024px) { #care .panel { --p-h: 250px; } }
+  #care .panel > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 40% 60%; max-width: none; }
+  #care .grid > .card { grid-column: 1 / -1; }
+  @media (min-width: 1024px) { #care .grid > .card { grid-column: auto / span 4; } }
+  @media (min-width: 640px) and (max-width: 1023px) {
+    #care .grid > .card { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-auto-rows: min-content; column-gap: var(--s-6); align-content: start; }
+    #care .grid > .card > :not(.panel) { grid-column: 1; }
+    #care .grid > .card > .panel { grid-column: 2; grid-row: 1 / span 4; --p-h: clamp(180px, (100svh - 380px) / 3, 280px); margin-top: 0; }
+  }
+  @media (max-width: 639px) { #care { --h: 2; } #care .panel { --p-h: 270px; } }
 
   /* app-frame: the bookings list beside the doctor's calendar (sections-library.md, app-frame) */
   .app.ui { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); margin-top: var(--s-7); background: var(--u-bg); border: 1px solid var(--u-border); border-radius: var(--u-r); box-shadow: var(--u-shadow); }
@@ -122,8 +157,6 @@
   /* features on a tablet: each card across the row, two a screen */
   @media (min-width: 640px) and (max-width: 1023px) { #features .grid > .card { grid-column: 1 / -1; } }
 
-  /* the hero window is lower under 1280: the reply and its two actions stay clear of its foot */
-  @media (max-width: 1279px) { .d-tool { display: none; } }
 
   /* backgrounds.css still spaces its soft grounds by an older rule (a min-height of its own and centred words);
      here they keep the system's screen height and top alignment, as layout-v4.md asks */
@@ -144,20 +177,21 @@
 </style>
 </head>
 <body>
-<!-- type: software (a booking app for patients in Chennai; site-kind software)
-     deal: hero centred; nav nav-centre (nav-cards dealt, re-dealt: no photographs for its picture cards);
-     close close-type; footer footer-columns; rhythm dark-band; buttons pill; mark: the client's logo;
-     type funnel; palette: the client's colours (start.mjs brand); radius round; lit ground sand;
-     effect gradient-mesh in the hero window; card ground painterly-landscape (features, one seed a panel);
+<!-- type: software (hospital booking, lab tests and a medicine finder for patients in Chennai; site-kind software)
+     deal (2026-12-01, redesign after the owner's login reference image): hero collage (dealt; on the reference's
+     navy, a dark hero: tech only); nav nav-centre; close close-type; footer footer-columns; rhythm dark-band;
+     buttons pill; mark: the client's logo; type funnel; palette: the client's colours (start.mjs brand, from the
+     reference image); radius round; lit ground sky (the reference's blues; was sand).
+     effect gradient-mesh in the hero's art frame (navy and sky); card ground painterly-landscape (features, in blues).
      CSS grounds bg-halo (features), bg-dots (faq); no big scene.
-     moments: iris-opens on the requests band (#requests); no hero moment (the hero holds the effect).
-     screens: hero 1, app 1, features 1, requests 1, steps 1, faq 1, footer.closing 1. -->
+     moments: iris-opens on the requests band (#requests); the hero's small card loops (the collage's loop).
+     photographs: one, the stethoscope from the owner's reference image (#care).
+     screens: hero 1, app 1, care 1, features 2, requests 1, steps 1, faq 1, footer.closing 1. -->
 
 <header class="nav nav--centre">
   <div class="wrap nav__bar">
     <a class="nav__logo" href="#top"><img src="/logo-mark-clear.png" alt="" width="32" height="32">MediConnect</a>
     <nav class="nav__links" aria-label="Main">
-      <div class="nav__item"><a class="nav__link" href="#app">Booking</a></div>
       <div class="nav__item">
         <a class="nav__link" href="#features">Hospitals <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
         <div class="nav__menu">
@@ -175,13 +209,13 @@
           </div>
         </div>
       </div>
+      <div class="nav__item"><a class="nav__link" href="#care">Labs &amp; medicines</a></div>
       <div class="nav__item"><a class="nav__link" href="#requests">Requests</a></div>
-      <div class="nav__item"><a class="nav__link" href="#steps">Steps</a></div>
       <div class="nav__item"><a class="nav__link" href="#faq">Questions</a></div>
     </nav>
     <div class="nav__actions">
       <a class="nav__link" href="/login">Log in</a>
-      <a class="btn btn--secondary" href="/register">Sign up</a>
+      <a class="nav__link" href="/register">Sign up</a>
       <a class="btn btn--primary" href="/doctors">Book an appointment</a>
     </div>
     <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
@@ -189,35 +223,41 @@
 </header>
 
 <main id="top">
-  <section class="hero hero--centred" aria-labelledby="hero-h">
-    <div class="wrap"><div class="hero-text">
-      <div class="hero__c">
-        <a class="pill" href="#features"><span>New</span><span class="muted">Doctors read from hospital websites</span></a>
-        <h1 id="hero-h">Hospital booking in Chennai</h1>
-        <p class="hero__lead">Pick a specialist and a free slot at a partner hospital. Reminders arrive 24 hours and 1 hour before.</p>
-        <div class="btn-row"><a class="btn btn--primary" href="/doctors">Book an appointment</a><a class="btn btn--secondary" href="#app">See your bookings</a></div>
+  <section class="hero hero--collage ground-inverse" aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text grid hero__grid">
+      <div class="hero__text span-5">
+        <h1 id="hero-h">Hospitals, labs and pharmacies <span class="sky">in Chennai</span></h1>
+        <p class="hero__lead">Book a specialist at a partner hospital, get lab reports straight into your records, and see which pharmacy near you has your medicine.</p>
+        <div class="btn-row"><a class="btn btn--primary" href="/doctors">Book an appointment</a><a class="link" href="/register">Create a free account</a></div>
+        <p class="hero__proof">Free for patients. Reminders 24 hours and 1 hour before every visit.</p>
       </div>
-      <div class="hero__window" data-fx="gradient-mesh" data-fx-seed="7" data-fx-palette='{"bg":"#d6e2f3","surface":"#e8eef8","ink":"#00295c","muted":"#3b4f6e","accent":"#1f4f9e"}' role="img" aria-label="The MediConnect assistant offering a free slot with a cardiologist tomorrow at 10:00">
-        <div class="ly-piece d-win" aria-hidden="true">
-          <div class="d-win__bar"><span class="d-win__dots"><i></i><i></i><i></i></span><span><b>Assistant</b> · Heart doctor, tomorrow</span><span class="sp"></span><span>3 partner hospitals</span></div>
+      <div class="hero__art span-6 start-7" data-visual data-fx="gradient-mesh" data-fx-seed="7" data-fx-palette='{"bg":"#0a2250","surface":"#183c78","ink":"#082149","muted":"#3b67a8","accent":"#a4d6f9"}' role="img" aria-label="MediConnect's Book Appointment page with free cardiology slots near Anna Nagar, and a booking with Dr. Anita Rao confirmed">
+        <div class="ly-piece ly-piece--main d-win" aria-hidden="true">
+          <div class="d-win__bar"><span class="d-win__dots"><i></i><i></i><i></i></span><span><b>MediConnect</b> · Book Appointment</span></div>
           <div class="d-win__body">
-            <div class="slots">
-              <div class="q">Search doctors or hospitals</div>
-              <div class="t is-on"><i style="background:#dbe6f6">AR</i><b>Dr. Anita Rao</b><time>10:00</time><span>Cardiologist · MediConnect City Hospital</span></div>
-              <div class="t"><i style="background:#dbe3ef">RD</i><b>Dr. Rohan Das</b><time>11:30</time><span>Interventional cardiologist · Harbour Care</span></div>
-              <div class="t"><i style="background:#e9e0d2">VI</i><b>Dr. Vikram Iyer</b><time>14:00</time><span>General physician · MediConnect City Hospital</span></div>
-              <div class="t"><i style="background:#cdd6c6">MN</i><b>Dr. Meera Nair</b><time>16:30</time><span>Dermatologist · Lakeside Multispeciality</span></div>
-              <div class="t"><i style="background:#d6e0e9">AM</i><b>Dr. Arjun Menon</b><time>17:00</time><span>Orthopedic surgeon · Lakeside Multispeciality</span></div>
+            <div class="d-side">
+              <span><i></i>Dashboard</span><span class="is-on"><i></i>Book Appointment</span><span><i></i>My Appointments</span>
+              <span><i></i>My Medical Records</span><span><i></i>Lab Tests</span><span><i></i>Find a Medicine</span><span><i></i>My Payments</span>
             </div>
-            <div class="convo">
-              <div class="d-chat" data-ly-steps="900">
-                <div class="d-msg d-msg--me">I need a heart doctor near Anna Salai tomorrow morning</div>
-                <div class="d-tool" data-step>Checking free slots at 3 partner hospitals</div>
-                <div class="d-msg d-msg--bot" data-step>Dr. Anita Rao, cardiologist at City Hospital, is free tomorrow at 10:00. Fee ₹800.</div>
-                <div class="acts" data-step><span>Confirm booking</span><span>Other times</span></div>
+            <div class="d-main">
+              <div class="d-main__head"><h4>Cardiology near you</h4></div>
+              <div class="d-tabs"><span class="is-on">All 18</span><span>Free today 6</span></div>
+              <div class="d-rows">
+                <div class="d-row"><span class="d-thumb">AR</span><div><b>Dr. Anita Rao</b><small>City Hospital</small></div><span class="num">₹800</span><span class="d-chip">Free 10:00</span></div>
+                <div class="d-row"><span class="d-thumb">RD</span><div><b>Dr. Rohan Das</b><small>Harbour Care</small></div><span class="num">₹900</span><span class="d-chip d-chip--low">2 slots left</span></div>
+                <div class="d-row"><span class="d-thumb">VI</span><div><b>Dr. Vikram Iyer</b><small>City Hospital</small></div><span class="num">₹700</span><span class="d-chip">Free 14:00</span></div>
+                <div class="d-row"><span class="d-thumb">MN</span><div><b>Dr. Meera Nair</b><small>Lakeside Care</small></div><span class="num">₹850</span><span class="d-chip d-chip--out">Full today</span></div>
+                <div class="d-row"><span class="d-thumb">AM</span><div><b>Dr. Arjun Menon</b><small>Lakeside Care</small></div><span class="num">₹750</span><span class="d-chip">Free 17:00</span></div>
+                <div class="d-row"><span class="d-thumb">SK</span><div><b>Dr. Sana Khan</b><small>Harbour Care</small></div><span class="num">₹900</span><span class="d-chip">Free 18:30</span></div>
               </div>
             </div>
           </div>
+        </div>
+        <div class="ly-piece ly-piece--note d-card" aria-hidden="true" data-ly-steps="700">
+          <div class="d-card__row"><h5>Dr. Anita Rao · 10:00</h5><span class="d-chip" data-step data-step-at="4">Booked</span></div>
+          <div class="d-note__line" data-step><i>✓</i><span><b>City Hospital</b> confirmed the slot</span></div>
+          <div class="d-note__line" data-step><i>✓</i><span><b>Dr. Anita Rao</b> accepted</span></div>
+          <div class="d-note__line" data-step><i>✓</i><span>Reminder set, <b>24 hours</b> before</span></div>
         </div>
       </div>
     </div></div>
@@ -305,6 +345,65 @@
     </div>
   </section>
 
+  <section class="section" id="care" aria-labelledby="care-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="care-h">Lab tests and medicines, next to your bookings</h2>
+      </div>
+      <div class="grid">
+        <article class="card card--open m-nolift">
+          <h3>Lab Tests, with reports in My Medical Records</h3>
+          <p>Book a test or a home sample collection. The report joins My Medical Records.</p>
+          <div class="panel">
+            <div class="stage"><div class="at-rise fit" style="--fit-max:320px;--ax:max(20px, 50% - 160px);--ay:28px;--ay-sm:20px">
+              <div class="ui ui-panel ui-checks" data-ui="checklist">
+                <div class="ui-checks__head">
+                  <div class="ui-title">Complete blood count</div>
+                  <span class="ui-spacer"></span>
+                  <div class="ui-meta" data-checks-count>3 of 4</div>
+                </div>
+                <div class="ui-checks__bar"><i data-checks-bar style="--k:0.75"></i></div>
+                <ul class="ui-checks__list">
+                  <li class="ui-check is-done"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">Ordered by your doctor</span></li>
+                  <li class="ui-check is-done"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">Sample collected at home</span></li>
+                  <li class="ui-check is-done"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">Processing at the lab</span></li>
+                  <li class="ui-check"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">Report in your records</span></li>
+                </ul>
+              </div>
+            </div></div>
+          </div>
+        </article>
+        <article class="card card--open m-nolift">
+          <h3>Find a Medicine: pharmacies near you</h3>
+          <p>See which pharmacies have it in stock, nearest first, before you leave home.</p>
+          <div class="panel">
+            <div class="stage"><div class="at-rise fit" style="--fit-max:340px;--ax:max(20px, 50% - 170px);--ay:28px;--ay-sm:20px" data-ui-loop>
+              <div class="ui ui-panel ui-search" data-ui="search">
+                <div class="ui-search__field">
+                  <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+                  <span class="ui-search__q"><span data-search-q>paracetamol 650</span><i class="ui-search__caret"></i></span>
+                  <kbd class="ui-search__kbd">Near me</kbd>
+                </div>
+                <div class="ui-search__group">In stock within 3 km</div>
+                <ul class="ui-search__list" data-search-list>
+                  <li class="ui-search__row is-sel"><span class="ui-search__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M8 14s-4.5-4-4.5-7.5a4.5 4.5 0 0 1 9 0C12.5 10 8 14 8 14Z"/><circle cx="8" cy="6.5" r="1.6"/></svg></span><span class="ui-search__t">Lake Pharmacy</span><span class="ui-search__m">0.6 km</span></li>
+                  <li class="ui-search__row"><span class="ui-search__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M8 14s-4.5-4-4.5-7.5a4.5 4.5 0 0 1 9 0C12.5 10 8 14 8 14Z"/><circle cx="8" cy="6.5" r="1.6"/></svg></span><span class="ui-search__t">City Hospital Pharmacy</span><span class="ui-search__m">1.2 km</span></li>
+                </ul>
+              </div>
+            </div></div>
+          </div>
+        </article>
+        <article class="card card--open m-nolift">
+          <h3>Hospitals, labs and pharmacies join</h3>
+          <p>Each has its own account and shows to patients only once MediConnect approves it.</p>
+          <div class="panel">
+            <img src="/login-stethoscope.jpg" alt="A stethoscope on a dark blue desk" width="615" height="464" loading="lazy">
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
   <section class="section g2 bg-halo" id="features" aria-labelledby="features-h">
     <div class="wrap">
       <div class="group">
@@ -315,7 +414,7 @@
         <article class="card card--row card--open span-6 m-nolift">
           <h3>Shows hospitals near you</h3>
           <p>Partners with instant booking and every other hospital, nearest first.</p>
-          <div class="panel" data-fx="painterly-landscape" data-fx-seed="21" data-fx-palette='{"bg":"#c6d3df","surface":"#d6e0e9","ink":"#25303a","accent":"#3f6a92"}' data-fx-params='{"blur":1,"brush":0.35,"slope":0,"hillY":0.3,"horizon":0.62,"drift":0}'>
+          <div class="panel" data-fx="painterly-landscape" data-fx-seed="21" data-fx-palette='{"bg":"#c6d3e8","surface":"#dce6f5","ink":"#082149","accent":"#183c78"}' data-fx-params='{"blur":1,"brush":0.35,"slope":0,"hillY":0.3,"horizon":0.62,"drift":0}'>
             <div class="stage stage--fade-b"><div class="at-rise fit to-edge" style="--fit-max:380px;--ax:max(24px, 50% - 190px);--ay:56px;--ay-sm:56px" data-ui-loop>
               <div class="ui ui-panel ui-search" data-ui="search">
                 <div class="ui-search__field">
@@ -337,7 +436,7 @@
         <article class="card card--row card--open span-6 m-nolift">
           <h3>Reads hospital websites</h3>
           <p>Doctors and OPD timings from each hospital's own site, with the date read.</p>
-          <div class="panel" data-fx="painterly-landscape" data-fx-seed="22" data-fx-palette='{"bg":"#c4dad6","surface":"#d8e8e5","ink":"#1f3330","accent":"#3f8f86"}' data-fx-params='{"drift":0}'>
+          <div class="panel" data-fx="painterly-landscape" data-fx-seed="22" data-fx-palette='{"bg":"#c4d4ea","surface":"#dce7f7","ink":"#082149","accent":"#3b67a8"}' data-fx-params='{"drift":0}'>
             <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:340px;--ax:max(24px, 50% - 170px);--ay:40px;--ay-sm:40px">
               <div class="ui ui-panel ui-checks" data-ui="checklist">
                 <div class="ui-checks__head">
@@ -363,7 +462,7 @@
         <article class="card card--row card--open span-6 m-nolift">
           <h3>Reminder settings</h3>
           <p>Email and in-app alerts 24 hours and 1 hour before each visit.</p>
-          <div class="panel" data-fx="painterly-landscape" data-fx-seed="23" data-fx-palette='{"bg":"#cdd6c6","surface":"#dce3d6","ink":"#262d24","accent":"#6c8e63"}' data-fx-params='{"drift":0}'>
+          <div class="panel" data-fx="painterly-landscape" data-fx-seed="23" data-fx-palette='{"bg":"#cbdaf0","surface":"#e5eeff","ink":"#082149","accent":"#183c78"}' data-fx-params='{"drift":0}'>
             <div class="stage stage--fade-b"><div class="at-right to-edge" style="--ax:32px;--ay:56px">
               <div class="ui ui-panel ui-toggles" data-ui="toggles">
                 <div class="ui-head">
@@ -386,7 +485,7 @@
         <article class="card card--row card--open span-6 m-nolift">
           <h3>Keeps visits booked by phone</h3>
           <p>Add a visit you booked directly with a hospital and still get reminders.</p>
-          <div class="panel" data-fx="painterly-landscape" data-fx-seed="24" data-fx-palette='{"bg":"#a3b0b6","accent":"#c49a6c"}' data-fx-params='{"blur":1,"brush":0.35,"slope":0,"hillY":0.3,"horizon":0.62,"drift":0}'>
+          <div class="panel" data-fx="painterly-landscape" data-fx-seed="24" data-fx-palette='{"bg":"#a9bcd8","accent":"#183c78"}' data-fx-params='{"blur":1,"brush":0.35,"slope":0,"hillY":0.3,"horizon":0.62,"drift":0}'>
             <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:380px;--ax:32px;--ay:calc(100% - 180px);--ay-sm:calc(100% - 180px)">
               <div class="ui ui-notify" data-ui="notify">
                 <ul class="ui-notify__list" data-notify-list>
@@ -576,11 +675,11 @@
       <div class="grid">
         <div class="span-4 stack-4">
           <a class="nav__logo" href="#top"><img src="/logo-mark-clear.png" alt="" width="32" height="32">MediConnect</a>
-          <p class="footer__lede">Hospital appointments in Chennai</p>
+          <p class="footer__lede">Hospitals, labs and pharmacies in Chennai</p>
         </div>
         <div class="span-2 footer__col"><h4>Booking</h4><ul><li><a href="#app">Your bookings</a></li><li><a href="#steps">Steps</a></li></ul></div>
-        <div class="span-2 footer__col"><h4>Hospitals</h4><ul><li><a href="#features">Features</a></li><li><a href="/doctors?near=1">Hospitals near me</a></li></ul></div>
-        <div class="span-2 footer__col"><h4>Requests</h4><ul><li><a href="#requests">Other hospitals</a></li><li><a href="/register">Sign up</a></li></ul></div>
+        <div class="span-2 footer__col"><h4>Hospitals</h4><ul><li><a href="/doctors?near=1">Hospitals near me</a></li><li><a href="#requests">Other hospitals</a></li></ul></div>
+        <div class="span-2 footer__col"><h4>Labs &amp; medicines</h4><ul><li><a href="#care">Lab tests</a></li><li><a href="#care">Find a Medicine</a></li></ul></div>
         <div class="span-2 footer__col"><h4>Questions</h4><ul><li><a href="#faq">Answers</a></li><li><a href="mailto:hello@mediconnect.example">Contact</a></li></ul></div>
       </div>
       <div class="footer__legal">

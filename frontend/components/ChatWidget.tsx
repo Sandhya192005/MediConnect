@@ -34,14 +34,18 @@ type ChatResponse = {
 };
 
 /** The chatbot answers for the logged-in role (owner request 2026-11-26): its intro and example questions too. */
-type ChatRole = "patient" | "doctor" | "hospital" | "platform";
+type ChatRole = "patient" | "doctor" | "hospital" | "lab" | "pharmacy" | "platform";
 const chatRole = (u: User): ChatRole =>
-  u.role === "doctor" ? "doctor" : u.role === "hospital" || u.admin_hospital ? "hospital" : u.is_platform_admin ? "platform" : "patient";
+  u.role === "doctor" ? "doctor" : u.role === "hospital" || u.admin_hospital ? "hospital"
+    : u.role === "lab" || u.role === "pharmacy" ? u.role // labs and pharmacies (2026-11-30; their own tools since Step 10)
+    : u.is_platform_admin ? "platform" : "patient";
 
 const INTRO: Record<ChatRole, string> = {
   patient: "I can find doctors, check free slots, help you book, and tell you about your appointments, requests and payments.",
   doctor: "I can tell you about today's patients and queue, your upcoming visits, requests waiting for you and your working hours.",
   hospital: "I can tell you today's appointments, what is waiting to be assigned, which doctors are on duty, your staff and patient numbers and pending payments, and explain how to do things.",
+  lab: "I can tell you your orders to do, today's samples and home visits, your tests and prices, and unpaid bills, and explain how to do things in your lab's pages.",
+  pharmacy: "I can tell you where a medicine is on your shelves and how much is left, what is low or expiring, and today's sales, and explain how to do things in your pharmacy's pages.",
   platform: "I can tell you MediConnect's totals and growth, and what is waiting for you: connection requests, support messages and appointment requests. I also explain how to handle them.",
 };
 
@@ -49,6 +53,8 @@ const SUBTITLE: Record<ChatRole, string> = {
   patient: "Finds doctors & slots · not medical advice",
   doctor: "Your day, queue and requests · read-only",
   hospital: "Your hospital's numbers and how-to · read-only",
+  lab: "Your lab's numbers and how-to · read-only",
+  pharmacy: "Your stock, shelves and sales · read-only",
   platform: "Platform numbers and how-to · read-only",
 };
 
@@ -56,6 +62,8 @@ const PLACEHOLDER: Record<ChatRole, string> = {
   patient: "Ask about doctors, slots, hospitals…",
   doctor: "Ask about your patients, queue, requests…",
   hospital: "Ask about appointments, doctors, payments…",
+  lab: "Ask about orders, home visits, bills…",
+  pharmacy: "Ask where a medicine is, low stock, sales…",
   platform: "Ask about hospitals, growth, support…",
 };
 
@@ -63,6 +71,8 @@ const STARTERS: Record<ChatRole, string[]> = {
   patient: ["Find a heart doctor in Chennai", "Hospitals near me", "Is my appointment request confirmed?"],
   doctor: ["How many patients do I have today?", "Who is next in my queue?", "Any requests waiting for me?"],
   hospital: ["How many appointments do we have today?", "What is waiting to be assigned?", "Which doctors are on duty today?"],
+  lab: ["What orders are still to do?", "Any home visits today?", "Which bills are unpaid?"],
+  pharmacy: ["Where is Dolo 650?", "What is running low?", "How much did we sell today?"],
   platform: ["What is waiting for me?", "How many patients joined this month?", "Any open support messages?"],
 };
 

@@ -1,0 +1,67 @@
+import { expect, test } from "@playwright/test";
+import { API, e2e, login, patientToken } from "./helpers";
+
+/**
+ * Prescription fill (owner request 2026-11-30, lab & pharmacy Step 8). The E2E patient uploads a prescription; a
+ * fresh pharmacy finds it by patient ID (and nothing else), fills it at the counter (the Rx medicine needs no note
+ * when the prescription is linked), and the prescription shows "Filled here". The patient sees the pharmacy's look
+ * under "Pharmacies" in their access history. `e2e_cleanup` removes the pharmacy.
+ */
+const PDF = Buffer.from("%PDF-1.4\n% MediConnect e2e prescription\n");
+const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+
+test("a pharmacy fills a patient's prescription by patient ID", async ({ page, request }) => {
+  test.setTimeout(150_000);
+  const stamp = Date.now();
+  // The patient's prescription.
+  const title = `Dr. Asha – antibiotics ${stamp}`;
+  const up = await request.post(`${API}/api/records/`, {
+    headers: { Authorization: `Bearer ${await patientToken(request)}` },
+    multipart: { title, record_type: "prescription", file: { name: "rx.pdf", mimeType: "application/pdf", buffer: PDF } },
+  });
+  expect(up.status()).toBe(201);
+
+  // A pharmacy with an Rx medicine in stock.
+  const shop = { email: `e2e.pharmacy.${stamp}@mediconnect.dev`, name: `E2E Rx Pharmacy ${stamp}`, password: "Shop-E2e-4821!" };
+  expect((await request.post(`${API}/api/auth/register-provider/`, { data: { kind: "pharmacy", ...shop, city: "Chennai" } })).status()).toBe(201);
+  const P = { Authorization: `Bearer ${(await (await request.post(`${API}/api/auth/login/`, { data: { email: shop.email, password: shop.password } })).json()).access}` };
+  const azi = await (await request.post(`${API}/api/pharmacy/medicines/`, { headers: P, data: { brand_name: "Azithral", strength: "500 mg", sale_price: "25.00", prescription_required: true } })).json();
+  await request.post(`${API}/api/pharmacy/medicines/${azi.id}/batches/`, { headers: P, data: { batch_no: "AZ1", expiry_date: day(200), received_quantity: 10 } });
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await login(page, shop.email, shop.password, "Pharmacy");
+  await page.getByRole("link", { name: "Prescriptions", exact: true }).click();
+  await page.getByLabel("Patient ID").fill(e2e().patient.patient_id.toLowerCase());
+  await page.getByRole("button", { name: "Find prescriptions" }).click();
+  const rx = page.getByRole("listitem", { name: `Prescription ${title}` });
+  await expect(rx).toBeVisible();
+  await rx.getByRole("link", { name: "Fill this prescription" }).click();
+
+  // The counter: linked, so the Rx medicine sells without a note.
+  await expect(page.getByRole("note")).toContainText(`Filling ${title}`);
+  await page.getByLabel("Add a medicine").fill("azith");
+  await page.getByRole("list", { name: "Matches" }).getByRole("button", { name: /Azithral/ }).click();
+  await page.getByLabel("Quantity of Azithral 500 mg").fill("3");
+  await expect(page.getByLabel(/Prescription seen/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Sell · ₹75.00" }).click();
+  await expect(page.getByRole("status")).toContainText("Sold:");
+
+  // The prescription shows it was filled here.
+  await page.getByRole("link", { name: "Prescriptions", exact: true }).click();
+  await page.getByLabel("Patient ID").fill(e2e().patient.patient_id);
+  await page.getByRole("button", { name: "Find prescriptions" }).click();
+  await expect(page.getByRole("listitem", { name: `Prescription ${title}` }).getByLabel("Filled here")).toContainText("Azithral 500 mg (Tablet) ×3");
+  await page.getByRole("button", { name: "Log out" }).click();
+
+  // The patient sees the pharmacy's look and the bill.
+  await login(page, e2e().patient.email);
+  await page.goto("/patient/records/access");
+  await page.getByRole("button", { name: /^Pharmacies \(\d+\)$/ }).click();
+  await expect(page.getByText(`${shop.name} (pharmacy)`).first()).toBeVisible();
+  await page.goto("/patient/payments");
+  await expect(page.getByRole("listitem", { name: /Pharmacy bill / }).filter({ hasText: shop.name }).first()).toContainText("₹75.00");
+
+  // Tidy up: the shared E2E patient's records are expected to be empty by other tests.
+  const rxId = (await up.json()).id;
+  expect((await request.delete(`${API}/api/records/${rxId}/`, { headers: { Authorization: `Bearer ${await patientToken(request)}` } })).status()).toBe(204);
+});

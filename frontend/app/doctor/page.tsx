@@ -54,7 +54,7 @@ export default function DoctorDashboard() {
   return (
     <DashboardShell
       role="doctor"
-      heading="Doctor dashboard"
+      heading="Doctor Dashboard"
       greeting={greetingFor(user)}
       subtitle="Here's your schedule for today."
     >

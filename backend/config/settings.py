@@ -42,6 +42,9 @@ INSTALLED_APPS = [
     "apps.support",
     "apps.analytics",
     "apps.billing",
+    "apps.providers",
+    "apps.labs",
+    "apps.pharmacy",
 ]
 
 MIDDLEWARE = [
@@ -162,6 +165,8 @@ CACHES = {
 }
 
 # --- Celery ---
+from celery.schedules import crontab  # noqa: E402
+
 CELERY_BROKER_URL = REDIS_URL
 CELERY_RESULT_BACKEND = f"{_REDIS_BASE}/1"
 CELERY_TIMEZONE = TIME_ZONE
@@ -179,6 +184,11 @@ CELERY_BEAT_SCHEDULE = {
     "expire-unanswered-requests": {
         "task": "apps.notifications.tasks.expire_unanswered_requests",
         "schedule": 60 * 60,  # every hour
+    },
+    # Pharmacies (lab & pharmacy Step 7): low stock and expiry, every morning at 08:00 India time.
+    "pharmacy-stock-alerts": {
+        "task": "apps.pharmacy.tasks.stock_alerts",
+        "schedule": crontab(hour=8, minute=0),
     },
 }
 

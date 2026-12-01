@@ -40,7 +40,7 @@ export default function RequestList() {
   if (!items || items.length === 0) return null;
   return (
     <section className="mt-10">
-      <h2 className="section-title">Appointment requests</h2>
+      <h2 className="section-title">Appointment Requests</h2>
       <p className="mb-3 text-sm text-slate-500">Requests for doctors without online booking. They are not bookings until the hospital confirms them.</p>
       {error && <p className="mb-2 text-sm text-red-600">{error}</p>}
       <ul className="space-y-3">

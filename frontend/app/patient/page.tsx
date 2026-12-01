@@ -50,7 +50,7 @@ export default function PatientDashboard() {
   return (
     <DashboardShell
       role="patient"
-      heading="Patient dashboard"
+      heading="Patient Dashboard"
       greeting={greetingFor(user)}
       subtitle="Take care of your health, always."
       badge
@@ -112,7 +112,7 @@ export default function PatientDashboard() {
                     </div>
                   </div>
                   <Link href={`/hospitals/${h.id}`} className="btn-solid w-full px-4 py-2 sm:w-auto">
-                    Book appointment
+                    Book Appointment
                   </Link>
                 </li>
               ))}

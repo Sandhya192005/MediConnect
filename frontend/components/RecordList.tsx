@@ -19,8 +19,8 @@ export default function RecordList({
   /** The patient's own list, or a hospital's (it may delete only its own uploads: `can_delete`). */
   onDelete?: (r: MedicalRecord) => Promise<void>;
   empty: { title: string; text?: string };
-  /** Who deletes: each side deletes only its own copy of a hospital's upload (2026-11-21). */
-  viewer?: "patient" | "hospital";
+  /** Who deletes: each side deletes only its own copy of a hospital's or lab's upload (2026-11-21, 2026-11-30). */
+  viewer?: "patient" | "hospital" | "lab";
 }) {
   const [busy, setBusy] = useState<number | null>(null);
   const [error, setError] = useState("");
@@ -54,8 +54,8 @@ export default function RecordList({
                   {r.record_type_label}
                   {r.record_date && ` · ${fmtDate(r.record_date)}`} · {fmtSize(r.size)} · {r.original_name}
                 </p>
-                {r.uploaded_by_hospital_name && (
-                  <p className="text-xs font-[650] text-teal-700">Uploaded by {r.uploaded_by_hospital_name}</p>
+                {(r.uploaded_by_hospital_name || r.uploaded_by_provider_name || r.uploaded_by_doctor_name) && viewer !== "lab" && (
+                  <p className="text-xs font-[650] text-teal-700">Uploaded by {r.uploaded_by_hospital_name ?? r.uploaded_by_provider_name ?? r.uploaded_by_doctor_name}</p>
                 )}
                 {r.notes && <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">{r.notes}</p>}
               </div>
@@ -154,8 +154,10 @@ function RecordViewer({ v, onClose }: { v: Viewing; onClose: () => void }) {
 }
 
 /** What Delete does, in plain words: a hospital's upload has two copies, one for each side (2026-11-21). */
-function deleteQuestion(r: MedicalRecord, viewer: "patient" | "hospital") {
+function deleteQuestion(r: MedicalRecord, viewer: "patient" | "hospital" | "lab") {
   if (viewer === "hospital") return `Delete "${r.title}" from your hospital's records? The patient keeps their copy.`;
-  if (r.uploaded_by_hospital_name) return `Remove "${r.title}" from your records? ${r.uploaded_by_hospital_name} keeps its copy.`;
+  if (viewer === "lab") return `Delete "${r.title}" from your lab's records? The patient keeps their copy.`;
+  const uploader = r.uploaded_by_hospital_name ?? r.uploaded_by_provider_name;
+  if (uploader) return `Remove "${r.title}" from your records? ${uploader} keeps its copy.`;
   return `Delete "${r.title}"? The file is removed for good.`;
 }

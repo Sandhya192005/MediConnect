@@ -137,7 +137,7 @@ def test_a_rejection_goes_back_to_the_hospital_which_reassigns(world, django_cap
     assert a["id"] not in doctor_list(priya) and a["id"] in doctor_list(bala, "awaiting=doctor")
     assert post(bala.user, a["id"], "doctor-accept").json()["status"] == "confirmed"
 
-    # Doctor management: Priya's rejection is kept (now with Bala); Bala's accepted list has it.
+    # Doctor Management: Priya's rejection is kept (now with Bala); Bala's accepted list has it.
     priya_page = client_for(manager).get(f"/api/hospital-admin/doctors/{priya.id}/appointments/").json()
     assert priya_page["counts"] == {"waiting": 0, "accepted": 0, "rejected": 1}
     assert priya_page["rejected"][0]["reason"] == "On leave that day"

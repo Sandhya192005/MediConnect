@@ -24,7 +24,7 @@ function tenure(from: string, to: Date) {
 }
 
 /**
- * One doctor, nurse or staff member (owner request 2026-11-22: like Patient management, the list shows each
+ * One doctor, nurse or staff member (owner request 2026-11-22: like Patient Management, the list shows each
  * person with their department and "Open" shows all their details). Edit and Delete live here. A doctor with
  * a MediConnect account also shows their profile and their accepted / rejected appointments.
  */

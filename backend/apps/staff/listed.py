@@ -1,5 +1,5 @@
 """
-Doctors a connected hospital added in Doctor management, shown to patients (owner request 2026-11-26:
+Doctors a connected hospital added in Doctor Management, shown to patients (owner request 2026-11-26:
 "all the doctors should be listed whether they have a doctor account in MediConnect or not").
 
 A doctor here is one of two kinds, and patients always see which:

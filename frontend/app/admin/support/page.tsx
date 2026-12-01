@@ -17,8 +17,8 @@ const STATUS_STYLE: Record<SupportInboxItem["status"], string> = {
 };
 
 /**
- * Support inbox (owner request 2026-11-20): the platform admin reads the "Need help?" messages from patients,
- * doctors and hospitals and replies here (was Django admin). The sender gets a notification and sees the
+ * Support Inbox (owner request 2026-11-20): the platform admin reads the "Need help?" messages from patients,
+ * doctors and hospitals and replies here (was Django Admin). The sender gets a notification and sees the
  * reply on their Need help? page.
  */
 export default function SupportInboxPage() {
@@ -51,7 +51,7 @@ function SupportInbox() {
     <>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="page-title">Support inbox</h1>
+          <h1 className="page-title">Support Inbox</h1>
           <p className="page-subtitle text-sm">Messages from patients, doctors and hospitals sent with &ldquo;Need help?&rdquo;. They get a notification when you reply.</p>
         </div>
         <div role="group" aria-label="Show" className="inline-flex rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200">

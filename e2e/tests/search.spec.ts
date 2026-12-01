@@ -4,7 +4,7 @@ import { e2e } from "./helpers";
 test("search shows MediConnect hospitals with their matching specialists", async ({ page }) => {
   const { doctor, partner_hospital } = e2e();
   await page.goto("/doctors");
-  await expect(page.getByRole("heading", { name: "Book an appointment" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Book an Appointment" })).toBeVisible();
   const partners = page.getByRole("region", { name: "MediConnect hospitals" });
 
   // "Testdoctr" (typo) still finds Dr. Eshwar Testdoctor, shown inside his hospital's card.

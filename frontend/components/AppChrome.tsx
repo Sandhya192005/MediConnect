@@ -7,7 +7,7 @@ import AppShell from "./AppShell";
 import Footer from "./Footer";
 import Navbar from "./Navbar";
 
-const ROLE_AREAS = ["/patient", "/doctor", "/admin"];
+const ROLE_AREAS = ["/patient", "/doctor", "/admin", "/lab", "/pharmacy"];
 
 /**
  * Picks the page frame:

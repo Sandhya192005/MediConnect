@@ -6,12 +6,13 @@ import { IconTile } from "@/components/DashboardShell";
 import Icon from "@/components/Icons";
 import RoleGuard from "@/components/RoleGuard";
 import { api, errorMessage } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import type { Department, Doctor, Hospital } from "@/lib/types";
 
 /**
- * The doctor's "My hospital & profile" (owner request 2026-11-21: a professional look after editing).
- * Opens as a read-only profile, like the patient's Profile & settings; "Edit profile" shows the form,
- * and saving goes back to the profile.
+ * The doctor's "My Profile" (owner requests 2026-11-21 and 2026-11-30): everything about the doctor in one place,
+ * personal details (name, phone) and practice details. Opens read-only; "Edit profile" shows the form, and saving
+ * goes back to the profile. The login email and password are on Settings, never here.
  */
 
 const FIELDS = ["hospital", "department", "specialization", "qualification", "experience_years", "fee", "slot_minutes", "bio"] as const;
@@ -32,7 +33,7 @@ export default function DoctorProfilePage() {
   return (
     <RoleGuard role="doctor">
       <div className="mb-6">
-        <h1 className="page-title">My hospital &amp; profile</h1>
+        <h1 className="page-title">My Profile</h1>
         <p className="page-subtitle text-sm">{editing ? "Change your details, then save." : "What patients see on your page."}</p>
       </div>
       {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
@@ -131,6 +132,8 @@ function ProfileView({ doctor: d, flash, onEdit }: { doctor: Doctor; flash: stri
         </section>
       )}
 
+      <PersonalSection />
+
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Hospital" icon="hospital">
           <Row k="Hospital" v={d.hospital_name ?? ""} />
@@ -152,6 +155,18 @@ function ProfileView({ doctor: d, flash, onEdit }: { doctor: Doctor; flash: stri
         </p>
       </Section>
     </div>
+  );
+}
+
+/** Name and phone (the account's; the doctor's name on their public page comes from here too). */
+function PersonalSection() {
+  const { user } = useAuth();
+  if (!user) return null;
+  return (
+    <Section title="Personal details" icon="user">
+      <Row k="Full name" v={`${user.first_name} ${user.last_name}`.trim()} />
+      <Row k="Phone" v={user.phone} />
+    </Section>
   );
 }
 
@@ -188,6 +203,8 @@ function Row({ k, v }: { k: string; v: string }) {
 // ---------------------------------------------------------------- edit
 
 function EditProfile({ doctor, onCancel, onSaved }: { doctor: Doctor; onCancel: () => void; onSaved: () => void }) {
+  const { user, refresh } = useAuth();
+  const [me, setMe] = useState({ first_name: user?.first_name ?? "", last_name: user?.last_name ?? "", phone: user?.phone ?? "" });
   const [form, setForm] = useState<Form>(
     () => ({
       ...(Object.fromEntries(FIELDS.map((f) => [f, doctor[f] == null ? "" : String(doctor[f])])) as Form),
@@ -212,6 +229,7 @@ function EditProfile({ doctor, onCancel, onSaved }: { doctor: Doctor; onCancel: 
     setBusy(true);
     setError("");
     try {
+      await api("/api/auth/me/", { method: "PATCH", body: JSON.stringify(me) }); // name and phone (one Save)
       await api("/api/doctors/me/", {
         method: "PATCH",
         body: JSON.stringify({
@@ -220,6 +238,7 @@ function EditProfile({ doctor, onCancel, onSaved }: { doctor: Doctor; onCancel: 
           department: form.department ? Number(form.department) : null,
         }),
       });
+      await refresh(); // the top bar shows the (possibly new) name
       onSaved();
     } catch (err) {
       setError(errorMessage(err));
@@ -234,6 +253,15 @@ function EditProfile({ doctor, onCancel, onSaved }: { doctor: Doctor; onCancel: 
     <section aria-label="Edit profile" className="dash-card max-w-4xl p-6">
       <form onSubmit={save} className="space-y-6">
         <fieldset>
+          <legend className={legend}>Personal details</legend>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <label className={label}>First name<input className="input mt-1" required maxLength={150} value={me.first_name} onChange={(e) => setMe({ ...me, first_name: e.target.value })} /></label>
+            <label className={label}>Last name<input className="input mt-1" maxLength={150} value={me.last_name} onChange={(e) => setMe({ ...me, last_name: e.target.value })} /></label>
+            <label className={label}>Phone<input className="input mt-1" type="tel" maxLength={20} value={me.phone} onChange={(e) => setMe({ ...me, phone: e.target.value })} /></label>
+          </div>
+        </fieldset>
+
+        <div className="border-t border-slate-100 pt-5"><fieldset>
           <legend className={legend}>Hospital</legend>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className={label}>
@@ -251,7 +279,7 @@ function EditProfile({ doctor, onCancel, onSaved }: { doctor: Doctor; onCancel: 
               </select>
             </label>
           </div>
-        </fieldset>
+        </fieldset></div>
 
         <div className="border-t border-slate-100 pt-5"><fieldset>
           <legend className={legend}>Practice details</legend>

@@ -110,7 +110,7 @@ def test_only_the_right_people_use_each_side(world):
     assert client_for(other_admin).get(URL).json()["request"] is None
 
 
-# ---- Connected hospitals + Disconnect (owner request 2026-11-20) ----------------------------------------------
+# ---- Connected Hospitals + Disconnect (owner request 2026-11-20) ----------------------------------------------
 
 CONNECTED = "/api/platform/connected-hospitals/"
 
@@ -163,3 +163,50 @@ def test_only_the_platform_admin(connected):
     assert client_for(connected["account"]).get(CONNECTED).status_code == 403
     assert client_for(connected["account"]).post(f"{CONNECTED}{h.id}/disconnect/", {"note": "x"}, format="json").status_code == 403
     assert client_for().get(CONNECTED).status_code == 401
+
+
+@pytest.mark.django_db
+def test_the_platform_admin_opens_a_connected_hospitals_profile(world):
+    """Owner request 2026-11-30: details, real staff counts and the exact pin the hospital registered."""
+    from datetime import date
+
+    from django.contrib.gis.geos import Point
+
+    from apps.doctors.models import DoctorProfile
+    from apps.providers.models import Provider
+    from apps.staff.models import HospitalPatient, StaffMember
+
+    h = world["hospital"]
+    h.is_approved, h.phone, h.address, h.email = True, "044 1234 5678", "12 Lake Road, Anna Nagar", "abc@hospital.example"
+    h.location, h.location_verified = Point(80.215, 13.092, srid=4326), True
+    h.save()
+    for kind, name in (("doctor", "Dr. Shiva"), ("nurse", "Meena"), ("nurse", "Kala"), ("pharmacist", "Ravi"),
+                       ("receptionist", "Uma")):
+        StaffMember.objects.create(hospital=h, kind=kind, full_name=name, join_date=date(2026, 1, 1), monthly_salary=12345)
+    StaffMember.objects.create(hospital=h, kind="nurse", full_name="Left", join_date=date(2025, 1, 1),
+                               left_on=date(2025, 6, 1), monthly_salary=1)  # has left: not counted
+    doc_user = User.objects.create_user("doc@x.com", "pw", role="doctor", first_name="Asha")
+    doc = DoctorProfile.objects.get(user=doc_user)
+    doc.hospital = h
+    doc.save()
+    patient = User.objects.create_user("p@x.com", "pw")
+    HospitalPatient.objects.create(hospital=h, patient=patient)
+    Provider.objects.create(kind="pharmacy", name="ABC Hospital Pharmacy", city="Chennai", email="ph@x.com", hospital=h)
+
+    r = client_for(world["boss"]).get(f"/api/platform/connected-hospitals/{h.id}/")
+    assert r.status_code == 200, r.json()
+    d = r.json()
+    assert (d["name"], d["phone"], d["email"], d["address"]) == ("Sunrise Clinic", "044 1234 5678", "abc@hospital.example",
+                                                                 "12 Lake Road, Anna Nagar")
+    assert (d["latitude"], d["longitude"], d["location_verified"]) == (13.092, 80.215, True)  # the exact registered pin
+    assert d["staff"]["doctors"] == 1 and d["staff"]["nurses"] == 2 and d["staff"]["other"] == 2
+    assert {x["role"] for x in d["staff"]["other_by_role"]} == {"Pharmacist", "Receptionist"}
+    assert (d["doctor_accounts"], d["patients"]) == (1, 1)
+    assert d["providers"] == [{"name": "ABC Hospital Pharmacy", "kind": "Pharmacy", "connected": False}]
+    assert d["account_emails"] == ["manager@sunrise.example"]
+    assert "12345" not in str(d) and "salary" not in str(d)  # counts only, never salaries
+
+    # Only the platform admin; only connected hospitals.
+    assert client_for(world["manager"]).get(f"/api/platform/connected-hospitals/{h.id}/").status_code == 403
+    other = Hospital.objects.create(name="Private", city="Chennai", source="account", is_approved=False)
+    assert client_for(world["boss"]).get(f"/api/platform/connected-hospitals/{other.id}/").status_code == 404

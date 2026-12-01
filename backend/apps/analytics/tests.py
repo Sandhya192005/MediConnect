@@ -55,6 +55,7 @@ def world():
     p1 = User.objects.create_user("p1@example.com", "pw", first_name="Asha")
     p2 = User.objects.create_user("p2@example.com", "pw", first_name="Ravi")
     joined(p1, 35)  # joined in October
+    joined(p2, 1)  # joined in November (fixed: the real clock made this fail from 1 December)
     for patient, days_ago, status in [(p1, 30, "completed"), (p1, -1, "booked"), (p2, -2, "booked"), (p2, -3, "cancelled")]:
         start = NOW - timedelta(days=days_ago)
         Appointment.objects.create(patient=patient, doctor=doc, start=start, end=start + timedelta(minutes=30), status=status)

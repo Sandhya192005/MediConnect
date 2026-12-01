@@ -27,7 +27,7 @@ export default function ReportsPage() {
 }
 
 /**
- * Reports & analytics for the platform admin: how patients and doctors use MediConnect month by month,
+ * Reports & Analytics for the platform admin: how patients and doctors use MediConnect month by month,
  * and how the platform grows as more hospitals connect. Data from /api/platform/reports/.
  */
 function PlatformReportsPage() {
@@ -113,9 +113,9 @@ function Reports({ r, months }: { r: PlatformReports; months: number }) {
           <p className="text-sm text-slate-500">How MediConnect grows as more hospitals connect. Each chart has its own scale.</p>
         </div>
         <div className="grid gap-6 lg:grid-cols-2">
-          <Panel title="Connected hospitals">
+          <Panel title="Connected Hospitals">
             <p className="-mt-2 mb-3 text-xs text-slate-500">Total at the end of each month.</p>
-            <LineChart ariaLabel={`Connected hospitals at the end of each month, ${period}`} labels={r.months}
+            <LineChart ariaLabel={`Connected Hospitals at the end of each month, ${period}`} labels={r.months}
                        series={[{ label: "Hospitals", values: g.total_hospitals }]} />
           </Panel>
           <Panel title="New hospitals connected">
@@ -126,7 +126,7 @@ function Reports({ r, months }: { r: PlatformReports; months: number }) {
             <p className="-mt-2 mb-3 text-xs text-slate-500">
               Connected = patients can book there. Hospital account = the hospital also runs its staff and patient records on MediConnect.
             </p>
-            <LineChart ariaLabel={`Connected hospitals and hospital accounts at the end of each month, ${period}`} labels={r.months}
+            <LineChart ariaLabel={`Connected Hospitals and hospital accounts at the end of each month, ${period}`} labels={r.months}
                        series={[{ label: "Connected", values: g.total_hospitals }, { label: "Accounts", values: g.total_hospital_accounts }]} />
           </Panel>
           <Panel title="People on the platform" className="lg:col-span-2">
@@ -136,10 +136,10 @@ function Reports({ r, months }: { r: PlatformReports; months: number }) {
           </Panel>
         </div>
 
-        <Panel title={`Connected hospitals (${r.hospitals.length})`}>
+        <Panel title={`Connected Hospitals (${r.hospitals.length})`}>
           {r.hospitals.length === 0 ? (
             <EmptyState icon="hospital" title="No hospitals connected yet">
-              <Link href="/admin/connections" className="dash-link mt-3">Connection requests</Link>
+              <Link href="/admin/connections" className="dash-link mt-3">Connection Requests</Link>
             </EmptyState>
           ) : (
             <div className="overflow-x-auto">

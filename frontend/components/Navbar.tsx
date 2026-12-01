@@ -9,8 +9,8 @@ import Icon from "./Icons";
 import NotificationBell from "./NotificationBell";
 
 const LINKS = [
-  // Find hospitals is part of Book appointment since 2026-11-18 (/hospitals forwards there).
-  { href: "/doctors", label: "Book an appointment", short: "Book", icon: "calendar" },
+  // Find hospitals is part of Book Appointment since 2026-11-18 (/hospitals forwards there).
+  { href: "/doctors", label: "Book an Appointment", short: "Book", icon: "calendar" },
 ];
 
 export default function Navbar() {

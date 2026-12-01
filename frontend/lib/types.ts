@@ -57,7 +57,7 @@ export type ScrapedDoctor = {
   collected_at: string;
 };
 
-/** A doctor the hospital added in Doctor management, without online booking (no account or no working hours). */
+/** A doctor the hospital added in Doctor Management, without online booking (no account or no working hours). */
 export type HospitalListedDoctor = {
   id: number;
   name: string;
@@ -212,7 +212,7 @@ export type Appointment = {
   created_at: string;
   /** The patient's ID (for the doctor, to open their records). */
   patient_id: string | null;
-  // Patient queue (Step 3)
+  // Patient Queue (Step 3)
   queue_status: QueueStatus;
   token: number | null;
   checked_in_at: string | null;
@@ -237,7 +237,7 @@ export type AssignableDoctor = {
   chosen_by_patient: boolean; free: boolean; rejected: boolean;
 };
 
-/** One doctor's appointments for the hospital's Doctor management page. */
+/** One doctor's appointments for the hospital's Doctor Management page. */
 export type DoctorAppointments = {
   doctor: { id: number; name: string; specialization: string; department: string; email: string; is_bookable: boolean };
   counts: { waiting: number; accepted: number; rejected: number };
@@ -281,6 +281,10 @@ export type MedicalRecord = {
   created_at: string;
   /** Uploaded by a hospital (2026-11-21); null = the patient uploaded it. */
   uploaded_by_hospital_name: string | null;
+  /** Uploaded by a lab (2026-11-30); null = not a lab's upload. */
+  uploaded_by_provider_name: string | null;
+  /** A prescription a doctor added (2026-12-01): "Dr. …"; null otherwise. */
+  uploaded_by_doctor_name?: string | null;
   /** Hospital's patient page only: whether this hospital may delete it (its own upload). */
   can_delete?: boolean;
 };
@@ -288,8 +292,8 @@ export type MedicalRecord = {
 export type RecordAccess = {
   id: number;
   viewer_name: string;
-  /** "doctor", "hospital" (a hospital account) or "admin" (the platform admin). Older entries by hospitals say "admin". */
-  viewer_role: "doctor" | "hospital" | "admin";
+  /** "doctor", "hospital" (a hospital account), "lab", "pharmacy" or "admin" (the platform admin). Older entries by hospitals say "admin". */
+  viewer_role: "doctor" | "hospital" | "lab" | "pharmacy" | "admin";
   hospital_name: string;
   record_title: string;
   action: "view_list" | "download";
@@ -297,7 +301,7 @@ export type RecordAccess = {
   created_at: string;
 };
 
-/** A patient's details and health details: their own (Profile & settings) or, read-only, for doctors and admins. */
+/** A patient's details and health details: their own (My Profile) or, read-only, for doctors and admins. */
 export type PatientDetails = {
   patient_id: string;
   date_of_birth: string | null;
@@ -618,7 +622,7 @@ export type SupportInboxItem = {
   sender_role: string;
 };
 
-/** A patient's page in the hospital's Patient management (GET /api/hospital-admin/patients/<id>/, 2026-11-21). */
+/** A patient's page in the hospital's Patient Management (GET /api/hospital-admin/patients/<id>/, 2026-11-21). */
 export type HospitalPatientPage = {
   patient: {
     patient_id: string; name: string; first_name: string; last_name: string; email: string | null; phone: string;
@@ -654,3 +658,289 @@ export type PaymentList = { totals: { pending: number; completed: number }; slip
 /** ₹ with paise, Indian grouping: 1100.5 → "₹1,100.50". */
 export const fmtMoney = (v: string | number) =>
   `₹${Number(v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/* ---------- Labs and pharmacies (2026-11-30, lab & pharmacy plan Step 1) ---------- */
+
+export type ProviderKind = "lab" | "pharmacy";
+
+/** A lab's or pharmacy's own profile (GET/PATCH /api/provider/profile/). */
+export type Provider = {
+  id: number;
+  kind: ProviderKind;
+  kind_label: string;
+  name: string;
+  email: string;
+  phone: string;
+  address: string;
+  city: string;
+  /** The hospital it belongs to (a connected hospital), if any. */
+  hospital: number | null;
+  hospital_name: string | null;
+  is_approved: boolean;
+  approved_at: string | null;
+  created_at: string;
+  /** Step 9: the business's own map pin (counts as confirmed). */
+  latitude: number | null;
+  longitude: number | null;
+  location_verified: boolean;
+};
+
+export type ProviderConnectionRequest = {
+  id: number;
+  provider: number;
+  provider_name: string;
+  provider_kind: ProviderKind;
+  provider_city: string;
+  provider_address: string;
+  provider_phone: string;
+  hospital_name: string | null;
+  requested_by_email: string | null;
+  message: string;
+  status: "pending" | "approved" | "declined" | "disconnected";
+  status_label: string;
+  admin_note: string;
+  decided_at: string | null;
+  created_at: string;
+  staff_count: number;
+};
+
+export type ProviderConnection = {
+  connected: boolean;
+  provider: { name: string; kind: ProviderKind; city: string; address: string; phone: string };
+  request: ProviderConnectionRequest | null;
+};
+
+export type ProviderOverview = {
+  provider: Provider;
+  connected: boolean;
+  request: ProviderConnectionRequest | null;
+  staff: { active: number; left: number; monthly_salary: number; by_kind: { kind: string; label: string; count: number }[] };
+  /** Labs only (Step 2): the lab's own uploads. Null for pharmacies. */
+  reports: { total: number; this_month: number; patients: number; orders_open: number; home_today: number } | null;
+};
+
+/** What a lab sees about a patient: enough to know it's the right person, never health details. */
+export type LabPatient = {
+  patient: { patient_id: string; name: string; age: number | null; gender: string };
+  records: MedicalRecord[];
+};
+
+/** One of the lab's uploads, with the patient it belongs to (GET /api/provider/reports/). */
+export type LabReport = MedicalRecord & { patient_id: string | null; patient_name: string };
+
+export type ProviderStaffMember = {
+  id: number;
+  kind: string;
+  kind_label: string;
+  full_name: string;
+  designation: string;
+  qualification: string;
+  registration_no: string;
+  phone: string;
+  email: string;
+  join_date: string;
+  left_on: string | null;
+  monthly_salary: string;
+  is_active: boolean;
+  created_at: string;
+};
+
+export type ConnectedProvider = {
+  id: number;
+  kind: ProviderKind;
+  kind_label: string;
+  name: string;
+  city: string;
+  address: string;
+  phone: string;
+  hospital_name: string | null;
+  approved_at: string | null;
+  account_emails: string[];
+  staff_count: number;
+};
+
+/* ---------- Lab Tests, orders and results (2026-11-30, lab & pharmacy Step 3) ---------- */
+
+export type LabParameter = { id?: number; name: string; unit: string; normal_low: string | null; normal_high: string | null };
+
+export type SampleType = "blood" | "urine" | "stool" | "swab" | "imaging" | "other";
+export const SAMPLE_TYPES: { value: SampleType; label: string }[] = [
+  { value: "blood", label: "Blood" },
+  { value: "urine", label: "Urine" },
+  { value: "stool", label: "Stool" },
+  { value: "swab", label: "Swab" },
+  { value: "imaging", label: "Imaging (no sample)" },
+  { value: "other", label: "Other" },
+];
+
+export type LabTest = {
+  id: number;
+  name: string;
+  code: string;
+  sample_type: SampleType;
+  sample_type_label: string;
+  price: string;
+  turnaround_hours: number;
+  home_collection: boolean;
+  preparation: string;
+  is_active?: boolean;
+  parameters?: LabParameter[];
+};
+
+export type LabResult = {
+  id: number;
+  parameter: number | null;
+  name: string;
+  unit: string;
+  value: string;
+  normal_low: string | null;
+  normal_high: string | null;
+  flag: "" | "low" | "normal" | "high";
+  flag_label: string;
+};
+
+export type LabOrderStatus = "ordered" | "sample_collected" | "processing" | "report_ready" | "cancelled";
+
+/** Tests a doctor recommends; the patient books them at any lab (owner decision 2026-12-01). */
+export type LabRecommendation = {
+  id: number;
+  tests: string[];
+  notes: string;
+  status: "open" | "booked" | "closed";
+  status_label: string;
+  doctor_name: string;
+  patient: { name: string; patient_id: string | null };
+  order: { id: number; lab_name: string; status: LabOrder["status"]; status_label: string; tests: string[]; report_ready_at: string | null } | null;
+  closed_note: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type LabOrder = {
+  id: number;
+  lab: { id: number; name: string; city: string; phone: string; address: string };
+  patient: { patient_id: string | null; name: string };
+  source: "lab" | "doctor" | "patient";
+  source_label: string;
+  ordered_by_name: string | null;
+  status: LabOrderStatus;
+  status_label: string;
+  sample_id: string;
+  notes: string;
+  /** results: the lab always; patients and doctors once the report is ready. parameters: the lab only. */
+  items: { id: number; test: number | null; name: string; price: string; results?: LabResult[]; parameters?: LabParameter[] }[];
+  total: string;
+  collected_by_name: string | null;
+  verified_by_name: string | null;
+  report_id: number | null;
+  cancel_reason: string;
+  can_cancel: boolean;
+  created_at: string;
+  sample_collected_at: string | null;
+  processing_at: string | null;
+  report_ready_at: string | null;
+  cancelled_at: string | null;
+  /** Step 4: the latest home visit. address/phone are null for anyone but the patient and the lab. */
+  home_visit: {
+    id: number; slot_start: string; slot_end: string; status: "booked" | "done" | "cancelled"; status_label: string;
+    collector_name: string; cancel_reason: string; address: string | null; phone: string | null;
+  } | null;
+  /** The patient may book a home visit now (every test allows it, sample not taken, none booked). */
+  home_possible: boolean;
+  /** Step 5: the order's live bill (the lab and the patient only; null for a doctor). */
+  bill: { id: number; number: string; status: "pending" | "completed"; status_label: string; total: number } | null;
+};
+
+/** A connected lab and its tests (GET /api/labs/). */
+export type ConnectedLab = {
+  id: number;
+  name: string;
+  city: string;
+  address: string;
+  phone: string;
+  hospital_name: string | null;
+  /** Step 4: the lab has home-collection hours. */
+  home_collection: boolean;
+  tests: LabTest[];
+};
+
+export type LabTrend = {
+  name: string;
+  unit: string;
+  points: { date: string; value: string; flag: LabResult["flag"]; normal_low: string | null; normal_high: string | null; test: string; lab: string }[];
+  latest: LabTrend["points"][number];
+};
+
+/** The order's steps, for the progress line. */
+export const LAB_STEPS: { status: LabOrderStatus; label: string }[] = [
+  { status: "ordered", label: "Ordered" },
+  { status: "sample_collected", label: "Sample collected" },
+  { status: "processing", label: "Processing" },
+  { status: "report_ready", label: "Report ready" },
+];
+
+/* ---------- Pharmacy medicines, shelves and stock (2026-11-30, lab & pharmacy Step 6) ---------- */
+
+export type Rack = { id: number; name: string; rows: number; columns: number; notes: string; medicine_count: number };
+
+export type MedicineForm = "tablet" | "capsule" | "syrup" | "injection" | "ointment" | "drops" | "inhaler" | "powder" | "other";
+export const MEDICINE_FORMS: [MedicineForm, string][] = [
+  ["tablet", "Tablet"], ["capsule", "Capsule"], ["syrup", "Syrup"], ["injection", "Injection"], ["ointment", "Ointment / cream"],
+  ["drops", "Drops"], ["inhaler", "Inhaler"], ["powder", "Powder / sachet"], ["other", "Other"],
+];
+
+export type Medicine = {
+  id: number;
+  brand_name: string;
+  generic_name: string;
+  strength: string;
+  form: MedicineForm;
+  form_label: string;
+  manufacturer: string;
+  unit: string;
+  prescription_required: boolean;
+  reorder_level: number;
+  sale_price: number | string;
+  rack: number | null;
+  rack_name: string | null;
+  shelf_row: number | null;
+  shelf_column: number | null;
+  /** e.g. "A-3-2" (rack A, row 3, column 2); "" = no place yet. */
+  place: string;
+  is_active: boolean;
+  /** Unexpired units; expired units are counted separately and never sold. */
+  stock: number;
+  expired_stock: number;
+  next_expiry: string | null;
+  low_stock: boolean;
+};
+
+export type StockBatch = {
+  id: number;
+  batch_no: string;
+  expiry_date: string;
+  quantity: number;
+  received_quantity: number;
+  purchase_price: number | string | null;
+  supplier: string;
+  received_on: string;
+  expired: boolean;
+};
+
+export type RackGrid = {
+  rack: Rack;
+  cells: { row: number; column: number; medicines: { id: number; name: string; generic_name: string; stock: number; low: boolean; active: boolean }[] }[];
+};
+
+export type FoundMedicine = {
+  id: number; name: string; generic_name: string; form: string; place: string; rack: number | null; row: number | null;
+  column: number | null; stock: number; unit: string; active: boolean; prescription_required: boolean;
+};
+
+export type PharmacyDashboard = {
+  medicines: number; low_stock: number; out_of_stock: number; expiring_batches: number; expiring_units: number;
+  expired_units: number; no_place: number; racks: number;
+  /** Step 7: paid sales (cancelled ones not counted). */
+  sales_today: { count: number; total: number };
+  sales_month: { count: number; total: number };
+};

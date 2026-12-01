@@ -1,4 +1,4 @@
-"""Doctors added in Doctor management are shown to patients, labelled "not bookable online"
+"""Doctors added in Doctor Management are shown to patients, labelled "not bookable online"
 (owner request 2026-11-26: Shiva, a neurologist added by ABC Hospital, didn't appear for "neurology")."""
 
 from datetime import date, timedelta

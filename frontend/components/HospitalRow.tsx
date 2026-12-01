@@ -4,7 +4,7 @@ import { areaOf } from "@/lib/types";
 import HospitalThumb from "./HospitalThumb";
 import Icon from "./Icons";
 
-/** One hospital in a list (Book appointment: other hospitals, Near me). */
+/** One hospital in a list (Book Appointment: other hospitals, Near me). */
 export type HospitalRowData = {
   id: number;
   name: string;
@@ -20,7 +20,7 @@ export type HospitalRowData = {
 
 /**
  * A hospital card: name, a badge (Instant booking / Request appointment), area without house numbers,
- * distance when known, specialties, and the next step (Book appointment / View details).
+ * distance when known, specialties, and the next step (Book Appointment / View details).
  */
 export default function HospitalRow({ h, selected = false, onShowOnMap }: { h: HospitalRowData; selected?: boolean; onShowOnMap?: (id: number) => void }) {
   return (
@@ -66,7 +66,7 @@ export default function HospitalRow({ h, selected = false, onShowOnMap }: { h: H
           </button>
         )}
         <Link href={`/hospitals/${h.id}`} className={`${h.is_partner ? "btn-solid" : "btn-outline"} rounded-xl px-4 py-2 text-center`}>
-          {h.is_partner ? "Book appointment" : "View details"}
+          {h.is_partner ? "Book Appointment" : "View details"}
         </Link>
       </div>
     </article>

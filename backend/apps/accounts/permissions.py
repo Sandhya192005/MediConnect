@@ -64,6 +64,42 @@ class IsHospitalAdmin(BasePermission):
         return request.admin_hospital is not None
 
 
+PROVIDER_ROLES = ("lab", "pharmacy")
+
+
+def account_provider(user):
+    """The lab or pharmacy a lab/pharmacy account runs, or None (also None for every other account)."""
+    if not (user and user.is_authenticated and user.role in PROVIDER_ROLES):
+        return None
+    from apps.providers.models import ProviderAccount
+
+    link = ProviderAccount.objects.select_related("provider").filter(user=user).first()
+    # The role must match the business (a "lab" login never runs a pharmacy).
+    return link.provider if link and link.provider.kind == user.role else None
+
+
+class IsProvider(BasePermission):
+    """A lab or pharmacy account. Views read the business from `request.provider`."""
+
+    message = "Only a lab or pharmacy account can do this."
+    kinds: tuple = PROVIDER_ROLES
+
+    def has_permission(self, request, view):
+        provider = account_provider(request.user)
+        request.provider = provider if provider and provider.kind in self.kinds else None
+        return request.provider is not None
+
+
+class IsLab(IsProvider):
+    message = "Only a lab account can do this."
+    kinds = ("lab",)
+
+
+class IsPharmacy(IsProvider):
+    message = "Only a pharmacy account can do this."
+    kinds = ("pharmacy",)
+
+
 class ReadOnlyOrAdmin(BasePermission):
     """Anyone can read; only a platform admin can create, edit or delete (e.g. hospitals, departments)."""
 

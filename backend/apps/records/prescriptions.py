@@ -1,0 +1,78 @@
+"""
+A doctor adds a patient's prescription (owner request 2026-12-01, "Patient Prescription & Tests").
+
+The prescription is the doctor's own file (PDF or photo), saved as a normal record of type "prescription" in
+the patient's records, uploaded by the doctor (treatment notes stay removed: prescriptions are uploaded
+files, owner rule). So without anything new:
+  - the patient sees it in My Medical Records ("Uploaded by Dr. …") and may delete it, like any record;
+  - a pharmacy that enters the patient ID sees it with the patient's other prescriptions, to fill it.
+
+  GET   /api/records/prescriptions/       the prescriptions this doctor added (the ones the patient keeps)
+  POST  /api/records/prescriptions/       multipart: patient_id, file, title?, notes?, record_date?
+"""
+
+from django.utils import timezone
+from rest_framework import status
+from rest_framework.exceptions import ValidationError
+from rest_framework.parsers import FormParser, MultiPartParser
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.accounts.models import PatientProfile
+from apps.accounts.permissions import IsDoctor
+
+from .models import MedicalRecord
+from .serializers import MedicalRecordSerializer
+
+LIST_LIMIT = 100
+
+
+def doctor_label(user) -> str:
+    return f"Dr. {user.get_full_name() or user.email}"
+
+
+def patient_by_id(patient_id):
+    profile = (PatientProfile.objects.select_related("user")
+               .filter(patient_id=str(patient_id or "").strip().upper(), user__role="patient", user__is_active=True).first())
+    if profile is None:
+        raise ValidationError({"patient_id": "No patient with this ID."})
+    return profile.user
+
+
+def row(r: MedicalRecord, request) -> dict:
+    data = MedicalRecordSerializer(r, context={"request": request}).data
+    profile = getattr(r.patient, "patient_profile", None)
+    data["patient"] = {"name": r.patient.get_full_name() or "Patient", "patient_id": profile.patient_id if profile else None}
+    return data
+
+
+class DoctorPrescriptionsView(APIView):
+    permission_classes = [IsDoctor]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def get(self, request):
+        qs = (MedicalRecord.objects.filter(uploaded_by=request.user, record_type=MedicalRecord.Type.PRESCRIPTION,
+                                           hidden_for_patient=False)
+              .select_related("patient__patient_profile", "uploaded_by").order_by("-created_at")[:LIST_LIMIT])
+        return Response([row(r, request) for r in qs])
+
+    def post(self, request):
+        patient = patient_by_id(request.data.get("patient_id"))
+        if not request.data.get("file"):
+            raise ValidationError({"file": "Add the prescription (PDF, JPG or PNG)."})
+        title = str(request.data.get("title") or "").strip() or f"Prescription from {doctor_label(request.user)}"
+        s = MedicalRecordSerializer(
+            data={"title": title[:150], "record_type": MedicalRecord.Type.PRESCRIPTION,
+                  "record_date": request.data.get("record_date") or timezone.localdate().isoformat(),
+                  "notes": str(request.data.get("notes", ""))[:1000], "file": request.data["file"]},
+            context={"request": request, "patient": patient})
+        s.is_valid(raise_exception=True)
+        record = s.save()
+
+        from apps.labs.services import _notify
+
+        _notify([patient], "prescription_added", "New prescription",
+                f"{doctor_label(request.user)} added a prescription to your medical records. Pharmacies on MediConnect "
+                "see it when you give them your patient ID.", "/patient/records")
+        record = MedicalRecord.objects.select_related("patient__patient_profile", "uploaded_by").get(pk=record.pk)
+        return Response(row(record, request), status=status.HTTP_201_CREATED)

@@ -170,6 +170,321 @@ Real hospital websites and OpenAI are never called by these tests.
 - [x] Phase 7.5 — Hospital lookup from its own website (Playwright) + appointment requests
 - [x] Phase 8 — Playwright end-to-end tests (`e2e/`)
 
+### Lab and pharmacy plan (started 2026-11-30, branch `feature_lab_pharmacy`)
+
+Owner request: two new roles. A **lab** keeps its employees and uploads patients' lab reports, which appear in the patient's medical records. A **pharmacy** (medical shop) keeps its employees, its medicine stock and where each medicine sits on the shelves (rack, row, column).
+Owner decisions: labs and pharmacies are **their own businesses** (own sign-up; the platform admin approves them, like hospitals; they may say which hospital they belong to). **Limited record access**: a lab sees only the reports it uploaded, a pharmacy only prescriptions, and every view is logged.
+
+- [x] Step 1 — Roles and accounts (below)
+- [x] Step 2 — Lab reports into the patient's medical records (below)
+- [x] Step 3 — Lab test catalog, orders, result values and trends (below)
+- [x] Step 4 — Home sample collection (below)
+- [x] Step 5 — Lab bills and dashboard (below)
+- [x] Step 6 — Pharmacy medicines, shelves and batches (below)
+- [x] Step 7 — Pharmacy sales, bills, expiry and low-stock alerts (below)
+- [x] Step 8 — Prescription fill (below)
+- [x] Step 9 — Medicine finder for patients (below)
+- [x] Step 10 — Chatbot tools for labs and pharmacies (below)
+
+#### Patient Prescription & Tests: the doctor adds a prescription (2026-12-01)
+
+- The doctor's **Recommend Tests** page became **Patient Prescription & Tests**: the Patient ID is typed once, then **Add a prescription** (the doctor's PDF or photo, optional title and note) and **Recommend tests** sit side by side, with "Prescriptions you added" and "Tests you recommended" below.
+- The prescription is a normal record of type *prescription* uploaded by the doctor (`records/prescriptions.py`, `GET`/`POST /api/records/prescriptions/`; no new table). Prescriptions stay uploaded files: typed treatment notes remain removed. The patient sees it in My Medical Records ("Uploaded by Dr. …") and is notified; **a pharmacy that enters the patient ID sees it** with the patient's other prescriptions (the existing Step 8 rule), and can fill it. If the patient deletes it, it's gone for everyone.
+- Long menu names now wrap onto two lines instead of being cut.
+
+#### Doctors recommend tests; patients pick the lab (2026-12-01)
+
+- **Why:** in real life the doctor writes "take these tests" and the patient goes to a lab of their choice. So a doctor no longer places a lab order at a lab they pick.
+- **Doctor:** the menu item **Recommend Tests** (was Lab Orders). The doctor enters the Patient ID and the test names (suggestions from the tests labs on MediConnect offer; any name may be typed) and an optional note. Each recommendation shows its progress: waiting for the patient, booked at the lab, report ready. The doctor is told when the patient books it and when the report is ready, and can withdraw one while it waits.
+- **Patient:** **Lab Tests** shows "Recommended by your doctor". **Book at a lab** ticks the matching tests at the lab they choose, and says when that lab doesn't list one. **Done elsewhere** closes it and tells the doctor.
+- **Data:** a new table `lab_recommendation` (`labs.LabRecommendation`, `labs/recommend.py`); booking links the order. Orders doctors placed before stay as history. API: `/api/labs/recommendations/` (+ `close/`), `/api/labs/test-names/`; `POST /api/labs/orders/` is for patients only and takes `recommendation`.
+- Tests: `labs/tests.py` (the whole flow, privacy, no double booking, nothing half-saved), e2e `lab-recommend.spec.ts`.
+
+#### Step 10: chatbot tools for labs and pharmacies (2026-11-30)
+
+- The assistant now answers a lab's and a pharmacy's own questions from their data. It is **read-only**, like every chatbot tool: it never sells, cancels, uploads or changes anything.
+  - **Lab** (`chatbot/lab_tools.py`):
+    - `lab_summary`: orders to do by step, today's work, average time to report, money;
+    - `lab_orders`: open orders or one status;
+    - `lab_home_visits`: a day's visits;
+    - `lab_tests_catalog`: tests, prices, values and normal ranges;
+    - `lab_bills`: unpaid and paid this month.
+  - **Pharmacy** (`chatbot/pharmacy_tools.py`):
+    - `pharmacy_summary`;
+    - `find_on_shelf`: "where is Dolo 650?" → `A-3-2`, with units in stock and the next expiry;
+    - `low_stock`;
+    - `expiring_stock`: within N days, at most 180, plus expired units;
+    - `pharmacy_sales`: a day's bills, total, payment methods, most sold.
+- **Same numbers as the pages**: the dashboards' counting moved into `labs.views.lab_dashboard()` and `pharmacy.views.pharmacy_dashboard()`, which both the pages and the chat use.
+- **Own data only**: each tool re-checks the account's own lab or pharmacy, and `run_tool` refuses any tool outside the role's list. A lab can't use pharmacy tools, and patients can't use either.
+- **Nothing private goes to the chat**: chat messages go to OpenAI, so the tools never send a patient's address, phone, health details or files. Names, patient IDs, tests and statuses only.
+- **Fixed on the way**:
+  - Since Step 1, the chat window treated lab and pharmacy accounts as patients: patient intro, patient example questions and the "Share my location" option. It now has its own intro, subtitle, placeholder and example questions for each ("Where is Dolo 650?", "Which bills are unpaid?").
+  - Normal ranges in the chat said "70.000–100.000"; they now say "70–100".
+- **Tests**:
+  - `chatbot/test_provider_tools.py`: 3 tests, covering each tool against real rows, nothing private in the results, another lab or pharmacy seeing only its own, and each role limited to its own tools.
+  - `providers/tests.py` was updated (labs and pharmacies now have tools).
+  - The full backend suite passes (416, 1 skipped).
+  - e2e `pharmacy.spec.ts` checks the pharmacy's assistant shows its own example questions. `chatbot.spec.ts` still passes.
+
+**The lab and pharmacy plan is complete (Steps 1–10).**
+
+#### Step 9: medicine finder for patients (2026-11-30)
+
+- **Find a medicine** (patients, `/patient/medicines`):
+  - The patient types a brand or generic name; spelling mistakes are fine ("paracetmol", "crocn").
+  - **Near me** shares the browser's location for that search, within 2–50 km. Or they type a **city** (no location needed).
+  - They see the connected pharmacies that have it, with **"In stock" only (never the number of units)**, the price per unit, distance, phone, **Get directions** (Google Maps, using the pin) and a **map** (the hospital map, reused).
+  - Rx medicines say "bring your prescription". The page reminds patients to call before going.
+- **How it works** (`pharmacy/finder.py`, `GET /api/pharmacies/find/?q=&lat=&lng=&radius_km=&city=`):
+  - A new Elasticsearch index **`medicines`** holds names only (brand, generic, maker; never stock), kept in sync by signals and the Celery task `index_medicine_task`; `rebuild_all` includes it.
+  - Matches allow typos, partial typing, brand ↔ generic (the generic name is indexed with each brand) and synonyms. New synonyms: paracetamol/acetaminophen, salbutamol/albuterol, adrenaline/epinephrine.
+  - **PostgreSQL decides what's there**: connected pharmacies only (unconnected ones stay invisible), active medicines, unexpired batches with units left.
+  - **PostGIS** handles distance: the input is validated, the radius is at most 50 km, results are sorted closest first, at most 50 pharmacies.
+  - If Elasticsearch is down, a plain database search is used (`degraded: true`, the page says "simple search for now").
+- **The pharmacy's map pin**: Pharmacy (and Lab) profile → **Map pin**. A pin a business sets itself counts as confirmed (`location_verified`), the same rule as hospitals. The profile API takes `latitude`/`longitude`.
+- **Fixed on the way**: creating a search index could fail with "index already exists" when a rebuild and a Celery worker created it at the same moment. `create_index` now accepts that the other process won. This was seen in `e2e_setup`.
+- The Celery worker and Beat were restarted to load the new indexing task.
+- `HospitalMap` takes `viewHref`: `null` hides "View hospital" for pharmacies.
+- **Chatbot**: the patient guide explains Find a medicine; the pharmacy guide explains the map pin.
+- **Tests**:
+  - `pharmacy/test_finder.py`: 8 tests, against real test indexes. They cover near me (closest first, radius, never counts), sold-out / expired / switched-off medicines not found, typos / brand / generic / synonym, city without location, input checks, the 50 cap, the fallback without Elasticsearch, and a pharmacy's own pin.
+  - The full backend suite passes (413, 1 skipped).
+  - New e2e `medicine-finder.spec.ts`: a connected pharmacy pins itself; the patient finds it "near me" with a typo (the browser location is faked) and by city.
+
+#### Step 8: prescription fill (2026-11-30)
+
+Migration `pharmacy 0003` (`Sale.prescription`).
+- **Prescriptions page** (`/pharmacy/prescriptions`):
+  - The pharmacy enters a patient ID and sees **only that patient's prescriptions**: the ones the patient keeps, never their other records or health details. This follows the owner's "limited access" decision.
+  - The patient's name, ID, age and gender are shown, to be sure it's the right person.
+  - **Open** shows a prescription in the page.
+  - Every lookup and every file opened is in the patient's **Access history**, under a new **Pharmacies** filter. Lookups are throttled like doctors' lookups.
+- **Fill this prescription** opens the counter with the patient and the prescription linked (a "Filling … for patient …" banner, with **Unlink**).
+  - **Rx medicines need no "prescription seen" note when a prescription is linked.** The written note still works for paper prescriptions.
+  - The bill names the prescription and appears in the patient's My payments.
+  - The prescription then shows **"Filled here"** with the bill number, the medicines and the amount. Each pharmacy sees only its own fills.
+- **Rules**:
+  - Only a prescription-type record the patient keeps can be linked.
+  - It must belong to the sale's patient; with a linked prescription, the sale's patient is taken from it.
+  - `records_visible_to` gives a pharmacy only prescriptions; labs still never see them.
+- **API**: `/api/pharmacy/patients/<patient_id>/prescriptions/`; `POST /api/pharmacy/sales/` takes `prescription`.
+- **Chatbot**: the pharmacy guide explains filling prescriptions; the patient guide says a pharmacy sees only prescriptions.
+- **Tests**:
+  - `pharmacy/test_prescriptions.py`: 4 tests, covering prescriptions only (no scans, no hidden records, no health details) with logging, linking the sale and "filled here" per pharmacy, the link rules, and labs still blind to prescriptions.
+  - The full backend suite passes (405, 1 skipped).
+  - New e2e `pharmacy-prescription.spec.ts`: the patient uploads a prescription, the pharmacy finds it by ID, fills it without a note, it shows "Filled here", and the patient sees the pharmacy's look and the bill.
+  - **The whole e2e suite passes: 54/54.** The lab results test and this test now delete, at the end, the records they add to the shared E2E patient, which `records.spec.ts` expects to have none.
+
+#### Step 7: counter sales, bills and daily stock alerts (2026-11-30)
+
+Migration `pharmacy 0002`; rules in `pharmacy/sales.py`.
+- **The counter** (Sales & bills, `/pharmacy/sales`):
+  - Type a medicine: the matches show their shelf place and stock. Add it and set the quantity.
+  - Optionally give a **patient ID**, so the bill also appears in the patient's **My payments**, and/or a customer name.
+  - Then a discount, the payment method, and **Sell**.
+  - Prescription (**Rx**) medicines need "**Prescription seen**" (doctor, date); the Sell button stays off until it's filled. Step 8 will link the patient's uploaded prescription.
+  - Every sale prints as a bill (the slip view).
+  - **Cancel** needs a reason and puts the units back.
+- **First-expiry-first-out**:
+  - A sale takes units from the unexpired batch that expires soonest, then the next. **Expired stock is never sold.** A sale bigger than the unexpired stock is refused, and nothing is taken.
+  - Each line remembers which batches it used (`SaleItemBatch`), so cancelling puts the units back into exactly those batches. A batch that has been sold from can't be deleted.
+- **Integrity in PostgreSQL**, as for appointments: one transaction per sale, the pharmacy row locked (one bill number at a time, e.g. `LP-2026-0001`), and every batch it touches locked (`select_for_update`). A batch's quantity can never go below zero (a database check).
+  - A test runs two real threads that sell the last 3 units at the same moment: one sale goes through, the other is refused, and stock ends at 0.
+- **Daily stock alerts** (`pharmacy.tasks.stock_alerts`, Celery Beat at **08:00** every day):
+  - One "Stock check" notification per pharmacy account: what is low or out of stock (by name), batches expiring within 30 days and within 90 days, and expired units to take off the shelf.
+  - Nothing is sent when all is well.
+  - The worker and Beat were restarted to load it.
+- **Patients**: My payments has a **Pharmacy bills** list (when they gave their patient ID), and they get a "Pharmacy bill" notification.
+- **Pharmacy dashboard**: sales today and this month (cancelled sales not counted).
+- **Fixed on the way**: picking a medicine at the counter could wipe what was typed next, while its price was loading.
+- **API**: `/api/pharmacy/sales/` (+ `cancel/`), `/api/pharmacy/my-bills/` (patients).
+- **Tests**:
+  - `pharmacy/test_sales.py`: 7 tests, covering first-expiry-first-out with expired stock left untouched, cancel restoring the same batches, the Rx note and the patient's bill, sale rules and privacy, the database's below-zero guard, the two-thread race, and the daily alert text (and silence when all is well).
+  - The full backend suite passes (401, 1 skipped).
+  - New e2e `pharmacy-sales.spec.ts`: sell 8 (5 from the batch expiring first + 3 from the next), the Rx sale waits for the note, cancel restores stock, the patient sees and opens the bill. `pharmacy.spec.ts` still passes.
+
+#### Step 6: pharmacy medicines, shelves and stock batches (2026-11-30)
+
+New app `pharmacy` (migration `pharmacy 0001`; API under `/api/pharmacy/`, pharmacy accounts only, each limited to its own data).
+- **Racks** (Shelves page, `/pharmacy/shelves`):
+  - A name (e.g. A, Fridge) and its size in rows × columns of boxes (1–30 each).
+  - A place is written **rack-row-column**, e.g. `A-3-2` = rack A, 3rd row from the top, 2nd box from the left. Several medicines may share a box.
+  - The page draws the rack **box by box**. Clicking a box lists what's in it; boxes with low stock say so.
+  - **Find a medicine on the shelves** searches brand, generic name or maker, and "Show on rack" **lights up the box**.
+  - A rack can't shrink below a medicine on it, or be deleted while it holds medicines.
+- **Medicines** (`/pharmacy/medicines`):
+  - Each has a brand name, generic name, strength, form, maker, what one unit is (tablet, strip, bottle…), price per unit, a "warn when stock is at" level, **needs a prescription** (shown as **Rx**), stocked or not, and its place.
+  - The same name + strength + form can't be added twice.
+  - Filters: Low stock, Expiring in 30 days, Expired stock, No place yet, Not stocked.
+  - A medicine with stock left can't be deleted; switch it off instead.
+- **Stock batches**:
+  - **Receive stock** with the batch number, expiry date, units, cost per unit and supplier. Batches are listed first-to-expire first, ready for Step 7's sales.
+  - **Stock counts only unexpired batches.** Expired units are shown separately and never count.
+  - A count can be corrected, e.g. after a stock check, but units left can never exceed units received.
+- **Database checks**:
+  - a rack's name is unique per pharmacy, and its size is 1–30;
+  - a medicine is unique per pharmacy (name, strength, form), its price is ≥ 0, and its place is all three parts or none;
+  - a batch number is unique per medicine, and units left ≤ units received.
+  - Medicines **restrict** deleting their rack, but deleting the pharmacy removes everything together.
+- **Pharmacy dashboard** (`/api/pharmacy/dashboard/`): medicines stocked (and how many have no place), low and out of stock, units expiring in 30 days, expired units.
+- **Menu**: Medicines and Shelves replace "Medicines & shelves (Soon)". The chatbot's pharmacy guide explains them.
+- **Tests**:
+  - `pharmacy/tests.py`: 6 tests, covering racks and places, the box grid, batches/stock/expiry and filters, find + dashboard, privacy between pharmacies and roles, and the database checks.
+  - The full backend suite passes (394, 1 skipped).
+  - New e2e `pharmacy.spec.ts`: add a rack, a medicine at A-3-2 and a batch of 100; "paracet" lights up box A-3-2; the dashboard counts it.
+
+#### Step 5: lab bills and the lab dashboard (2026-11-30)
+
+Migration `labs 0003`; rules in `labs/billing.py`.
+- **Bills** follow the hospital payment-slip rules and reuse their money checks and line cleaning (`billing/services.py`):
+  - **Make bill** on an order creates a pending bill with one line per test, at the price copied onto the order.
+  - On the new **Bills** page (`/lab/bills`) the lab adds lines (e.g. Home collection), a discount and a note, then marks it **paid** with a method (cash, UPI, card, insurance, other).
+  - A paid bill is locked; **Set back to pending** needs a reason, which stays on the bill. A pending bill can be cancelled, and then a new one can be made.
+  - Numbers run per lab and year, e.g. `CD-2026-0001`, made under a lab-row lock.
+- **Database checks**: a number is unique per lab; one live (not cancelled) bill per order; amounts ≥ 0; a paid bill has a method and a date.
+  - A bill **restricts** deleting its order or lab on their own, but deleting a patient still removes their orders and bills together. `e2e_cleanup` deletes test bills first.
+- **Printing**: the API returns a bill in the same shape as a hospital slip, so the slip view prints it unchanged (`/lab/bills/<id>`, `/patient/payments/lab/<id>`).
+- **Patients**: **My payments** now has a **Lab bills** list, and each order shows its bill. Patients are notified when a bill is made and when it's paid. A doctor never sees the patient's bills.
+- **Lab dashboard** (`/api/lab/dashboard/`), counted from the lab's own rows only:
+  - orders to do (waiting for a sample / in the lab), today's samples, reports and new orders, home visits today;
+  - **average time from sample to report** (last 30 days);
+  - paid this month, waiting to be paid, finished orders not billed yet;
+  - reports ready per day (last 14 days, a `BarChart`) and the 5 most ordered tests this month.
+  - This replaces Step 2's small row of report counts.
+- **Chatbot**: the lab guide covers Bills and the dashboard; the patient guide mentions lab bills.
+- **Tests**:
+  - `labs/test_bills.py`: 5 tests, covering the default lines and the patient's view, edit / pay / reopen / cancel / new number, privacy and input checks, the database guards (including deleting a patient), and dashboard numbers from real rows.
+  - The full backend suite passes (388, 1 skipped).
+  - New e2e `lab-bills.spec.ts`: make a bill from an order, add a line and a discount, mark it paid by UPI, print it, the dashboard counts it, the patient sees it in My payments.
+  - `lab.spec.ts`, `lab-home.spec.ts` and `payments.spec.ts` still pass.
+
+#### Step 4: home sample collection (2026-11-30)
+
+Migration `labs 0002`; rules in `labs/home.py`.
+- **The lab's Home collection page** (`/lab/home`):
+  - Weekly **collection hours**: day + from/to with AM/PM (the duty schedule's `TimeSelect`); several blocks a day are allowed, but not overlapping.
+  - **Upcoming visits**, grouped by day, with the patient's address and phone, the tests and the collector. **Past** shows done and cancelled visits.
+  - In the Test catalog, each test says whether "Sample can be collected at home".
+- **Slots**: the hours are cut into 30-minute times, from 2 hours ahead up to 14 days ahead.
+  - A time is free while one of the lab's **collectors** has no visit then. Collectors are the phlebotomists and lab technicians working there that day.
+  - Booking picks the first free collector.
+- **Integrity in PostgreSQL**, as for appointments:
+  - Booking locks the lab row and checks the time again.
+  - A partial unique constraint refuses the same collector twice in one slot, and a second live visit for one order.
+- **Patients**:
+  - When ordering (only if the lab has hours and **every** chosen test allows it), they tick "Collect the sample at my home" and pick a day, a time, their address and phone. The order and the visit are saved together, or neither is.
+  - For an open order a doctor placed, they use **Book home collection** on the order. **Cancel home visit** keeps the order.
+  - The address and phone are shown only to the patient and the lab. The ordering doctor sees the time only.
+- **The lab**:
+  - **Sample collected** marks the visit done, and fills in "collected by" with the home collector.
+  - "Can't make the home visit" cancels just the visit, with a reason the patient sees.
+  - Cancelling the order also cancels its visit.
+  - Notifications go to the lab when a visit is booked or cancelled, and to the patient when the lab cancels.
+- **Lab dashboard**: "Home visits today". **Chatbot**: the patient and lab guides explain home collection.
+- **API**:
+  - `/api/labs/<lab>/home-slots/?date=`
+  - `/api/labs/orders/` with `home: {slot_start, address, phone}`
+  - `/api/labs/orders/<id>/home/` (POST to book, DELETE to cancel)
+  - `/api/lab/home-hours/` (GET/PUT), `/api/lab/home-visits/?when=`, `/api/lab/orders/<id>/home-cancel/`
+- **Fixed on the way**: on phones, the Lab tests, Lab orders and Patient reports pages could become wider than the screen. Their two-column grids now have an explicit single column on small screens.
+- **Tests**:
+  - `labs/test_home.py`: 8 tests, with the clock frozen at 09:00. They cover the slot rules, booking with the order, one collector never booked twice (and a second collector adding room), the database guard, the booking rules (nothing left behind when one fails), booking later, cancelling and rebooking, collecting, the lab cancelling, the hours editor, and the address hidden from doctors.
+  - The full backend suite passes (383, 1 skipped).
+  - New e2e `lab-home.spec.ts`: the lab sets its hours in the app, the patient books a home visit, the lab sees it and marks the sample collected. `lab.spec.ts` still passes.
+
+#### Step 3: lab test catalog, orders, results and trends (2026-11-30)
+
+New app `labs` (migration `labs 0001`; rules in `labs/services.py`):
+- **Test catalog** (`/lab/tests`):
+  - Each test has a name, code, sample type, price, hours to result, preparation (shown to patients) and a "taking orders" switch.
+  - Each test lists the **values it measures**, each with a unit and a normal range.
+  - Database checks: a name is unique per lab, the price is ≥ 0, and a range's low limit is not above its high limit.
+- **Orders** come from three places:
+  - A **patient** books at a lab (Lab tests page).
+  - A **doctor** orders for a patient ID (Lab orders page).
+  - The lab adds a **walk-in** by patient ID (logged in the patient's access history, as in Step 2).
+  - Patients and doctors see only **connected** labs, the same rule as hospitals. An unconnected lab can still take walk-ins.
+- **Steps**: Ordered → Sample collected → Processing → Report ready.
+  - Each step locks the order row, so two clicks can't both move it.
+  - Collecting a sample gives it a sample ID, e.g. `CD-261130-003`: the lab's initials, the date and a running number. Numbers are made under a lab-row lock, and the database makes them unique per lab.
+  - The lab can record who collected the sample and who checked the report (its own current employees only).
+  - **Report ready** needs the report file. It goes into the patient's medical records (Step 2), and the patient and the ordering doctor are told.
+  - **Cancel**: the patient or doctor can cancel until the sample is taken; after that only the lab can, and it must give a reason the patient sees.
+- **Results**:
+  - The lab enters values per test. Each value copies its unit and normal range from the catalog at that moment, so later catalog edits never change old results.
+  - Each value is marked **Low / Normal / High**.
+  - Patients and doctors see the values only once the report is ready. High and Low are written out in words, not shown by colour alone.
+- **Trends**: Lab tests → "My results over time" shows each value over time, with the normal range as a shaded band (new `TrendChart` in `components/Charts.tsx`, built with the dataviz guidance).
+- **Menus**:
+  - Lab: Test orders, Test catalog.
+  - Patient: Lab tests.
+  - Doctor: Lab orders.
+  - The lab dashboard shows "Test orders to do".
+  - The chatbot guides cover all of these.
+- **API**:
+  - The lab's side: `/api/lab/tests/`, `/api/lab/orders/` (+ `collect/`, `process/`, `results/`, `ready/`, `cancel/`).
+  - Patients and doctors: `/api/labs/` (connected labs and their tests), `/api/labs/orders/` (+ `cancel/`), `/api/labs/trends/`.
+- `e2e_cleanup` deletes a test lab's orders first. A lab's orders protect it from deletion, because they are patients' history.
+- **Tests**:
+  - `labs/tests.py`: 9 tests, covering the whole journey, a doctor's order, walk-ins, the order rules, cancelling, checks on result input, sample ID uniqueness and trends.
+  - The full backend suite passes (375, 1 skipped).
+  - e2e `lab.spec.ts` now has 2 tests. The new one: the lab adds a test, the patient books it, the lab takes it to "Report ready", and the patient sees "▲ High" and the chart.
+
+#### Step 2: lab reports into the patient's medical records (2026-11-30)
+
+Owner decision: **any signed-up lab may upload**, connected with MediConnect or not, because labs keep their own records here.
+- **Patient reports** page (`/lab/reports`):
+  - The lab enters a patient ID and sees only the patient's name, ID, age and gender, so it can check it's the right person. It never sees health details or other records.
+  - It uploads a PDF, JPG or PNG as a lab report, scan, X-ray or other (never a prescription or discharge summary).
+  - It sees only the reports it uploaded itself, and can delete its own copy.
+  - **Recent uploads** lists all of the lab's reports, with search by title, patient name or patient ID.
+- **The patient**:
+  - Sees the report in My medical records ("Uploaded by <lab>") and gets a "New medical record" notification.
+  - Their doctors and hospitals can open it like any other record.
+  - Each side deletes only its own copy, the same rule as hospital uploads.
+  - Every lab lookup and every file it opens is in the patient's **Access history**, under a new **Labs** filter.
+- **Lab dashboard**: real counts of reports this month, reports in total, and patients served.
+- **Backend**:
+  - `MedicalRecord.uploaded_by_provider` and `hidden_for_provider` (migration `records 0006`).
+  - `records_visible_to` limits a lab to its own uploads; pharmacies see nothing yet.
+  - `delete_for_provider`, and `log_access(place=…)`.
+  - API: `/api/provider/patients/<patient_id>/` (lookup, logged, throttled like doctors' lookups), `.../records/` (upload), `.../records/<id>/` (delete), `/api/provider/reports/`.
+- **Chatbot**: the lab guide explains Patient reports.
+- **Tests**:
+  - `providers/test_lab_records.py`: 8 tests, including a lab never seeing the patient's own records or another lab's, prescriptions being refused, and each side's delete.
+  - The full backend suite passes (366, 1 skipped).
+  - New e2e `lab.spec.ts`: a fresh lab adds an employee and uploads a report by patient ID; the patient sees it and the lab's visit, then removes it while the lab keeps its copy.
+  - `records.spec.ts` and `patient-management.spec.ts` still pass.
+
+#### Step 1: roles and accounts (2026-11-30)
+
+- New roles `lab` and `pharmacy` (`accounts 0009`). New app `providers` (migration `providers 0001`):
+  - `Provider` (table `provider`): kind, name, contact details, city, an optional pin (never invented), an optional hospital it belongs to, and `is_approved` (unapproved = invisible to patients, as for hospitals).
+  - `ProviderAccount` links the login to its business.
+  - `ProviderConnectionRequest`: at most one pending request per business, enforced by the database.
+  - `ProviderStaff`: employees with no login. Lab roles are lab technician, phlebotomist, pathologist, receptionist, delivery and other; pharmacy roles are pharmacist, pharmacy assistant, cashier, receptionist, delivery and other. Database checks: salary ≥ 0, and the leaving date is not before joining.
+- **Sign-up**: `POST /api/auth/register-provider/ {kind, email, password, name, city, phone}`. The business's email is its login, the same as hospitals. On the website: Sign up → "Lab" or "Pharmacy". `/api/auth/me/` returns `provider` ({id, kind, name, is_approved}).
+- **Login**: new **Lab** and **Pharmacy** role cards. The chosen card must match the account, as for the other roles.
+- **Lab / pharmacy pages** (`/lab/*`, `/pharmacy/*`):
+  - **Dashboard**: real employee counts and monthly salaries, the connection box (Request connection → waiting → declined/disconnected with the reason → Ask again), and "Soon" cards for the next steps.
+  - **Employees**: add, edit, mark as left or delete; search and filters.
+  - **Profile**: name, phone, address, city, and the connected hospital it belongs to. A connected business can't empty its address or phone, and a change of name or city notifies the platform admin.
+  - The menu shows the later steps as "Soon".
+  - API: `/api/provider/overview/`, `profile/`, `connection/`, `staff/` (+ `staff/kinds/`), all limited to the account's own business (permissions `IsProvider` / `IsLab` / `IsPharmacy` in `accounts/permissions.py`).
+- **Platform admin**:
+  - **Connection requests** now also lists labs and pharmacies (Approve, or Decline with a note).
+  - New page **Labs & pharmacies** lists connected ones with **Disconnect** (a reason is needed).
+  - API: `/api/platform/provider-requests/`, `/api/platform/connected-providers/`.
+- **Chatbot**: labs and pharmacies get their own role (a guide to their pages, no data tools yet). Before this they would have been treated as patients.
+- `e2e_cleanup` also removes test labs and pharmacies (named "E2E …" or run by an `e2e.*` account) and the admin notifications they caused.
+- **Tests**:
+  - `providers/tests.py`: 13 tests, including another lab's employees being a 404, employee roles that don't suit the business being refused, and lab accounts never reaching hospital or platform pages or patient records.
+  - The full backend suite passes (357, 1 skipped, before the `e2e_cleanup` test was added).
+  - e2e `auth.spec.ts`: 9/9.
+  - Checked against the running server: sign-up, login, staff, connection request and the refusals.
+  - Checked in the browser: sign-up → dashboard → request connection → add employee → profile.
+
 ### Dashboards plan (patient / doctor / admin)
 
 Owner decisions (2026-11-16): one admin per hospital; a doctor may open the records of any patient who has had an appointment at their hospital, and every view is logged; the logged-in pages follow the owner's reference design (the public home page keeps its own look).

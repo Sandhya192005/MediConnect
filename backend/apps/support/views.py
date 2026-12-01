@@ -28,7 +28,7 @@ class SupportRequestViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, mixi
                             viewsets.GenericViewSet):
     """
     GET/POST /api/support/ — your own support requests (anyone logged in). Sending is limited to 10 an hour.
-    The platform admin answers in the Support inbox (/api/support/inbox/); the reply shows here and as a notification.
+    The platform admin answers in the Support Inbox (/api/support/inbox/); the reply shows here and as a notification.
     """
 
     serializer_class = SupportRequestSerializer
@@ -48,7 +48,7 @@ class SupportRequestViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, mixi
         body = (
             f"From: {who} <{user.email}> ({user.role})\n"
             f"Topic: {req.get_topic_display()}\n\n{req.message}\n\n"
-            f"Answer it in MediConnect: Support inbox (/admin/support)."
+            f"Answer it in MediConnect: Support Inbox (/admin/support)."
         )
         # Tell the support inbox (Mailpit locally). Best effort: a mail problem never loses the request.
         transaction.on_commit(lambda: send_mail(f"[Support #{req.pk}] {req.subject}", body,
@@ -61,7 +61,7 @@ class SupportRequestViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, mixi
 
 class SupportInboxViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
     """
-    The platform admin's Support inbox (owner request 2026-11-20), replacing replies in Django admin.
+    The platform admin's Support Inbox (owner request 2026-11-20), replacing replies in Django Admin.
 
     GET  /api/support/inbox/?status=open|closed
     POST /api/support/inbox/<id>/reply/  {reply}  — closes the message; the sender gets a notification

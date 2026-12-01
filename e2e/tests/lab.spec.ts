@@ -1,0 +1,145 @@
+import { expect, test } from "@playwright/test";
+import { API, e2e, login, patientToken } from "./helpers";
+
+/**
+ * Labs (owner request 2026-11-30, lab & pharmacy plan Steps 1–2): a lab signs up, adds an employee, and uploads a
+ * report for the E2E patient by patient ID; the patient sees it ("Uploaded by <lab>") and the lab's visit in
+ * their access history. Each run signs up a fresh e2e.lab.* account; `manage.py e2e_cleanup` removes it.
+ */
+const PDF = Buffer.from("%PDF-1.4\n% MediConnect e2e lab report\n");
+
+test("a lab uploads a report into a patient's records", async ({ page, request }) => {
+  test.setTimeout(120_000);
+  const stamp = Date.now();
+  const lab = { email: `e2e.lab.${stamp}@mediconnect.dev`, name: `E2E Lab ${stamp}`, password: "Lab-E2e-4821!" };
+  const signup = await request.post(`${API}/api/auth/register-provider/`, {
+    data: { kind: "lab", email: lab.email, password: lab.password, name: lab.name, city: "Chennai", phone: "044 2000" },
+  });
+  expect(signup.status()).toBe(201);
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await login(page, lab.email, lab.password, "Lab");
+  await expect(page).toHaveURL(/\/lab$/);
+  await expect(page.getByText("Not connected to MediConnect yet")).toBeVisible();
+
+  // An employee
+  await page.getByRole("link", { name: "Employees", exact: true }).click();
+  await page.getByRole("button", { name: "Add employee" }).click();
+  const form = page.getByRole("form", { name: "Add employee" });
+  await form.getByLabel("Full name").fill("Priya S");
+  await form.getByLabel("Role").selectOption("lab_technician");
+  await form.getByLabel("Monthly salary (₹)").fill("22000");
+  await form.getByRole("button", { name: "Add employee" }).click();
+  await expect(page.getByRole("listitem", { name: "Priya S" }).getByTestId("staff-role")).toHaveText("Lab technician");
+
+  // A report for the E2E patient, by patient ID (an unconnected lab may upload: owner decision)
+  const { patient_id } = e2e().patient;
+  await page.getByRole("link", { name: "Patient Reports", exact: true }).click();
+  await page.getByLabel("Patient ID").fill(patient_id.toLowerCase());
+  await page.getByRole("button", { name: "Find patient" }).click();
+  await expect(page.getByRole("region", { name: "Patient" })).toContainText(patient_id);
+  const title = `Lab CBC ${stamp}`;
+  await page.getByLabel("File").setInputFiles({ name: "cbc.pdf", mimeType: "application/pdf", buffer: PDF });
+  await page.getByLabel("Title").fill(title);
+  await page.getByRole("button", { name: "Upload record" }).click();
+  await expect(page.getByRole("region", { name: /Reports from your lab \(1\)/ }).getByText(title)).toBeVisible();
+  await expect(page.getByRole("region", { name: /Recent uploads/ }).getByText(title)).toBeVisible();
+
+  // The patient sees it, uploaded by the lab, and the lab's visit in the access history.
+  await page.getByRole("button", { name: "Log out" }).click();
+  await login(page, e2e().patient.email);
+  await page.goto("/patient/records");
+  await expect(page.getByText(title)).toBeVisible();
+  await expect(page.getByText(`Uploaded by ${lab.name}`).first()).toBeVisible();
+  await page.goto("/patient/records/access");
+  await page.getByRole("button", { name: /^Labs \(\d+\)$/ }).click();
+  await expect(page.getByText(`${lab.name} (lab)`).first()).toBeVisible();
+
+  // The patient removes it from their records; the lab keeps its copy (checked through the API).
+  page.once("dialog", (d) => d.accept());
+  await page.goto("/patient/records");
+  await page.getByRole("button", { name: `Delete ${title}` }).click();
+  await expect(page.getByText(title)).toHaveCount(0);
+  const token = (await (await request.post(`${API}/api/auth/login/`, { data: { email: lab.email, password: lab.password } })).json()).access;
+  const kept = await (await request.get(`${API}/api/provider/reports/`, { headers: { Authorization: `Bearer ${token}` } })).json();
+  expect(kept.results.map((r: { title: string }) => r.title)).toContain(title);
+});
+
+/** Step 3: a connected lab lists a test; the patient books it; the lab takes it to "Report ready"; the patient sees the result. */
+test("a patient books a lab test and sees the flagged result and trend", async ({ page, request }) => {
+  test.setTimeout(150_000);
+  const stamp = Date.now();
+  const lab = { email: `e2e.lab.${stamp}@mediconnect.dev`, name: `E2E Lab ${stamp}`, password: "Lab-E2e-4821!" };
+  expect((await request.post(`${API}/api/auth/register-provider/`, {
+    data: { kind: "lab", email: lab.email, password: lab.password, name: lab.name, city: "Chennai", phone: "044 2000" },
+  })).status()).toBe(201);
+  // Connected by the (E2E) platform admin through the API, so patients can find it.
+  const labToken = (await (await request.post(`${API}/api/auth/login/`, { data: { email: lab.email, password: lab.password } })).json()).access;
+  const asLab = { Authorization: `Bearer ${labToken}` };
+  const req = await (await request.post(`${API}/api/provider/connection/`, { headers: asLab, data: { address: "1 Test Street", phone: "044 2000" } })).json();
+  const bossToken = (await (await request.post(`${API}/api/auth/login/`, { data: { email: e2e().platform.email, password: e2e().password } })).json()).access;
+  expect((await request.post(`${API}/api/platform/provider-requests/${req.id}/approve/`, { headers: { Authorization: `Bearer ${bossToken}` }, data: {} })).status()).toBe(200);
+
+  // The lab adds a test with one measured value.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await login(page, lab.email, lab.password, "Lab");
+  await page.getByRole("link", { name: "Test Catalog", exact: true }).click();
+  await page.getByRole("button", { name: "Add test" }).click();
+  const form = page.getByRole("form", { name: "Add test" });
+  await form.getByLabel("Test name").fill("Fasting blood sugar");
+  await form.getByLabel("Price (₹)").fill("150");
+  await form.getByRole("button", { name: "+ Add a value" }).click();
+  await form.getByLabel("Value 1 name").fill("Fasting glucose");
+  await form.getByLabel("Value 1 unit").fill("mg/dL");
+  await form.getByLabel("Value 1 normal from").fill("70");
+  await form.getByLabel("Value 1 normal to").fill("100");
+  await form.getByRole("button", { name: "Add test" }).click();
+  await expect(page.getByRole("listitem", { name: "Fasting blood sugar" })).toContainText("Fasting glucose");
+  await page.getByRole("button", { name: "Log out" }).click();
+
+  // The patient books it.
+  await login(page, e2e().patient.email);
+  await page.goto("/patient/lab-tests");
+  await page.getByLabel("Find a lab").fill(lab.name);
+  await page.getByRole("radio", { name: new RegExp(lab.name) }).click();
+  await page.getByRole("checkbox").first().check();
+  await page.getByRole("button", { name: /Order 1 test · ₹150/ }).click();
+  await expect(page.getByRole("status")).toContainText(`Ordered at ${lab.name}`);
+  const myOrder = page.getByRole("listitem").filter({ hasText: lab.name }).first();
+  await expect(myOrder.getByTestId("lab-status")).toHaveText("Ordered");
+  await page.getByRole("button", { name: "Log out" }).click();
+
+  // The lab takes it to "Report ready".
+  await login(page, lab.email, lab.password, "Lab");
+  await page.getByRole("link", { name: "Test Orders", exact: true }).click();
+  const row = page.getByRole("listitem", { name: /Order for/ }).first();
+  await row.getByRole("button", { name: "Sample collected" }).click();
+  await expect(row.getByTestId("lab-status")).toHaveText("Sample collected");
+  await row.getByRole("button", { name: "Start processing" }).click();
+  await expect(row.getByTestId("lab-status")).toHaveText("Processing");
+  await row.getByLabel("Fasting glucose result").fill("126");
+  await row.getByRole("button", { name: "Save results" }).click();
+  await expect(row.getByText("Results saved.")).toBeVisible();
+  await row.getByLabel("Report file").setInputFiles({ name: "fbs.pdf", mimeType: "application/pdf", buffer: PDF });
+  await row.getByRole("button", { name: "Report ready" }).click();
+  await page.getByRole("button", { name: "Report ready" }).first().click(); // the tab
+  await expect(page.getByRole("listitem", { name: /Order for/ }).first().getByTestId("lab-status")).toHaveText("Report ready");
+  await page.getByRole("button", { name: "Log out" }).click();
+
+  // The patient sees the value marked High, and the chart.
+  await login(page, e2e().patient.email);
+  await page.goto("/patient/lab-tests");
+  const done = page.getByRole("listitem").filter({ hasText: lab.name }).first();
+  await expect(done.getByTestId("lab-status")).toHaveText("Report ready");
+  await expect(done.getByText("126 mg/dL")).toBeVisible();
+  await expect(done.getByText("▲ High")).toBeVisible();
+  await expect(page.getByRole("region", { name: "My results over time" })).toBeVisible();
+  await expect(page.getByRole("img", { name: /Fasting glucose over time/ })).toBeVisible();
+
+  // Tidy up: the report went into the shared E2E patient's records; other tests expect none left behind.
+  const T = { Authorization: `Bearer ${await patientToken(request)}` };
+  const mine = await (await request.get(`${API}/api/records/`, { headers: T })).json();
+  for (const r of (mine.results ?? mine) as { id: number; uploaded_by_provider_name: string | null }[]) {
+    if (r.uploaded_by_provider_name === lab.name) await request.delete(`${API}/api/records/${r.id}/`, { headers: T });
+  }
+});

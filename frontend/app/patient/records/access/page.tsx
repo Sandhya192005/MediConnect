@@ -8,22 +8,27 @@ import RoleGuard from "@/components/RoleGuard";
 import { api, errorMessage } from "@/lib/api";
 import { timeAgo, type RecordAccess } from "@/lib/types";
 
-type Who = "doctor" | "hospital" | "admin";
+type Who = "doctor" | "hospital" | "lab" | "pharmacy" | "admin";
 type Filter = "all" | Who;
 
 /** Who looked: a doctor, a hospital account, or the MediConnect (platform) admin. Older hospital entries say "admin". */
-const whoOf =(e: RecordAccess): Who =>
-  e.viewer_role === "doctor" ? "doctor" : e.viewer_role === "hospital" || e.hospital_name ? "hospital" : "admin";
+const whoOf = (e: RecordAccess): Who =>
+  e.viewer_role === "doctor" ? "doctor"
+    : e.viewer_role === "lab" ? "lab" : e.viewer_role === "pharmacy" ? "pharmacy" // labs and pharmacies (2026-11-30)
+    : e.viewer_role === "hospital" || e.hospital_name ? "hospital" : "admin";
+const ROLE_WORD: Record<Exclude<Who, "doctor">, string> = { hospital: "hospital", lab: "lab", pharmacy: "pharmacy", admin: "MediConnect admin" };
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: "all", label: "All" },
   { key: "doctor", label: "Doctors" },
   { key: "hospital", label: "Hospitals" },
+  { key: "lab", label: "Labs" },
+  { key: "pharmacy", label: "Pharmacies" },
   { key: "admin", label: "MediConnect admin" },
 ];
 
 /**
- * Access history (owner request 2026-11-26): every time a doctor, hospital or the MediConnect admin opened the
+ * Access History (owner request 2026-11-26): every time a doctor, hospital or the MediConnect admin opened the
  * patient's records or a file, on its own page with filters. My records links here.
  */
 export default function AccessHistoryPage() {
@@ -36,17 +41,17 @@ export default function AccessHistoryPage() {
   }, []);
 
   const count = (f: Filter) => (log ?? []).filter((e) => f === "all" || whoOf(e) === f).length;
-  // The admin chip only appears if the MediConnect admin ever looked.
-  const filters = FILTERS.filter((f) => f.key !== "admin" || count("admin") > 0);
+  // The Labs, Pharmacies and admin chips only appear if one of them ever looked.
+  const filters = FILTERS.filter((f) => !["admin", "lab", "pharmacy"].includes(f.key) || count(f.key) > 0);
   const shown = (log ?? []).filter((e) => filter === "all" || whoOf(e) === filter);
 
   return (
     <RoleGuard role="patient">
-      <Link href="/patient/records" className="dash-link mb-4 inline-flex items-center gap-1 text-sm">← My medical records</Link>
+      <Link href="/patient/records" className="dash-link mb-4 inline-flex items-center gap-1 text-sm">← My Medical Records</Link>
       <div className="mb-6">
-        <h1 className="page-title">Access history</h1>
+        <h1 className="page-title">Access History</h1>
         <p className="page-subtitle text-sm">
-          Any doctor or hospital on MediConnect can open your records with your patient ID. Every time they do, it&apos;s listed here.
+          Any doctor or hospital on MediConnect can open your records with your patient ID; a lab sees only the reports it uploaded, and a pharmacy only your prescriptions. Every time anyone opens them, it&apos;s listed here.
         </p>
       </div>
       {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
@@ -77,7 +82,7 @@ export default function AccessHistoryPage() {
                   <Icon name={e.action === "download" ? "file" : "eye"} className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
                   <span className="min-w-0 flex-1">
                     <span className="font-[650] text-[#00295c]">{who === "doctor" ? `Dr. ${e.viewer_name}` : e.viewer_name}</span>
-                    {who !== "doctor" && <span className="text-slate-500"> ({who === "hospital" ? "hospital" : "MediConnect admin"})</span>}
+                    {who !== "doctor" && <span className="text-slate-500"> ({ROLE_WORD[who]})</span>}
                     {e.hospital_name && e.hospital_name !== e.viewer_name && <span className="text-slate-500"> · {e.hospital_name}</span>}
                     <span className="block text-xs text-slate-500">
                       {e.action_label}

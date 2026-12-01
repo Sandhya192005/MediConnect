@@ -5,7 +5,7 @@ import { bookAsPatient, cancelPatientBookings, e2e, login, tomorrow } from "./he
  * Booking flow (owner decisions 2026-11-21), hospital request:
  * patient books through the hospital's page → hospital Accept & assign / Decline → doctor Reject (reason) →
  * back to the hospital → Reassign → doctor Accept → "Duty assigned for you" and the doctor's page in
- * Doctor management (Accepted / Rejected).
+ * Doctor Management (Accepted / Rejected).
  */
 test("hospital request: hospital assigns, doctor rejects, hospital reassigns, doctor accepts", async ({ page, browser, request }) => {
   test.setTimeout(150_000); // seven steps across three logins
@@ -18,7 +18,7 @@ test("hospital request: hospital assigns, doctor rejects, hospital reassigns, do
     await page.getByRole("link", { name: /Eshwar Testdoctor/ }).first().click();
     await expect(page).toHaveURL(/via=hospital/);
     await expect(page.getByTestId("booking-route")).toContainText(`Booking through ${partner_hospital.name}`);
-    const booking = page.locator("section", { has: page.getByRole("heading", { name: "Book an appointment" }) });
+    const booking = page.locator("section", { has: page.getByRole("heading", { name: "Book an Appointment" }) });
     await Promise.all([
       page.waitForResponse((r) => r.url().includes(`/slots/?date=${tomorrow()}`) && r.ok()),
       booking.locator("div.overflow-x-auto button").nth(1).click(),
@@ -81,7 +81,7 @@ test("hospital request: hospital assigns, doctor rejects, hospital reassigns, do
     await doc.reload();
     await doc.locator("li", { hasText: "Fever" }).getByRole("button", { name: /^Accept/ }).click();
     await expect(doc.locator("li", { hasText: "Fever" })).toContainText("confirmed");
-    await doc.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Duty schedule" }).click();
+    await doc.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Duty Schedule" }).click();
     await expect(doc.getByRole("region", { name: "Duty assigned for you" })).toContainText(`From ${partner_hospital.name}`);
 
     // 6. The patient sees it confirmed, and the declined one with the hospital's reason.
@@ -89,7 +89,7 @@ test("hospital request: hospital assigns, doctor rejects, hospital reassigns, do
     await expect(page.locator("li", { hasText: "Fever" })).toContainText("confirmed");
     await expect(page.locator("li", { hasText: "Follow-up" })).toContainText("Declined by the hospital: The doctor is in surgery then");
 
-    // 7. Doctor management → the doctor's page: the visit is accepted, and 1 rejection with the reason.
+    // 7. Doctor Management → the doctor's page: the visit is accepted, and 1 rejection with the reason.
     // (Accepted also counts the no-show test's completed visit, made by e2e_setup.)
     await hospital.goto(`/admin/doctors/${doctor.id}`);
     await expect(hospital.getByRole("region", { name: "Accepted appointments" })).toContainText("Esha Patient");

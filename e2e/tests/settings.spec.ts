@@ -30,12 +30,13 @@ test("profile view, edit and change password", async ({ page, request }) => {
   await loginByForm(page, email, START);
   await expect(page).toHaveURL(/\/patient$/);
 
-  // The avatar menu opens Profile & settings: a read-only profile first.
+  // The avatar menu opens My Profile: a read-only profile first (2026-11-30: profile and settings are separate).
   await page.getByRole("button", { name: /^Account menu/ }).click();
-  await page.getByRole("menuitem", { name: "Profile & settings" }).click();
-  await expect(page.getByRole("heading", { name: "Profile & settings" })).toBeVisible();
+  await page.getByRole("menuitem", { name: "My Profile" }).click();
+  await expect(page.getByRole("heading", { name: "My Profile" })).toBeVisible();
   const personal = page.getByRole("region", { name: "Personal information" });
-  await expect(personal).toContainText(email);
+  await expect(personal).toContainText("Nila Tester");
+  await expect(personal).not.toContainText(email); // the login email lives on Settings only
   await expect(personal).toContainText(/Date of birth\s*Not added/);
 
   // Edit → change name and date of birth → Save → back to the profile with the new values.
@@ -58,7 +59,13 @@ test("profile view, edit and change password", async ({ page, request }) => {
   await again.getByRole("button", { name: "Cancel" }).click();
   await expect(personal).toContainText("Nilaa Tester");
 
-  // Security → Change password.
+  // Settings: the account only (login email + password), with a way back to My Profile.
+  await page.getByRole("button", { name: /^Account menu/ }).click();
+  await page.getByRole("menuitem", { name: "Settings" }).click();
+  await expect(page.getByRole("heading", { name: "Account Settings" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Sign-in & security" })).toContainText(email);
+  await expect(page.getByRole("region", { name: "Your details" }).getByRole("link", { name: /Open My Profile/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Personal information" })).toHaveCount(0); // nothing repeated
   await page.getByRole("button", { name: "Change password" }).click();
   const pw = page.getByRole("region", { name: "Change password" });
   await pw.getByLabel("Current password").fill("wrong-one");
@@ -80,7 +87,7 @@ test("a patient fills in health details and a doctor sees them, allergies first"
   const email = await newPatient(request);
   await loginByForm(page, email, START);
   await expect(page).toHaveURL(/\/patient$/);
-  await page.goto("/settings");
+  await page.goto("/patient/profile");
   await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
 
   // The patient ID is shown but locked (2026-11-21): on the profile and in the edit form.
@@ -195,13 +202,13 @@ test("contact support from the sidebar", async ({ page }) => {
   await expect(mine.getByText(subject)).toBeVisible();
   await expect(mine.getByText("Open").first()).toBeVisible();
 
-  // Support inbox (2026-11-20): the platform admin sees it in the app, without "Need help?" of their own.
+  // Support Inbox (2026-11-20): the platform admin sees it in the app, without "Need help?" of their own.
   await page.getByRole("button", { name: "Log out" }).click();
   await login(page, e2e().platform.email);
   await expect(page.getByRole("link", { name: /Need help\?/ })).toHaveCount(0);
   await expect(page.getByText("Emergency? Call")).toHaveCount(0); // not on the platform admin's menu (2026-11-21)
-  await expect(page.getByRole("link", { name: /Support inbox .*open message/ })).toBeVisible();
-  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Support inbox" }).click();
+  await expect(page.getByRole("link", { name: /Support Inbox .*open message/ })).toBeVisible();
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Support Inbox" }).click();
   const msg = page.getByRole("listitem", { name: subject });
   await expect(msg).toContainText("Doctor · Eshwar Testdoctor");
   await expect(msg).toContainText("I can't open a patient's X-ray file.");

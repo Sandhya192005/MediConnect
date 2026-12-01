@@ -34,7 +34,7 @@ export default function PatientRecordsPage() {
   return (
     <RoleGuard role="patient">
       <div className="mb-6">
-        <h1 className="page-title">My medical records</h1>
+        <h1 className="page-title">My Medical Records</h1>
         <p className="page-subtitle text-sm">Keep your reports, scans and X-rays in one place, ready for your doctor.</p>
       </div>
       {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
@@ -55,7 +55,7 @@ export default function PatientRecordsPage() {
 
           <Panel title="Who opened your records">
             <p className="-mt-2 mb-4 text-xs text-slate-500">
-              Any doctor or hospital on MediConnect can open your records with your patient ID. Every time they do, it&apos;s saved in your access history.
+              Any doctor or hospital on MediConnect can open your records with your patient ID. A lab sees only the reports it uploaded, and a pharmacy only your prescriptions. Every time anyone opens them, it&apos;s saved in your access history.
             </p>
             {/* The full list lives on its own page with filters (owner request 2026-11-26). */}
             {log === null ? (

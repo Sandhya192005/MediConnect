@@ -21,6 +21,16 @@ export type HospitalRegisterInput = {
   hospital_phone?: string;
 };
 
+/** A lab or pharmacy signing up (2026-11-30): like a hospital, the business is the account. */
+export type ProviderRegisterInput = {
+  kind: "lab" | "pharmacy";
+  email: string;
+  password: string;
+  name: string;
+  city: string;
+  phone?: string;
+};
+
 type AuthState = {
   user: User | null;
   loading: boolean;
@@ -28,8 +38,9 @@ type AuthState = {
   login: (email: string, password: string, remember?: boolean, tab?: LoginTab) => Promise<User>;
   register: (input: RegisterInput) => Promise<User>;
   registerHospital: (input: HospitalRegisterInput) => Promise<User>;
+  registerProvider: (input: ProviderRegisterInput) => Promise<User>;
   logout: () => void;
-  /** Reload the logged-in user (e.g. after editing your name on Profile & settings). */
+  /** Reload the logged-in user (e.g. after editing your name on My Profile). */
   refresh: () => Promise<void>;
 };
 
@@ -39,10 +50,10 @@ const AuthContext = createContext<AuthState | null>(null);
 export const dashboardFor = (role: Role) => (role === "hospital" ? "/admin" : `/${role}`);
 
 /**
- * The four login tabs (owner requests 2026-11-18/19): Patient, Doctor, Hospital (role "hospital": the
- * hospital's own account) and Admin (role "admin": the MediConnect platform admin).
+ * The login tabs (owner requests 2026-11-18/19, 2026-11-30): Patient, Doctor, Hospital (role "hospital": the
+ * hospital's own account), Lab, Pharmacy and Admin (role "admin": the MediConnect platform admin).
  */
-export type LoginTab = "patient" | "doctor" | "hospital" | "admin";
+export type LoginTab = "patient" | "doctor" | "hospital" | "lab" | "pharmacy" | "admin";
 
 /** Which tab an account belongs on. */
 export function tabFor(user: User): LoginTab {
@@ -105,6 +116,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [login],
   );
 
+  const registerProvider = useCallback(
+    async (input: ProviderRegisterInput) => {
+      await api("/api/auth/register-provider/", { method: "POST", body: JSON.stringify(input) });
+      return login(input.email, input.password);
+    },
+    [login],
+  );
+
   const refresh = useCallback(async () => {
     setUser(await api<User>("/api/auth/me/"));
   }, []);
@@ -115,7 +134,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, registerHospital, logout, refresh }}>
+    <AuthContext.Provider value={{ user, loading, login, register, registerHospital, registerProvider, logout, refresh }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,5 +1,5 @@
 """
-Hospital profile (owner request 2026-11-20): a hospital account edits its own hospital's details.
+Hospital Profile (owner request 2026-11-20): a hospital account edits its own hospital's details.
 
 GET/PATCH /api/hospital-admin/profile/
 
@@ -164,9 +164,10 @@ class HospitalProfileView(APIView):
         s.is_valid(raise_exception=True)
         with transaction.atomic():
             h = s.save()
-            if h.name != old_name:
-                # The hospital is the account: its account name follows the hospital's name (greeting, menus).
-                User.objects.filter(hospital_admin__hospital=h, role="hospital").update(first_name=h.name[:150])
+            # The hospital is the account: its account name and phone follow the hospital's (greeting, menus,
+            # Settings). One place for each fact (owner decision 2026-11-30).
+            User.objects.filter(hospital_admin__hospital=h, role="hospital").update(first_name=h.name[:150],
+                                                                                    phone=(h.phone or "")[:20])
             changes = []
             if h.name != old_name:
                 changes.append(f'name "{old_name}" → "{h.name}"')
@@ -177,7 +178,7 @@ class HospitalProfileView(APIView):
 
                 _notify(User.objects.filter(is_superuser=True, is_active=True), "hospital_updated",
                         "Hospital details changed", f"{h.name} changed its " + " and ".join(changes) + ".",
-                        "/admin/hospitals")  # Connected hospitals
+                        "/admin/hospitals")  # Connected Hospitals
         return Response(HospitalProfileSerializer(h).data)
 
 

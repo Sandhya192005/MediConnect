@@ -7,6 +7,7 @@ from apps.appointments.external_api import ExternalAppointmentViewSet
 from apps.appointments.requests_api import AppointmentRequestViewSet
 from apps.appointments.views import AppointmentViewSet
 from apps.billing import urls as billing_urls
+from apps.labs import urls as lab_urls
 from apps.hospitals.views import DepartmentViewSet, HospitalViewSet
 
 
@@ -34,6 +35,11 @@ urlpatterns = [
     # Payment slips (2026-11-21): before the other hospital-admin URLs.
     path("api/hospital-admin/payments/", include(billing_urls.hospital_urlpatterns)),
     path("api/hospital-admin/", include("apps.staff.urls")),
+    path("api/provider/", include("apps.providers.urls")),  # lab and pharmacy accounts (2026-11-30)
+    path("api/lab/", include(lab_urls.lab_urlpatterns)),  # a lab's tests and orders (Step 3)
+    path("api/labs/", include(lab_urls.public_urlpatterns)),  # patients and doctors: labs, orders, trends
+    path("api/pharmacy/", include("apps.pharmacy.urls")),  # a pharmacy's medicines, shelves and stock (Step 6)
+    path("api/pharmacies/", include("apps.pharmacy.public_urls")),  # patients: the medicine finder (Step 9)
     path("api/payments/", include(billing_urls.patient_urlpatterns)),
     path("api/support/", include("apps.support.urls")),
     path("api/platform/", include("apps.analytics.urls")),
