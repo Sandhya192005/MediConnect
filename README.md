@@ -186,6 +186,12 @@ Owner decisions: labs and pharmacies are **their own businesses** (own sign-up; 
 - [x] Step 9 — Medicine finder for patients (below)
 - [x] Step 10 — Chatbot tools for labs and pharmacies (below)
 
+#### Patient Prescription & Tests: the doctor adds a prescription (2026-12-01)
+
+- The doctor's **Recommend Tests** page became **Patient Prescription & Tests**: the Patient ID is typed once, then **Add a prescription** (the doctor's PDF or photo, optional title and note) and **Recommend tests** sit side by side, with "Prescriptions you added" and "Tests you recommended" below.
+- The prescription is a normal record of type *prescription* uploaded by the doctor (`records/prescriptions.py`, `GET`/`POST /api/records/prescriptions/`; no new table). Prescriptions stay uploaded files: typed treatment notes remain removed. The patient sees it in My Medical Records ("Uploaded by Dr. …") and is notified; **a pharmacy that enters the patient ID sees it** with the patient's other prescriptions (the existing Step 8 rule), and can fill it. If the patient deletes it, it's gone for everyone.
+- Long menu names now wrap onto two lines instead of being cut.
+
 #### Doctors recommend tests; patients pick the lab (2026-12-01)
 
 - **Why:** in real life the doctor writes "take these tests" and the patient goes to a lab of their choice. So a doctor no longer places a lab order at a lab they pick.

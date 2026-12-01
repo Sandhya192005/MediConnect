@@ -15,13 +15,15 @@ class MedicalRecordSerializer(serializers.ModelSerializer):
     uploaded_by_hospital_name = serializers.CharField(source="uploaded_by_hospital.name", read_only=True, default=None)
     # "Uploaded by <lab>" (2026-11-30)
     uploaded_by_provider_name = serializers.CharField(source="uploaded_by_provider.name", read_only=True, default=None)
+    # "Uploaded by Dr. …": a prescription a doctor added (2026-12-01)
+    uploaded_by_doctor_name = serializers.SerializerMethodField()
 
     class Meta:
         model = MedicalRecord
         fields = [
             "id", "title", "record_type", "record_type_label", "record_date", "notes",
             "file", "original_name", "content_type", "size", "created_at", "uploaded_by_hospital_name",
-            "uploaded_by_provider_name",
+            "uploaded_by_provider_name", "uploaded_by_doctor_name",
         ]
         read_only_fields = ["original_name", "content_type", "size", "created_at"]
 
@@ -30,6 +32,12 @@ class MedicalRecordSerializer(serializers.ModelSerializer):
         if self.instance is not None:  # editing: the details can change, the file can't (upload a new record)
             fields.pop("file")
         return fields
+
+    def get_uploaded_by_doctor_name(self, r):
+        u = r.uploaded_by
+        if u is None or u.role != "doctor" or r.uploaded_by_hospital_id or r.uploaded_by_provider_id:
+            return None
+        return f"Dr. {u.get_full_name() or u.email}"
 
     def validate_title(self, value):
         value = value.strip()

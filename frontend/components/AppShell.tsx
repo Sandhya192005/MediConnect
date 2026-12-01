@@ -141,7 +141,8 @@ function SidebarItem({ item, active, dark }: { item: NavItem; active: boolean; d
   const content = (
     <>
       <Icon name={item.icon} className="h-[18px] w-[18px] shrink-0" />
-      <span className="flex-1 truncate">{item.label}</span>
+      {/* Long names wrap onto a second line rather than being cut ("Patient Prescription & Tests", 2026-12-01). */}
+      <span className="min-w-0 flex-1 leading-snug">{item.label}</span>
       {item.soon && (
         <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${dark ? "bg-white/10 text-white/70" : "bg-slate-100 text-slate-500"}`}>
           Soon

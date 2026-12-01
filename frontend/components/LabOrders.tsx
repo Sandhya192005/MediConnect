@@ -11,6 +11,7 @@ import {
   type ConnectedLab,
   type LabOrder,
   type LabRecommendation,
+  type MedicalRecord,
   type LabResult,
   type LabTrend,
 } from "@/lib/types";
@@ -18,6 +19,7 @@ import { TrendChart } from "./Charts";
 import { HomePicker, type HomeChoice } from "./LabHome";
 import { EmptyState, IconTile, Panel, SkeletonRows } from "./DashboardShell";
 import PageHeader from "./PageHeader";
+import RecordList from "./RecordList";
 import RoleGuard from "./RoleGuard";
 
 /**
@@ -538,34 +540,132 @@ function RecommendationRow({ rec, onBook, onChange }: { rec: LabRecommendation; 
   );
 }
 
-/* ---------- Doctor: Recommend Tests ---------- */
+/* ---------- Doctor: Patient Prescription & Tests ---------- */
 
 /**
- * The doctor names the tests a patient should take, like the line on a prescription; the patient picks the lab
- * (owner decision 2026-12-01). The doctor follows each one: waiting, booked at a lab, report ready.
+ * One place for what a doctor gives a patient (owner requests 2026-12-01):
+ * - the prescription: the doctor's own file, saved in the patient's records as a prescription; pharmacies see
+ *   it when the patient gives them their ID;
+ * - recommended tests: named like the line on a prescription; the patient books them at a lab they choose.
+ * The Patient ID is typed once at the top and used by both.
  */
 export function DoctorRecommendTestsPage() {
   const { recs, error, load } = useRecommendations();
+  const [patientId, setPatientId] = useState("");
+  const [rx, setRx] = useState<(MedicalRecord & { patient: { name: string; patient_id: string | null } })[] | null>(null);
+  const loadRx = useCallback(() => {
+    api<(MedicalRecord & { patient: { name: string; patient_id: string | null } })[]>("/api/records/prescriptions/").then(setRx).catch(() => setRx([]));
+  }, []);
+  useEffect(loadRx, [loadRx]);
   return (
     <RoleGuard role="doctor">
-      <PageHeader icon="flask" title="Recommend Tests" subtitle="Name the tests a patient should take. They book them at any lab they choose, and you're told when the report is ready." />
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <RecommendForm onSent={load} />
-        <Panel title={`Your recommendations${recs ? ` (${recs.length})` : ""}`}>
-          {error && <p role="alert" className="mb-3 text-sm text-red-600">{error}</p>}
-          {recs === null ? <SkeletonRows rows={3} /> : recs.length === 0 ? (
-            <EmptyState icon="flask" title="No recommendations yet" text="Tests you recommend show here, with the lab the patient chose and the report's progress." />
-          ) : (
-            <ul className="space-y-3">{recs.map((r) => <DoctorRecommendationRow key={r.id} rec={r} onChange={load} />)}</ul>
-          )}
+      <PageHeader icon="file" title="Patient Prescription & Tests"
+                  subtitle="Add a patient's prescription and recommend tests. The patient gets both; pharmacies find the prescription by the patient's ID, and the patient books the tests at any lab." />
+      <div className="mt-6 space-y-6">
+        <Panel title="Patient">
+          <label className="block max-w-sm text-sm font-medium text-slate-700">
+            Patient ID
+            <input className="input mt-1 font-mono uppercase" required maxLength={20} placeholder="e.g. P123456"
+                   value={patientId} onChange={(e) => setPatientId(e.target.value)} />
+          </label>
+          <p className="mt-1 text-xs text-slate-400">The patient finds it on My Medical Records. Used by both forms below.</p>
         </Panel>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <PrescriptionForm patientId={patientId} onSent={loadRx} />
+          <RecommendForm patientId={patientId} onSent={load} />
+        </div>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <Panel title={`Prescriptions you added${rx ? ` (${rx.length})` : ""}`}>
+            {rx === null ? <SkeletonRows rows={2} /> : rx.length === 0 ? (
+              <EmptyState icon="file" title="No prescriptions yet" text="Prescriptions you add show here while the patient keeps them." />
+            ) : (
+              <ul className="space-y-2">
+                {rx.map((r) => (
+                  <li key={r.id} aria-label={`Prescription for ${r.patient.name}`} className="rounded-xl border border-slate-100 p-3">
+                    <p className="text-xs text-slate-500">{r.patient.name} · <span className="font-mono">{r.patient.patient_id}</span></p>
+                    <RecordList records={[r]} viewer="hospital" empty={{ title: "" }} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+          <Panel title={`Tests you recommended${recs ? ` (${recs.length})` : ""}`}>
+            {error && <p role="alert" className="mb-3 text-sm text-red-600">{error}</p>}
+            {recs === null ? <SkeletonRows rows={3} /> : recs.length === 0 ? (
+              <EmptyState icon="flask" title="No recommendations yet" text="Tests you recommend show here, with the lab the patient chose and the report's progress." />
+            ) : (
+              <ul className="space-y-3">{recs.map((r) => <DoctorRecommendationRow key={r.id} rec={r} onChange={load} />)}</ul>
+            )}
+          </Panel>
+        </div>
       </div>
     </RoleGuard>
   );
 }
 
-function RecommendForm({ onSent }: { onSent: () => void }) {
-  const [patientId, setPatientId] = useState("");
+/** The doctor's prescription file into the patient's records (type prescription). */
+function PrescriptionForm({ patientId, onSent }: { patientId: string; onSent: () => void }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [title, setTitle] = useState("");
+  const [notes, setNotes] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState("");
+  const [inputKey, setInputKey] = useState(0);
+
+  async function send(e: React.FormEvent) {
+    e.preventDefault();
+    if (!file) return;
+    setBusy(true);
+    setError("");
+    setDone("");
+    try {
+      const body = new FormData();
+      body.append("patient_id", patientId);
+      body.append("file", file);
+      if (title.trim()) body.append("title", title.trim());
+      if (notes.trim()) body.append("notes", notes.trim());
+      const r = await api<{ patient: { name: string } }>("/api/records/prescriptions/", { method: "POST", body });
+      setDone(`Added to ${r.patient.name}'s medical records. Pharmacies see it when they enter the patient's ID.`);
+      setFile(null);
+      setTitle("");
+      setNotes("");
+      setInputKey((k) => k + 1);
+      onSent();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Panel title="Add a prescription">
+      <form onSubmit={send} className="space-y-4" aria-label="Add a prescription">
+        <label className="block text-sm font-medium text-slate-700">
+          Prescription file <span className="font-normal text-slate-400">(PDF, JPG or PNG)</span>
+          <input key={inputKey} type="file" accept="application/pdf,image/jpeg,image/png" className="input mt-1"
+                 onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        </label>
+        <label className="block text-sm font-medium text-slate-700">
+          Title <span className="font-normal text-slate-400">(optional)</span>
+          <input className="input mt-1" maxLength={150} placeholder="Prescription from you, by default" value={title} onChange={(e) => setTitle(e.target.value)} />
+        </label>
+        <label className="block text-sm font-medium text-slate-700">
+          Note <span className="font-normal text-slate-400">(optional)</span>
+          <input className="input mt-1" maxLength={1000} placeholder="e.g. Review after 5 days" value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </label>
+        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+        {done && <p role="status" className="text-sm text-teal-700">{done}</p>}
+        <button className="btn-solid rounded-xl px-5 py-2.5" disabled={busy || !file || !patientId.trim()}>
+          {busy ? "Adding…" : "Add to the patient's records"}
+        </button>
+      </form>
+    </Panel>
+  );
+}
+
+function RecommendForm({ patientId, onSent }: { patientId: string; onSent: () => void }) {
   const [tests, setTests] = useState<string[]>([]);
   const [typed, setTyped] = useState("");
   const [names, setNames] = useState<string[]>([]);
@@ -595,7 +695,6 @@ function RecommendForm({ onSent }: { onSent: () => void }) {
         method: "POST", body: JSON.stringify({ patient_id: patientId, tests: all, notes }),
       });
       setDone(`Sent to ${r.patient.name}. They book the tests at a lab they choose; you're told when they do.`);
-      setPatientId("");
       setTests([]);
       setTyped("");
       setNotes("");
@@ -609,12 +708,7 @@ function RecommendForm({ onSent }: { onSent: () => void }) {
 
   return (
     <Panel title="Recommend tests">
-      <form onSubmit={send} className="space-y-4">
-        <label className="block text-sm font-medium text-slate-700">
-          Patient ID
-          <input className="input mt-1 font-mono uppercase" required maxLength={20} placeholder="e.g. P123456"
-                 value={patientId} onChange={(e) => setPatientId(e.target.value)} />
-        </label>
+      <form onSubmit={send} className="space-y-4" aria-label="Recommend tests">
         <div>
           <label className="block text-sm font-medium text-slate-700">
             Tests
@@ -645,7 +739,7 @@ function RecommendForm({ onSent }: { onSent: () => void }) {
         </label>
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         {done && <p role="status" className="text-sm text-teal-700">{done}</p>}
-        <button className="btn-solid rounded-xl px-5 py-2.5" disabled={busy || (tests.length === 0 && !typed.trim())}>
+        <button className="btn-solid rounded-xl px-5 py-2.5" disabled={busy || !patientId.trim() || (tests.length === 0 && !typed.trim())}>
           {busy ? "Sending…" : "Send to the patient"}
         </button>
       </form>
