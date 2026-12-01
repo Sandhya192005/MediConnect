@@ -694,7 +694,7 @@ function RecommendForm({ patientId, onSent }: { patientId: string; onSent: () =>
       const r = await api<LabRecommendation>("/api/labs/recommendations/", {
         method: "POST", body: JSON.stringify({ patient_id: patientId, tests: all, notes }),
       });
-      setDone(`Sent to ${r.patient.name}. They book the tests at a lab they choose; you're told when they do.`);
+      setDone(`Added to ${r.patient.name}'s records. They book the tests at a lab they choose; you're told when they do.`);
       setTests([]);
       setTyped("");
       setNotes("");
@@ -740,7 +740,7 @@ function RecommendForm({ patientId, onSent }: { patientId: string; onSent: () =>
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         {done && <p role="status" className="text-sm text-teal-700">{done}</p>}
         <button className="btn-solid rounded-xl px-5 py-2.5" disabled={busy || !patientId.trim() || (tests.length === 0 && !typed.trim())}>
-          {busy ? "Sending…" : "Send to the patient"}
+          {busy ? "Adding…" : "Add to the patient's records"}
         </button>
       </form>
     </Panel>

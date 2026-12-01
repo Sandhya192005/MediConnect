@@ -47,7 +47,7 @@ test("a doctor adds a prescription and recommends tests; the patient books them 
   await testBox.press("Enter");
   await expect(page.getByRole("list", { name: "Tests to recommend" }).getByRole("listitem")).toHaveCount(2);
   await page.getByLabel(/Note for the patient/).fill(`Fasting ${stamp}`);
-  await page.getByRole("button", { name: "Send to the patient" }).click();
+  await page.getByRole("form", { name: "Recommend tests" }).getByRole("button", { name: "Add to the patient's records" }).click();
   await expect(page.getByRole("form", { name: "Recommend tests" }).getByRole("status")).toContainText("They book the tests at a lab they choose");
   const mine = page.getByRole("listitem", { name: /^Recommendation for / }).filter({ hasText: `Fasting ${stamp}` });
   await expect(mine.getByTestId("recommendation-progress")).toHaveText("Waiting for the patient to book");
