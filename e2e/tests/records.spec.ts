@@ -22,8 +22,8 @@ test("patient uploads a record, a doctor opens it with the general patient ID, a
 
   // Patient: sees their ID and uploads a report.
   await login(page, e2e().patient.email);
-  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "My medical records" }).click();
-  await expect(page.getByRole("heading", { name: "My medical records" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "My Medical Records" }).click();
+  await expect(page.getByRole("heading", { name: "My Medical Records" })).toBeVisible();
   await expect(page.getByTestId("patient-id")).toHaveText(patientId);
 
   await page.getByLabel("File").setInputFiles({ name: "blood-test.pdf", mimeType: "application/pdf", buffer: PDF });
@@ -54,9 +54,9 @@ test("patient uploads a record, a doctor opens it with the general patient ID, a
   await doctorPage.goto(`/doctor/records?id=${neverBooked}`);
   await expect(doctorPage.getByRole("region", { name: "Patient" }).getByText("Never Booked")).toBeVisible();
 
-  // The doctor opens and downloads the E2E patient's record from the Patient records menu item.
+  // The doctor opens and downloads the E2E patient's record from the Patient Records menu item.
   await doctorPage.goto("/doctor");
-  await doctorPage.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Patient records" }).click();
+  await doctorPage.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Patient Records" }).click();
   await doctorPage.getByLabel("Patient ID").fill(patientId.toLowerCase());
   await doctorPage.getByRole("button", { name: "Open records" }).click();
   await expect(doctorPage).toHaveURL(new RegExp(`/doctor/records\\?id=${patientId}$`));
@@ -70,7 +70,7 @@ test("patient uploads a record, a doctor opens it with the general patient ID, a
   await expect(doctorPage.getByRole("button", { name: "Delete Blood test" })).toHaveCount(0);
   await doctorContext.close();
 
-  // Patient: My records shows a short summary; the full list is on the Access history page, with filters.
+  // Patient: My records shows a short summary; the full list is on the Access History page, with filters.
   await page.reload();
   await expect(page.getByRole("region", { name: "Who opened your records" })).toContainText("Last by Dr. Eshwar Testdoctor");
   await page.getByRole("link", { name: "View access history" }).click();
@@ -84,7 +84,7 @@ test("patient uploads a record, a doctor opens it with the general patient ID, a
   await expect(log.getByText("Opened a file: Blood test")).toBeVisible();
 
   // Patient deletes the record.
-  await page.getByRole("link", { name: "← My medical records" }).click();
+  await page.getByRole("link", { name: "← My Medical Records" }).click();
   page.once("dialog", (d) => d.accept());
   await myRecords.getByRole("button", { name: "Delete Blood test" }).click();
   await expect(myRecords.getByText("No records yet")).toBeVisible();

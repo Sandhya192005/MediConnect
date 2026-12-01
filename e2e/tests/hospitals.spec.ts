@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { e2e, login } from "./helpers";
 
-// Book appointment is the one place to find a hospital (owner requests 2026-11-18): search, "Instant
+// Book Appointment is the one place to find a hospital (owner requests 2026-11-18): search, "Instant
 // booking only", Near me (nearest first) and Show map. The browser "is" at the E2E partner hospital.
 test.use({
   geolocation: { latitude: 13.05, longitude: 80.24 },
@@ -12,9 +12,9 @@ test("book appointment: other hospitals, instant-booking filter, near me and the
   const { partner_hospital } = e2e();
   await login(page, e2e().patient.email);
   const menu = page.getByRole("navigation", { name: "Main menu" });
-  await expect(menu.getByRole("link", { name: "Find hospitals" })).toHaveCount(0); // one place: Book appointment
-  await menu.getByRole("link", { name: "Book appointment" }).click();
-  await expect(page.getByRole("heading", { name: "Book an appointment" })).toBeVisible();
+  await expect(menu.getByRole("link", { name: "Find hospitals" })).toHaveCount(0); // one place: Book Appointment
+  await menu.getByRole("link", { name: "Book Appointment" }).click();
+  await expect(page.getByRole("heading", { name: "Book an Appointment" })).toBeVisible();
   await expect(page.locator(".leaflet-container")).toHaveCount(0); // the map only opens on request
 
   // MediConnect hospitals first, then every other hospital (request an appointment).
@@ -27,12 +27,12 @@ test("book appointment: other hospitals, instant-booking filter, near me and the
   await page.getByRole("button", { name: "Instant booking only" }).click();
   await expect(others).toHaveCount(0);
 
-  // Near me: one list, nearest first, with the distance; bookable ones say "Book appointment".
+  // Near me: one list, nearest first, with the distance; bookable ones say "Book Appointment".
   await page.getByRole("button", { name: "Near me" }).click();
   const near = page.getByRole("region", { name: "Hospitals near you" });
   const card = near.getByRole("article", { name: partner_hospital.name });
   await expect(card).toContainText(/0\.\d km away/);
-  await expect(card.getByRole("link", { name: "Book appointment" })).toHaveAttribute("href", `/hospitals/${partner_hospital.id}`);
+  await expect(card.getByRole("link", { name: "Book Appointment" })).toHaveAttribute("href", `/hospitals/${partner_hospital.id}`);
 
   // Show map: OpenStreetMap tiles with the patient and the hospitals as pins.
   await page.getByRole("button", { name: "Show map" }).click();

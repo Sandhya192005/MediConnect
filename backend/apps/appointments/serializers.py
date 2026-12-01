@@ -29,7 +29,7 @@ class AppointmentSerializer(serializers.ModelSerializer):
     hospital = serializers.SerializerMethodField()
     patient_name = serializers.SerializerMethodField()
     patient_email = serializers.EmailField(source="patient.email", read_only=True)
-    # Patient queue (Step 3)
+    # Patient Queue (Step 3)
     queue_status = serializers.CharField(read_only=True)
     people_ahead = serializers.SerializerMethodField()
     patient_id = serializers.SerializerMethodField()

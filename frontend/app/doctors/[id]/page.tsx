@@ -112,7 +112,7 @@ export default function DoctorDetailPage() {
         </aside>
 
         <section className="card p-5 sm:p-6 lg:col-span-2">
-          <h2 className="section-title flex items-center gap-2"><Icon name="calendar" className="h-5 w-5 text-teal-700" />Book an appointment</h2>
+          <h2 className="section-title flex items-center gap-2"><Icon name="calendar" className="h-5 w-5 text-teal-700" />Book an Appointment</h2>
           <p className="text-sm text-slate-500">Choose a day, then a free time.</p>
           <p className="mt-2 rounded-xl bg-teal-50 px-3 py-2 text-sm text-teal-900" data-testid="booking-route">
             {viaHospital

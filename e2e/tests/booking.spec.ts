@@ -25,7 +25,7 @@ test("patient books, the doctor accepts, the patient cancels; both are notified 
   await expect(page.getByRole("heading", { name: doctor.name })).toBeVisible();
 
   // Tomorrow is the 2nd day button; pick its first free slot.
-  const booking = page.locator("section", { has: page.getByRole("heading", { name: "Book an appointment" }) });
+  const booking = page.locator("section", { has: page.getByRole("heading", { name: "Book an Appointment" }) });
   // Click "tomorrow" and wait until its slots have arrived (so we never click a slot of today's list).
   const pickTomorrow = () =>
     Promise.all([

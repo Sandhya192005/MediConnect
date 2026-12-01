@@ -2,7 +2,7 @@
 MediConnect hospitals (partners) for the "Find hospitals or doctors" page.
 
 A partner = an approved hospital with at least one active doctor who has working hours, or (since
-2026-11-26) at least one doctor it added in Doctor management (listed, not bookable online). Each result
+2026-11-26) at least one doctor it added in Doctor Management (listed, not bookable online). Each result
 lists the hospital's specialties and, when the patient searched something ("heart", "Dr. Rao",
 "cardiolgist"), the doctors there who match. Elasticsearch finds the matches (typos, synonyms);
 PostgreSQL decides what's actually bookable. If Elasticsearch is down, a plain database search is used.
@@ -86,7 +86,7 @@ def partner_hospitals(q: str = "", department: str | None = None, city: str | No
     for d in doctors:
         by_hospital[d.hospital_id].append(d)
 
-    # Doctors the hospital added in Doctor management without online booking (owner request 2026-11-26).
+    # Doctors the hospital added in Doctor Management without online booking (owner request 2026-11-26).
     # They have no fee, so a fee limit leaves them out.
     listed_by_hospital = defaultdict(list)
     if max_fee is None:
@@ -121,7 +121,7 @@ def partner_hospitals(q: str = "", department: str | None = None, city: str | No
         results.append({
             "id": h.id, "name": h.name, "address": h.address, "city": h.city,
             "location_verified": h.location_verified,
-            # For the map on Book appointment (None when the hospital has no pin yet).
+            # For the map on Book Appointment (None when the hospital has no pin yet).
             "latitude": h.location.y if h.location else None,
             "longitude": h.location.x if h.location else None,
             "doctor_count": len(docs) + len(staff),

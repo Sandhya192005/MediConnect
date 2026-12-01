@@ -10,12 +10,14 @@ const MAX_MB = 10;
 
 /**
  * Upload a medical record (PDF, JPG or PNG). The patient uploads to /api/records/; a hospital uploads for a
- * patient to /api/hospital-admin/patients/<id>/records/ (Patient management, 2026-11-21).
+ * patient to /api/hospital-admin/patients/<id>/records/ (Patient Management, 2026-11-21).
  */
-export default function RecordUploadForm({ onUploaded, endpoint = "/api/records/", title: panelTitle = "Add a record" }: {
+export default function RecordUploadForm({ onUploaded, endpoint = "/api/records/", title: panelTitle = "Add a record", types = RECORD_TYPES }: {
   onUploaded: () => void;
   endpoint?: string;
   title?: string;
+  /** Which kinds may be chosen (a lab: lab report, scan, X-ray, other). */
+  types?: typeof RECORD_TYPES;
 }) {
   const [title, setTitle] = useState("");
   const [type, setType] = useState<RecordType>("lab_report");
@@ -88,7 +90,7 @@ export default function RecordUploadForm({ onUploaded, endpoint = "/api/records/
           <label className="block text-sm font-medium text-slate-700">
             Type
             <select className="input mt-1" value={type} onChange={(e) => setType(e.target.value as RecordType)}>
-              {RECORD_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+              {types.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
           </label>
           <label className="block text-sm font-medium text-slate-700">

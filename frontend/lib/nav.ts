@@ -11,34 +11,65 @@ export type NavItem = { label: string; icon: string; href?: string; soon?: strin
 export const NAV: Record<Role, NavItem[]> = {
   patient: [
     { label: "Dashboard", icon: "grid", href: "/patient" },
-    // Reference design: "Book appointment" (the MediConnect hospitals and their doctors, where booking starts).
-    { label: "Book appointment", icon: "stethoscope", href: "/doctors" },
-    { label: "My appointments", icon: "calendar", href: "/patient/appointments" },
-    { label: "My medical records", icon: "folder", href: "/patient/records" },
-    { label: "My payments", icon: "rupee", href: "/patient/payments" }, // payment slips from hospitals (2026-11-21)
-    { label: "Profile & settings", icon: "settings", href: "/settings" },
+    // Reference design: "Book Appointment" (the MediConnect hospitals and their doctors, where booking starts).
+    { label: "Book Appointment", icon: "stethoscope", href: "/doctors" },
+    { label: "My Appointments", icon: "calendar", href: "/patient/appointments" },
+    { label: "My Medical Records", icon: "folder", href: "/patient/records" },
+    { label: "Lab Tests", icon: "flask", href: "/patient/lab-tests" }, // lab orders and results (2026-11-30)
+    { label: "Find a Medicine", icon: "pill", href: "/patient/medicines" }, // pharmacies with it in stock (Step 9)
+    { label: "My Payments", icon: "rupee", href: "/patient/payments" }, // payment slips from hospitals (2026-11-21)
+    // Profile = who you are; Settings = the account (owner request 2026-11-30: no detail shown in two places).
+    { label: "My Profile", icon: "user", href: "/patient/profile" },
+    { label: "Settings", icon: "settings", href: "/settings" },
   ],
   doctor: [
     { label: "Dashboard", icon: "grid", href: "/doctor" },
-    { label: "My hospital & profile", icon: "hospital", href: "/doctor/profile" },
-    { label: "Duty schedule", icon: "clock", href: "/doctor/availability" },
+    { label: "Duty Schedule", icon: "clock", href: "/doctor/availability" },
     { label: "Appointments", icon: "calendar", href: "/doctor/appointments" },
-    { label: "Patient queue", icon: "queue", href: "/doctor/queue" },
-    { label: "Patient records", icon: "file", href: "/doctor/records" },
-    { label: "Profile & settings", icon: "settings", href: "/settings" },
+    { label: "Patient Queue", icon: "queue", href: "/doctor/queue" },
+    { label: "Patient Records", icon: "file", href: "/doctor/records" },
+    // Prescriptions and recommended tests for a patient (owner requests 2026-12-01; was "Lab Orders", then
+    // "Recommend Tests"): the patient picks the lab, and pharmacies find the prescription by patient ID.
+    { label: "Patient Prescription & Tests", icon: "file", href: "/doctor/lab-tests" },
+    { label: "My Profile", icon: "user", href: "/doctor/profile" }, // personal + practice details (2026-11-30)
+    { label: "Settings", icon: "settings", href: "/settings" },
   ],
   // Hospital account (role "hospital"): one hospital's staff and patients (Step 4).
   hospital: [
     { label: "Dashboard", icon: "grid", href: "/admin" },
-    { label: "Hospital profile", icon: "hospital", href: "/admin/hospital" },
-    { label: "Doctor management", icon: "stethoscope", href: "/admin/doctors" },
-    { label: "Nurse management", icon: "nurse", href: "/admin/nurses" },
-    { label: "Staff management", icon: "user", href: "/admin/staff" },
-    { label: "Patient management", icon: "users", href: "/admin/patients" },
-    // Patient records live inside Patient management since 2026-11-21 (owner request): no separate menu item.
+    { label: "Doctor Management", icon: "stethoscope", href: "/admin/doctors" },
+    { label: "Nurse Management", icon: "nurse", href: "/admin/nurses" },
+    { label: "Staff Management", icon: "user", href: "/admin/staff" },
+    { label: "Patient Management", icon: "users", href: "/admin/patients" },
+    // Patient Records live inside Patient Management since 2026-11-21 (owner request): no separate menu item.
     { label: "Appointments", icon: "calendar", href: "/admin/appointments" },
-    { label: "Staff & salary", icon: "rupee", href: "/admin/salary" },
+    { label: "Staff & Salary", icon: "rupee", href: "/admin/salary" },
     { label: "Reports", icon: "chart", href: "/admin/reports" },
+    // The profile sits just above Settings, as on the lab and pharmacy menus (owner request 2026-11-30).
+    { label: "Hospital Profile", icon: "hospital", href: "/admin/hospital" },
+    { label: "Settings", icon: "settings", href: "/settings" },
+  ],
+  // Lab and pharmacy accounts (2026-11-30). Items without href arrive in later steps of the lab & pharmacy plan.
+  // Keep in step with the chatbot's GUIDE (backend/apps/chatbot/roles.py).
+  lab: [
+    { label: "Dashboard", icon: "grid", href: "/lab" },
+    { label: "Test Orders", icon: "flask", href: "/lab/orders" },
+    { label: "Test Catalog", icon: "folder", href: "/lab/tests" },
+    { label: "Patient Reports", icon: "file", href: "/lab/reports" },
+    { label: "Home Collection", icon: "pin", href: "/lab/home" },
+    { label: "Bills", icon: "rupee", href: "/lab/bills" },
+    { label: "Employees", icon: "users", href: "/lab/staff" },
+    { label: "Lab Profile", icon: "flask", href: "/lab/profile" },
+    { label: "Settings", icon: "settings", href: "/settings" },
+  ],
+  pharmacy: [
+    { label: "Dashboard", icon: "grid", href: "/pharmacy" },
+    { label: "Medicines", icon: "pill", href: "/pharmacy/medicines" },
+    { label: "Shelves", icon: "grid", href: "/pharmacy/shelves" },
+    { label: "Sales & Bills", icon: "rupee", href: "/pharmacy/sales" },
+    { label: "Prescriptions", icon: "file", href: "/pharmacy/prescriptions" },
+    { label: "Employees", icon: "users", href: "/pharmacy/staff" },
+    { label: "Pharmacy Profile", icon: "pill", href: "/pharmacy/profile" },
     { label: "Settings", icon: "settings", href: "/settings" },
   ],
   admin: [], // the platform admin's menu is built by navFor
@@ -46,12 +77,15 @@ export const NAV: Record<Role, NavItem[]> = {
 
 /** Platform admin (Django superuser): connects hospitals, answers appointment requests and support messages. */
 const PLATFORM: NavItem[] = [
-  { label: "Reports & analytics", icon: "chart", href: "/admin/reports" },
-  { label: "Connection requests", icon: "hospital", href: "/admin/connections" },
-  { label: "Connected hospitals", icon: "hospital", href: "/admin/hospitals" },
-  { label: "Appointment requests", icon: "calendar", href: "/admin/requests" },
-  { label: "Support inbox", icon: "chat", href: "/admin/support" },
-  { label: "Django admin", icon: "external", href: `${API_URL}/admin/`, external: true },
+  { label: "Reports & Analytics", icon: "chart", href: "/admin/reports" },
+  { label: "Connection Requests", icon: "hospital", href: "/admin/connections" },
+  { label: "Connected Hospitals", icon: "hospital", href: "/admin/hospitals" },
+  // Separate pages, like hospitals (2026-11-30); order Hospitals, Pharmacies, Labs (owner request 2026-12-01).
+  { label: "Connected Pharmacies", icon: "pill", href: "/admin/pharmacies" },
+  { label: "Connected Labs", icon: "flask", href: "/admin/labs" },
+  { label: "Appointment Requests", icon: "calendar", href: "/admin/requests" },
+  { label: "Support Inbox", icon: "chat", href: "/admin/support" },
+  { label: "Django Admin", icon: "external", href: `${API_URL}/admin/`, external: true },
 ];
 
 /** The menu for this user: hospital accounts get their hospital's menu, platform admins the platform pages. */
@@ -63,7 +97,7 @@ export function navFor(role: Role, user: User | null): NavItem[] {
 }
 
 /** Pages that open inside the dashboard layout for a logged-in user (besides /patient, /doctor, /admin). */
-export const SHELL_PATHS = ["/patient", "/doctor", "/admin", "/doctors", "/hospitals", "/settings", "/support"];
+export const SHELL_PATHS = ["/patient", "/doctor", "/admin", "/lab", "/pharmacy", "/doctors", "/hospitals", "/settings", "/support"];
 
 /** Login, sign-up and password reset use their own full-screen layout. */
 export const AUTH_PATHS = ["/login", "/register", "/forgot-password", "/reset-password"];

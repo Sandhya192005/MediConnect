@@ -40,6 +40,11 @@
   --color-navy-900: #001a3d;
 
   --color-brand-blue: #1f4f9e;
+  /* From the owner's reference image (2026-12-01): deep navy for the main buttons and the sidebar, and a sky-blue
+     accent for highlights on navy (never for text on white: too light). */
+  --color-deep-navy: #0a2250;
+  --color-deep-navy-dark: #041c42;
+  --color-sky-accent: #a4d6f9;
 }
 
 body {
@@ -77,6 +82,15 @@ h1, h2, .page-title, .section-title {
 body:has(.app-shell) {
   background: #eef3fa;
 }
+/* Login and sign-up (owner's reference image, 2026-12-01): the reference's deep navy, a little lighter top-right. */
+.app-shell.auth-ground {
+  background:
+    radial-gradient(900px 600px at 100% 40%, rgba(31, 79, 158, 0.35), transparent 65%),
+    #082149;
+}
+body:has(.auth-ground) {
+  background: #082149;
+}
 .app-shell h1,
 .app-shell h2,
 .app-shell .page-title,
@@ -109,11 +123,12 @@ body:has(.app-shell) {
     @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-4 focus:ring-teal-100;
   }
 
+  /* Main buttons are the reference's deep navy (owner's reference image, 2026-12-01). */
   .btn-primary {
-    @apply btn w-full bg-teal-600 text-white shadow-sm shadow-teal-600/20 hover:bg-teal-700;
+    @apply btn w-full bg-deep-navy text-white shadow-sm shadow-deep-navy/25 hover:bg-deep-navy-dark;
   }
   .btn-solid {
-    @apply btn bg-teal-600 text-white shadow-sm shadow-teal-600/20 hover:bg-teal-700;
+    @apply btn bg-deep-navy text-white shadow-sm shadow-deep-navy/25 hover:bg-deep-navy-dark;
   }
   .btn-navy {
     @apply btn bg-navy-800 text-white hover:bg-navy-900;

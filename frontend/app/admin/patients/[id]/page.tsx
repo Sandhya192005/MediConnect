@@ -15,7 +15,7 @@ import { api, ApiError, errorMessage } from "@/lib/api";
 import { fmtDate, fmtDateTime, VISIT_STATUS, type HospitalPatientPage, type PatientDetails } from "@/lib/types";
 
 /**
- * One patient in the hospital's Patient management (owner request 2026-11-21): their details (both the
+ * One patient in the hospital's Patient Management (owner request 2026-11-21): their details (both the
  * hospital and the patient can edit them), medical records (upload; delete your own uploads — the patient
  * keeps their copy) and visits at this hospital. Opening it is logged for the patient.
  */
@@ -67,7 +67,7 @@ export default function HospitalPatientPageView() {
   return (
     <RoleGuard role="hospital">
       <Link href="/admin/patients" className="dash-link mb-3">
-        <Icon name="arrow" className="h-4 w-4 rotate-180" /> Patient management
+        <Icon name="arrow" className="h-4 w-4 rotate-180" /> Patient Management
       </Link>
       {flash && <p role="status" className="mb-4 rounded-xl bg-teal-50 px-4 py-2 text-sm text-teal-800">{flash}</p>}
       {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}

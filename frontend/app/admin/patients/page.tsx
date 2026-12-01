@@ -10,7 +10,7 @@ import { api, errorMessage } from "@/lib/api";
 import { fmtDate, fmtMoney, isoDate, VISIT_STATUS, type HospitalPatient } from "@/lib/types";
 
 /**
- * The hospital's Patient management (owner request 2026-11-21): every patient it added, plus everyone with a
+ * The hospital's Patient Management (owner request 2026-11-21): every patient it added, plus everyone with a
  * visit here. Add patient (by patient ID, or a new patient), and open a patient to see and edit their details
  * and medical records — all in one place.
  */
@@ -32,7 +32,7 @@ export default function AdminPatientsPage() {
     <RoleGuard role="hospital">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="page-title">Patient management</h1>
+          <h1 className="page-title">Patient Management</h1>
           <p className="page-subtitle text-sm">Every patient who visits your hospital: their details and medical records, in one place.</p>
         </div>
         {!adding && (

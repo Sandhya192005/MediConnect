@@ -42,6 +42,18 @@ class HospitalRegisterView(generics.CreateAPIView):
     authentication_classes = []
 
 
+class ProviderRegisterView(generics.CreateAPIView):
+    """POST /api/auth/register-provider/ — a lab or pharmacy signs up (its own login + private workspace)."""
+
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+
+    def get_serializer_class(self):
+        from apps.providers.serializers import ProviderRegisterSerializer
+
+        return ProviderRegisterSerializer
+
+
 class LoginView(TokenObtainPairView):
     serializer_class = TokenWithRoleSerializer
 

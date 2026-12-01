@@ -1,6 +1,6 @@
 """
 Chatbot tools for the MediConnect PLATFORM ADMIN (phase 3, owner request 2026-11-26). Read-only. Numbers come
-from analytics/services.py, the same code as the platform dashboard and Reports & analytics, so they agree.
+from analytics/services.py, the same code as the platform dashboard and Reports & Analytics, so they agree.
 Each tool checks again that the user is the platform admin (superuser), on top of the role's tool list.
 """
 
@@ -42,7 +42,7 @@ SPECS = [
         "type": "function",
         "function": {
             "name": "support_messages_open",
-            "description": "Open messages in the Support inbox: who sent them (patient, doctor or hospital), topic, subject, when.",
+            "description": "Open messages in the Support Inbox: who sent them (patient, doctor or hospital), topic, subject, when.",
             "parameters": {"type": "object", "properties": {}},
         },
     },
@@ -105,7 +105,7 @@ def connection_requests_waiting(ctx):
         return NOT_ADMIN
     rows = ConnectionRequest.objects.filter(status="pending").select_related("hospital").order_by("created_at")[:15]
     return {"waiting": [{"hospital": r.hospital.name, "city": r.hospital.city, "message": r.message,
-                         "asked_on": _date(r.created_at), "where": "Connection requests"} for r in rows]}
+                         "asked_on": _date(r.created_at), "where": "Connection Requests"} for r in rows]}
 
 
 def support_messages_open(ctx):
@@ -115,7 +115,7 @@ def support_messages_open(ctx):
         return NOT_ADMIN
     rows = SupportRequest.objects.filter(status="open").select_related("user").order_by("created_at")[:15]
     return {"open": [{"from": r.user.get_full_name() or "A user", "account": r.user.role, "topic": r.get_topic_display(),
-                      "subject": r.subject, "sent_on": _date(r.created_at), "where": "Support inbox"} for r in rows]}
+                      "subject": r.subject, "sent_on": _date(r.created_at), "where": "Support Inbox"} for r in rows]}
 
 
 def website_requests_waiting(ctx):
@@ -128,7 +128,7 @@ def website_requests_waiting(ctx):
     return {"waiting": [{"patient": r.patient.get_full_name() or "Patient", "hospital": r.hospital.name,
                          "doctor": r.scraped_doctor.name if r.scraped_doctor else "any doctor",
                          "preferred": f"{r.preferred_date:%a %d %b}, {r.preferred_time or 'any time'}",
-                         "where": "Appointment requests"} for r in rows]}
+                         "where": "Appointment Requests"} for r in rows]}
 
 
 REGISTRY = {

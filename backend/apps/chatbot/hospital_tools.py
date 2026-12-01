@@ -163,7 +163,7 @@ def hospital_requests_waiting(ctx):
             {"patient": r.patient.get_full_name() or "Patient",
              "doctor": f"Dr. {display_name(r.staff_doctor)}" if r.staff_doctor else None,
              "preferred": f"{r.preferred_date:%a %d %b}, {r.preferred_time or 'any time'}",
-             "where": "Appointments, Appointment requests box"} for r in requests[:10]],
+             "where": "Appointments, Appointment Requests box"} for r in requests[:10]],
     }
 
 

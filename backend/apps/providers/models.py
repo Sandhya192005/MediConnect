@@ -1,0 +1,174 @@
+"""
+Labs and pharmacies (owner request 2026-11-30, Step 1 of the lab & pharmacy plan).
+
+A lab or a pharmacy (medical shop) is its own business on MediConnect, like a hospital:
+- it signs up with its own email (that email is also its login, role "lab" or "pharmacy");
+- it starts PRIVATE (`is_approved=False`): patients can't see it until the platform admin approves its
+  connection request (same rule as hospitals: unapproved = invisible);
+- it may say which hospital it belongs to (e.g. a hospital's own pharmacy), but it doesn't have to.
+Employees are records without a login (`ProviderStaff`), like a hospital's nurses.
+"""
+
+from django.conf import settings
+from django.contrib.gis.db import models
+from django.db.models import F, Q
+from django.utils import timezone
+
+
+class Provider(models.Model):
+    class Kind(models.TextChoices):
+        LAB = "lab", "Lab"
+        PHARMACY = "pharmacy", "Pharmacy"
+
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    name = models.CharField(max_length=200)
+    email = models.EmailField(help_text="The business's email: also its login")
+    phone = models.CharField(max_length=30, blank=True)
+    address = models.CharField(max_length=300, blank=True)
+    city = models.CharField(max_length=100)
+    # Pin for "nearby" searches (a later step). Never invented: empty until someone sets it.
+    location = models.PointField(geography=True, srid=4326, null=True, blank=True)
+    location_verified = models.BooleanField(default=False)
+    hospital = models.ForeignKey("hospitals.Hospital", on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name="providers", help_text="The hospital it belongs to, if any")
+    is_approved = models.BooleanField(default=False, help_text="Connected with MediConnect (visible to patients)")
+    approved_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "provider"
+        ordering = ["name"]
+        indexes = [models.Index(fields=["kind", "is_approved"])]
+
+    def __str__(self):
+        return f"{self.name}, {self.city} ({self.get_kind_display()})"
+
+    def save(self, *args, **kwargs):
+        """Keep approved_at in step with is_approved (as Hospital.save does)."""
+        if self.is_approved and self.approved_at is None:
+            self.approved_at = timezone.now()
+        elif not self.is_approved:
+            self.approved_at = None
+        if kwargs.get("update_fields") is not None:
+            kwargs["update_fields"] = {*kwargs["update_fields"], "approved_at"}
+        super().save(*args, **kwargs)
+
+
+class ProviderAccount(models.Model):
+    """Links a lab/pharmacy login to its one business (like staff.HospitalAdmin for hospitals)."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="provider_account")
+    provider = models.ForeignKey(Provider, on_delete=models.CASCADE, related_name="accounts")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "provider_account"
+
+    def __str__(self):
+        return f"{self.user.email} → {self.provider.name}"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if self.user_id and self.provider_id and self.user.role != self.provider.kind:
+            raise ValidationError({"user": f"Only accounts with the {self.provider.kind} role can be linked to it."})
+
+
+class ProviderConnectionRequest(models.Model):
+    """A lab or pharmacy asks to be connected with MediConnect (same flow as hospitals.ConnectionRequest)."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Waiting for MediConnect"
+        APPROVED = "approved", "Connected"
+        DECLINED = "declined", "Declined"
+        DISCONNECTED = "disconnected", "Disconnected"
+
+    provider = models.ForeignKey(Provider, on_delete=models.CASCADE, related_name="connection_requests")
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    message = models.CharField(max_length=500, blank=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    admin_note = models.CharField(max_length=500, blank=True)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+")
+    decided_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "provider_connection_request"
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(fields=["provider"], condition=Q(status="pending"),
+                                    name="one_pending_connection_request_per_provider"),
+        ]
+
+    def __str__(self):
+        return f"{self.provider} ({self.get_status_display()})"
+
+
+class ProviderStaffQuerySet(models.QuerySet):
+    def active(self, on=None):
+        """Working there on a date (default today): joined by then and not yet left."""
+        on = on or timezone.localdate()
+        return self.filter(join_date__lte=on).filter(Q(left_on__isnull=True) | Q(left_on__gt=on))
+
+
+class ProviderStaff(models.Model):
+    """An employee of a lab or pharmacy, with HR details only that business can see. No login."""
+
+    class Kind(models.TextChoices):
+        # Lab
+        LAB_TECHNICIAN = "lab_technician", "Lab technician"
+        PHLEBOTOMIST = "phlebotomist", "Phlebotomist (sample collection)"
+        PATHOLOGIST = "pathologist", "Pathologist"
+        # Pharmacy
+        PHARMACIST = "pharmacist", "Pharmacist"
+        PHARMACY_ASSISTANT = "pharmacy_assistant", "Pharmacy assistant"
+        CASHIER = "cashier", "Cashier"
+        # Both
+        RECEPTIONIST = "receptionist", "Receptionist"
+        DELIVERY = "delivery", "Delivery / home visits"
+        OTHER = "other", "Other"
+
+    provider = models.ForeignKey(Provider, on_delete=models.CASCADE, related_name="staff")
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    full_name = models.CharField(max_length=150)
+    designation = models.CharField(max_length=100, blank=True, help_text="Job title, e.g. Senior lab technician")
+    qualification = models.CharField(max_length=200, blank=True, help_text="e.g. DMLT · B.Pharm")
+    registration_no = models.CharField(max_length=50, blank=True,
+                                       help_text="Professional registration, e.g. a pharmacist's council number")
+    phone = models.CharField(max_length=20, blank=True)
+    email = models.EmailField(blank=True)
+    join_date = models.DateField()
+    left_on = models.DateField(null=True, blank=True)
+    monthly_salary = models.DecimalField(max_digits=10, decimal_places=2, help_text="In rupees")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = ProviderStaffQuerySet.as_manager()
+
+    class Meta:
+        db_table = "provider_staff"
+        ordering = ["full_name"]
+        indexes = [models.Index(fields=["provider", "kind"])]
+        constraints = [
+            models.CheckConstraint(condition=Q(monthly_salary__gte=0), name="provider_staff_salary_not_negative"),
+            models.CheckConstraint(condition=Q(left_on__isnull=True) | Q(left_on__gte=F("join_date")),
+                                   name="provider_staff_leaves_after_joining"),
+        ]
+
+    def __str__(self):
+        return f"{self.full_name} ({self.get_kind_display()}, {self.provider.name})"
+
+    @property
+    def is_active(self) -> bool:
+        today = timezone.localdate()
+        return self.join_date <= today and (self.left_on is None or self.left_on > today)
+
+
+# Which employee kinds each business may add (a lab has no cashier-pharmacist, a pharmacy no pathologist).
+K = ProviderStaff.Kind
+STAFF_KINDS_FOR = {
+    Provider.Kind.LAB: [K.LAB_TECHNICIAN, K.PHLEBOTOMIST, K.PATHOLOGIST, K.RECEPTIONIST, K.DELIVERY, K.OTHER],
+    Provider.Kind.PHARMACY: [K.PHARMACIST, K.PHARMACY_ASSISTANT, K.CASHIER, K.RECEPTIONIST, K.DELIVERY, K.OTHER],
+}

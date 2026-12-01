@@ -16,12 +16,34 @@ class UserSerializer(serializers.ModelSerializer):
     # Hospital accounts: the hospital they manage ({id, name} or null), and whether they're a platform admin.
     admin_hospital = serializers.SerializerMethodField()
     is_platform_admin = serializers.BooleanField(source="is_superuser", read_only=True)
+    # Lab and pharmacy accounts (2026-11-30): their business ({id, kind, name, is_approved} or null).
+    provider = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = ["id", "email", "first_name", "last_name", "phone", "role", "patient_id",
-                  "admin_hospital", "is_platform_admin"]
+                  "admin_hospital", "is_platform_admin", "provider"]
         read_only_fields = ["id", "role"]
+
+    # Hospital, lab and pharmacy accounts (owner decision 2026-11-30, "one place for each fact"): the business IS the
+    # account, so its name and phone live only on the business profile, which copies them onto the account.
+    # Here they are read-only, so there is never a second, different phone number.
+    BUSINESS_PROFILE = {"hospital": "Hospital Profile", "lab": "Lab Profile", "pharmacy": "Pharmacy Profile"}
+
+    def validate(self, attrs):
+        page = self.BUSINESS_PROFILE.get(getattr(self.instance, "role", ""))
+        if page:
+            changed = [k for k in ("first_name", "last_name", "phone")
+                       if k in attrs and str(attrs[k]).strip() != str(getattr(self.instance, k) or "").strip()]
+            if changed:
+                raise serializers.ValidationError({"detail": f"Change your name and phone on {page}."})
+        return attrs
+
+    def get_provider(self, user):
+        from .permissions import account_provider
+
+        p = account_provider(user)
+        return {"id": p.id, "kind": p.kind, "name": p.name, "is_approved": p.is_approved} if p else None
 
     def get_admin_hospital(self, user):
         from .permissions import admin_hospital
@@ -121,7 +143,7 @@ HEALTH_FIELDS = [
 
 class PatientDetailsSerializer(serializers.ModelSerializer):
     """
-    A patient's own details on Profile & settings: date of birth, gender and health details.
+    A patient's own details on My Profile: date of birth, gender and health details.
     Doctors and admins get the same data (read-only) when they open the patient's records.
     """
 

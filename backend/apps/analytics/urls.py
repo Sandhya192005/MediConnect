@@ -2,12 +2,16 @@ from django.urls import path
 from rest_framework.routers import SimpleRouter
 
 from apps.hospitals.connections import ConnectedHospitalViewSet, ConnectionRequestViewSet
+from apps.providers.platform import ConnectedProviderViewSet, ProviderConnectionRequestViewSet
 
 from .views import PlatformOverviewView, PlatformReportsView
 
 router = SimpleRouter()
 router.register("connection-requests", ConnectionRequestViewSet, basename="connection-request")
 router.register("connected-hospitals", ConnectedHospitalViewSet, basename="connected-hospital")
+# Labs and pharmacies (2026-11-30)
+router.register("provider-requests", ProviderConnectionRequestViewSet, basename="provider-request")
+router.register("connected-providers", ConnectedProviderViewSet, basename="connected-provider")
 
 urlpatterns = [
     path("overview/", PlatformOverviewView.as_view(), name="platform-overview"),

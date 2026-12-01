@@ -76,7 +76,7 @@ def notify_appointment_in_app(appointment, event: str) -> int:
         ],
         "reminder_24h": [(patient, "Appointment tomorrow", f"{doctor} · {when}", p_link)],
         "reminder_1h": [(patient, "Appointment in 1 hour", f"{doctor} · {when}", p_link)],
-        # Patient queue (Step 3)
+        # Patient Queue (Step 3)
         "checked_in": [(doctor_user, "Patient checked in", f"{patient_name} · token {appointment.token}", "/doctor/queue")],
         "called_in": [(patient, "It's your turn", f"{doctor} is ready to see you now (token {appointment.token})", p_link)],
         # No-show (2026-11-20): marked by the doctor or hospital; in-app only

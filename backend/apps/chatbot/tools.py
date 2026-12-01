@@ -147,9 +147,9 @@ TOOL_SPECS = [
 ]
 
 
-from . import hospital_tools, platform_tools  # noqa: E402  (phase 2: hospital accounts; phase 3: platform admin)
+from . import hospital_tools, lab_tools, pharmacy_tools, platform_tools  # noqa: E402  (hospitals, platform admin; labs and pharmacies: Step 10)
 
-TOOL_SPECS += hospital_tools.SPECS + platform_tools.SPECS
+TOOL_SPECS += hospital_tools.SPECS + platform_tools.SPECS + lab_tools.SPECS + pharmacy_tools.SPECS
 
 
 def specs_for(role: str) -> list[dict]:
@@ -408,6 +408,8 @@ REGISTRY = {
     "my_working_hours": my_working_hours,
     **hospital_tools.REGISTRY,
     **platform_tools.REGISTRY,
+    **lab_tools.REGISTRY,
+    **pharmacy_tools.REGISTRY,
 }
 
 

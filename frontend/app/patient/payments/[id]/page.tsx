@@ -9,7 +9,7 @@ export default function PatientSlipPage() {
   const { id } = useParams<{ id: string }>();
   return (
     <RoleGuard role="patient">
-      <SlipPage endpoint={`/api/payments/${id}/`} back={{ href: "/patient/payments", label: "My payments" }} />
+      <SlipPage endpoint={`/api/payments/${id}/`} back={{ href: "/patient/payments", label: "My Payments" }} />
     </RoleGuard>
   );
 }

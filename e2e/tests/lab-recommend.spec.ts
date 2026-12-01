@@ -1,0 +1,98 @@
+import { expect, test } from "@playwright/test";
+import { API, e2e, login, patientToken } from "./helpers";
+
+/**
+ * Patient Prescription & Tests (owner decisions 2026-12-01): the doctor adds a prescription, which reaches the
+ * patient's records and any pharmacy that enters the patient ID; and names tests, never the lab: the patient
+ * sees them on Lab Tests and books them at a lab they choose; the doctor sees where it was booked.
+ * Each run signs up a fresh e2e.lab.* account; `manage.py e2e_cleanup` removes it with its orders.
+ */
+const PDF = Buffer.from("%PDF-1.4\n% MediConnect e2e prescription\n");
+
+test("a doctor adds a prescription and recommends tests; the patient books them at a lab of their choice", async ({ page, request }) => {
+  test.setTimeout(150_000);
+  const stamp = Date.now();
+  const lab = { email: `e2e.lab.${stamp}@mediconnect.dev`, name: `E2E Choice Lab ${stamp}`, password: "Lab-E2e-4821!" };
+  expect((await request.post(`${API}/api/auth/register-provider/`, {
+    data: { kind: "lab", email: lab.email, password: lab.password, name: lab.name, city: "Chennai", phone: "044 2000" },
+  })).status()).toBe(201);
+  const L = { Authorization: `Bearer ${(await (await request.post(`${API}/api/auth/login/`, { data: { email: lab.email, password: lab.password } })).json()).access}` };
+  const req = await (await request.post(`${API}/api/provider/connection/`, { headers: L, data: { address: "1 Test Street", phone: "044 2000" } })).json();
+  const B = { Authorization: `Bearer ${(await (await request.post(`${API}/api/auth/login/`, { data: { email: e2e().platform.email, password: e2e().password } })).json()).access}` };
+  expect((await request.post(`${API}/api/platform/provider-requests/${req.id}/approve/`, { headers: B, data: {} })).status()).toBe(200);
+  await request.post(`${API}/api/lab/tests/`, { headers: L, data: { name: "Complete blood count", sample_type: "blood", price: "400", turnaround_hours: 12 } });
+
+  // The doctor recommends two tests for the E2E patient; no lab is chosen.
+  const { patient_id } = e2e().patient;
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await login(page, e2e().doctor.email);
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Patient Prescription & Tests" }).click();
+  await expect(page).toHaveURL(/\/doctor\/lab-tests$/);
+  await page.getByLabel("Patient ID").fill(patient_id.toLowerCase());
+
+  // The prescription: into the patient's records.
+  const rxTitle = `E2E prescription ${stamp}`;
+  const rxForm = page.getByRole("form", { name: "Add a prescription" });
+  await rxForm.getByLabel(/Prescription file/).setInputFiles({ name: "rx.pdf", mimeType: "application/pdf", buffer: PDF });
+  await rxForm.getByLabel(/Title/).fill(rxTitle);
+  await rxForm.getByRole("button", { name: "Add to the patient's records" }).click();
+  await expect(rxForm.getByRole("status")).toContainText("Pharmacies see it when they enter the patient's ID");
+  await expect(page.getByRole("listitem", { name: /^Prescription for / }).getByText(rxTitle)).toBeVisible();
+
+  // The tests: no lab is chosen.
+  const testBox = page.getByRole("combobox", { name: "Tests" });
+  await testBox.fill("Complete blood count");
+  await page.getByRole("button", { name: "Add test" }).click();
+  await testBox.fill("Lipid profile");
+  await testBox.press("Enter");
+  await expect(page.getByRole("list", { name: "Tests to recommend" }).getByRole("listitem")).toHaveCount(2);
+  await page.getByLabel(/Note for the patient/).fill(`Fasting ${stamp}`);
+  await page.getByRole("form", { name: "Recommend tests" }).getByRole("button", { name: "Add to the patient's records" }).click();
+  await expect(page.getByRole("form", { name: "Recommend tests" }).getByRole("status")).toContainText("They book the tests at a lab they choose");
+  const mine = page.getByRole("listitem", { name: /^Recommendation for / }).filter({ hasText: `Fasting ${stamp}` });
+  await expect(mine.getByTestId("recommendation-progress")).toHaveText("Waiting for the patient to book");
+
+  // The patient sees it on Lab Tests and books it at the lab they pick: the matching test is ticked for them,
+  // and the lab that doesn't list one of the tests says so.
+  await page.getByRole("button", { name: "Log out" }).click();
+  await login(page, e2e().patient.email);
+  await page.goto("/patient/records");
+  await expect(page.getByText(rxTitle)).toBeVisible();
+  await expect(page.getByText(/^Uploaded by Dr\. /).first()).toBeVisible();
+  await page.goto("/patient/lab-tests");
+  const recommended = page.getByRole("region", { name: /^Recommended by your doctor/ }).getByRole("listitem").filter({ hasText: `Fasting ${stamp}` });
+  await expect(recommended).toContainText("Complete blood count, Lipid profile");
+  await recommended.getByRole("button", { name: "Book at a lab" }).click();
+  await expect(page.getByText(/recommends: Complete blood count, Lipid profile/)).toBeVisible();
+  await page.getByLabel("Find a lab").fill(lab.name);
+  await page.getByRole("radio", { name: new RegExp(lab.name) }).click();
+  await expect(page.getByRole("note")).toContainText("doesn't list Lipid profile");
+  await expect(page.getByRole("checkbox", { name: /Complete blood count/ })).toBeChecked();
+  await page.getByRole("button", { name: /^Order 1 test/ }).click();
+  await expect(page.getByRole("status")).toContainText(`Ordered at ${lab.name}`);
+  await expect(page.getByRole("region", { name: /^Recommended by your doctor/ }).getByText(`Fasting ${stamp}`)).toHaveCount(0);
+
+  // The doctor sees where the patient booked it.
+  await page.getByRole("button", { name: "Log out" }).click();
+  await login(page, e2e().doctor.email);
+  await page.goto("/doctor/lab-tests");
+  await expect(mine.getByTestId("recommendation-progress")).toHaveText(`Booked at ${lab.name} · Ordered`);
+
+  // A pharmacy that enters the patient ID finds the doctor's prescription.
+  const shop = { email: `e2e.pharmacy.${stamp}@mediconnect.dev`, password: "Shop-E2e-4821!" };
+  expect((await request.post(`${API}/api/auth/register-provider/`, {
+    data: { kind: "pharmacy", email: shop.email, password: shop.password, name: `E2E Rx Pharmacy ${stamp}`, city: "Chennai", phone: "044 2000" },
+  })).status()).toBe(201);
+  const S = { Authorization: `Bearer ${(await (await request.post(`${API}/api/auth/login/`, { data: shop })).json()).access}` };
+  const found = await (await request.get(`${API}/api/pharmacy/patients/${patient_id}/prescriptions/`, { headers: S })).json();
+  const rx = found.prescriptions.find((r: { title: string }) => r.title === rxTitle);
+  expect(rx?.uploaded_by_doctor_name).toMatch(/^Dr\. /);
+
+  // Leave the shared patient without an open order or this prescription.
+  const P = { Authorization: `Bearer ${await patientToken(request)}` };
+  await request.delete(`${API}/api/records/${rx.id}/`, { headers: P });
+  const orders = await (await request.get(`${API}/api/labs/orders/`, { headers: P })).json();
+  for (const o of orders.filter((x: { lab: { name: string }; status: string }) => x.lab.name === lab.name && x.status === "ordered")) {
+    await request.post(`${API}/api/labs/orders/${o.id}/cancel/`, { headers: P });
+  }
+});

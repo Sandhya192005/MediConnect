@@ -1,4 +1,4 @@
-"""Hospital profile (owner request 2026-11-20): a hospital account edits its own hospital, including its map pin."""
+"""Hospital Profile (owner request 2026-11-20): a hospital account edits its own hospital, including its map pin."""
 
 import pytest
 from django.contrib.auth import get_user_model

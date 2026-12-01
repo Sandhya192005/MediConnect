@@ -7,33 +7,33 @@ test("platform admin sees platform totals, usage charts and hospital growth", as
   await expect(page.getByText(/^Good (morning|afternoon|evening), Priya!/)).toBeVisible(); // same greeting for every role
 
   // Totals for the whole platform, with the growth line under each.
-  for (const label of ["Patient accounts", "Doctor accounts", "Connected hospitals", "Hospital accounts", "Appointments this month"]) {
+  for (const label of ["Patient accounts", "Doctor accounts", "Connected Hospitals", "Hospital accounts", "Appointments this month"]) {
     await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
   }
   await expect(page.getByRole("region", { name: "Platform usage" }).getByRole("img", { name: /Active patients and doctors/ })).toBeVisible();
   await expect(page.getByRole("region", { name: "Recent activity" })).toBeVisible();
 
-  // Reports & analytics: usage and hospital growth, with the connected hospitals table.
-  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Reports & analytics" }).click();
-  await expect(page.getByRole("heading", { name: "Reports & analytics" })).toBeVisible();
+  // Reports & Analytics: usage and hospital growth, with the connected hospitals table.
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Reports & Analytics" }).click();
+  await expect(page.getByRole("heading", { name: "Reports & Analytics" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Platform usage" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Hospital growth" })).toBeVisible();
-  await expect(page.getByRole("img", { name: /Connected hospitals at the end of each month, last 12 months/ })).toBeVisible();
-  await expect(page.getByRole("img", { name: /Connected hospitals and hospital accounts/ })).toBeVisible();
-  const table = page.getByRole("region", { name: /^Connected hospitals \(/ });
+  await expect(page.getByRole("img", { name: /Connected Hospitals at the end of each month, last 12 months/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /Connected Hospitals and hospital accounts/ })).toBeVisible();
+  const table = page.getByRole("region", { name: /^Connected Hospitals \(/ });
   const partnerRow = table.getByRole("row", { name: /E2E Partner Hospital/ });
   await expect(partnerRow).toBeVisible();
   await expect(partnerRow.getByText("Yes")).toBeVisible(); // it has a hospital login (e2e.admin)
 
   // Changing the period reloads the charts for that range.
   await page.getByRole("button", { name: "24 months" }).click();
-  await expect(page.getByRole("img", { name: /Connected hospitals at the end of each month, last 24 months/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /Connected Hospitals at the end of each month, last 24 months/ })).toBeVisible();
 });
 
 test("hospital admins don't get the platform reports", async ({ page }) => {
   await login(page, e2e().admin.email);
   const menu = page.getByRole("navigation", { name: "Main menu" });
-  await expect(menu.getByRole("link", { name: "Reports & analytics" })).toHaveCount(0);
+  await expect(menu.getByRole("link", { name: "Reports & Analytics" })).toHaveCount(0);
   await page.goto("/admin/reports");
   // A hospital account gets its own hospital's reports at the same address (2026-11-20), never the platform's.
   await expect(page.getByRole("heading", { name: "Reports", exact: true })).toBeVisible();
@@ -67,7 +67,7 @@ test("a signed-up hospital asks to connect; the platform admin declines, approve
 
   // The platform admin declines with a reason...
   await login(page, e2e().platform.email);
-  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Connection requests" }).click();
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Connection Requests" }).click();
   const card = page.getByRole("listitem", { name });
   await expect(card).toContainText("We have 3 doctors");
   await card.getByRole("button", { name: "Decline" }).click();
@@ -94,12 +94,21 @@ test("a signed-up hospital asks to connect; the platform admin declines, approve
   await expect(hospital.getByText("Hospital overview")).toBeVisible();
   await expect(box).toHaveCount(0);
 
-  // Connected hospitals (2026-11-20, replaced "Add hospital"): the platform admin disconnects it with a reason.
-  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Connected hospitals" }).click();
+  // Connected Hospitals (2026-11-20, replaced "Add hospital"): the platform admin disconnects it with a reason.
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Connected Hospitals" }).click();
   await page.getByLabel("Search connected hospitals").fill(name);
   const connected = page.getByRole("listitem", { name });
   await expect(connected).toContainText(`Hospital account: ${email}`);
   await expect(page.getByRole("button", { name: "Add hospital" })).toHaveCount(0); // the old form is gone
+
+  // View details (2026-11-30): the hospital's profile, staff counts and pin, then back to the list.
+  await connected.getByRole("link", { name: `View ${name}` }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Contact" })).toContainText(email);
+  await expect(page.getByRole("region", { name: /^Staff working now/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Location" })).toBeVisible();
+  await page.getByRole("link", { name: "Connected Hospitals" }).first().click();
+  await page.getByLabel("Search connected hospitals").fill(name);
   await connected.getByRole("button", { name: "Disconnect" }).click();
   await connected.getByLabel(/Reason/).fill("Licence expired.");
   await connected.getByRole("button", { name: `Disconnect ${name}` }).click();
