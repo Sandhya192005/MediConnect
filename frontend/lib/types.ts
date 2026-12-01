@@ -799,6 +799,21 @@ export type LabResult = {
 
 export type LabOrderStatus = "ordered" | "sample_collected" | "processing" | "report_ready" | "cancelled";
 
+/** Tests a doctor recommends; the patient books them at any lab (owner decision 2026-12-01). */
+export type LabRecommendation = {
+  id: number;
+  tests: string[];
+  notes: string;
+  status: "open" | "booked" | "closed";
+  status_label: string;
+  doctor_name: string;
+  patient: { name: string; patient_id: string | null };
+  order: { id: number; lab_name: string; status: LabOrder["status"]; status_label: string; tests: string[]; report_ready_at: string | null } | null;
+  closed_note: string;
+  created_at: string;
+  updated_at: string;
+};
+
 export type LabOrder = {
   id: number;
   lab: { id: number; name: string; city: string; phone: string; address: string };

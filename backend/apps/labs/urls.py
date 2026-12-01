@@ -14,6 +14,7 @@ from .views import (
     MyLabOrderViewSet,
     MyTrendsView,
 )
+from .recommend import LabRecommendationViewSet, TestNamesView
 
 # /api/lab/ — the lab's own side
 lab_router = SimpleRouter()
@@ -31,9 +32,11 @@ lab_urlpatterns = [
 public_router = SimpleRouter()
 public_router.register("orders", MyLabOrderViewSet, basename="my-lab-order")
 public_router.register("bills", MyLabBillViewSet, basename="my-lab-bill")  # Step 5
+public_router.register("recommendations", LabRecommendationViewSet, basename="lab-recommendation")  # 2026-12-01
 public_urlpatterns = [
     path("", ConnectedLabsView.as_view(), name="connected-labs"),
     path("trends/", MyTrendsView.as_view(), name="lab-trends"),
+    path("test-names/", TestNamesView.as_view(), name="lab-test-names"),
     path("<int:lab_id>/home-slots/", HomeSlotsView.as_view(), name="lab-home-slots"),
     *public_router.urls,
 ]

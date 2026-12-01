@@ -168,32 +168,70 @@ def test_a_patient_books_tests_and_follows_them_to_the_report(world, django_capt
 
 
 @pytest.mark.django_db
-def test_a_doctor_orders_tests_and_hears_when_the_report_is_ready(world, django_capture_on_commit_callbacks):
+def test_a_doctor_recommends_tests_and_the_patient_books_them_at_a_lab_of_their_choice(world, django_capture_on_commit_callbacks):
+    """Owner decision 2026-12-01 ("option 2"): the doctor names the tests, never the lab; the patient books them."""
     w = world
-    doc = client_for(w["doctor"])
+    doc, pat = client_for(w["doctor"]), client_for(w["patient"])
+    # Doctors no longer place lab orders.
+    r = doc.post("/api/labs/orders/", {"lab": w["lab"].id, "tests": [w["glucose"].id], "patient_id": w["pid"]}, format="json")
+    assert r.status_code == 400
+    # The doctor's suggestions: test names connected labs offer.
+    assert doc.get("/api/labs/test-names/?q=sugar").json() == ["Fasting blood sugar"]
+    assert pat.get("/api/labs/test-names/").status_code == 403
+
     with django_capture_on_commit_callbacks(execute=True):
-        r = doc.post("/api/labs/orders/", {"lab": w["lab"].id, "tests": [w["glucose"].id], "patient_id": w["pid"],
-                                           "notes": "Suspected diabetes"}, format="json")
+        r = doc.post("/api/labs/recommendations/", {"patient_id": w["pid"].lower(), "tests": ["Fasting glucose", " fasting  GLUCOSE ", "HbA1c"],
+                                                    "notes": "Suspected diabetes"}, format="json")
+    assert r.status_code == 201, r.json()
+    rec = r.json()
+    assert rec["tests"] == ["Fasting glucose", "HbA1c"] and rec["status"] == "open" and rec["order"] is None
+    assert rec["patient"]["patient_id"] == w["pid"] and rec["doctor_name"] == "Dr. Asha K"
+    assert Notification.objects.filter(user=w["patient"], kind="lab_recommended", message__contains="Dr. Asha K recommends").exists()
+    assert [x["id"] for x in pat.get("/api/labs/recommendations/").json()] == [rec["id"]]
+    assert pat.post("/api/labs/recommendations/", {"patient_id": w["pid"], "tests": ["X"]}, format="json").status_code == 400
+    assert doc.post("/api/labs/recommendations/", {"patient_id": "P000000", "tests": ["X"]}, format="json").status_code == 400
+    assert doc.post("/api/labs/recommendations/", {"patient_id": w["pid"], "tests": []}, format="json").status_code == 400
+
+    # The patient books it at the lab they choose; the doctor hears, and follows the order to the report.
+    with django_capture_on_commit_callbacks(execute=True):
+        r = pat.post("/api/labs/orders/", {"lab": w["lab"].id, "tests": [w["glucose"].id], "recommendation": rec["id"]}, format="json")
     assert r.status_code == 201, r.json()
     oid = r.json()["id"]
-    assert r.json()["ordered_by_name"] == "Dr. Asha K"
-    assert Notification.objects.filter(user=w["patient"], kind="lab_order_new", message__contains="Dr. Asha K").exists()
+    assert r.json()["source"] == "patient" and r.json()["notes"] == "Recommended by Dr. Asha K"
+    assert Notification.objects.filter(user=w["doctor"], kind="lab_recommendation_booked").exists()
+    seen = doc.get("/api/labs/recommendations/").json()[0]
+    assert seen["status"] == "booked" and seen["order"]["id"] == oid and seen["order"]["lab_name"] == "City Diagnostics"
     assert [o["id"] for o in doc.get("/api/labs/orders/").json()] == [oid]
-    assert [o["id"] for o in client_for(w["patient"]).get("/api/labs/orders/").json()] == [oid]
+    assert doc.post(f"/api/labs/orders/{oid}/cancel/").status_code in (400, 404)  # only the patient cancels it
+    # A booked recommendation can't be booked twice.
+    again = pat.post("/api/labs/orders/", {"lab": w["lab"].id, "tests": [w["glucose"].id], "recommendation": rec["id"]}, format="json")
+    assert again.status_code == 400 and LabOrder.objects.filter(patient=w["patient"]).count() == 1
 
     order = client_for(w["lab_user"]).get(f"/api/lab/orders/{oid}/").json()
     item = order["items"][0]
     with django_capture_on_commit_callbacks(execute=True):
         run_to_ready(client_for(w["lab_user"]), oid, w,
                      [{"item": item["id"], "parameter": item["parameters"][0]["id"], "value": "92"}])
-    assert Notification.objects.filter(user=w["doctor"], kind="lab_report_ready", link="/doctor/lab-orders").exists()
-    seen = doc.get(f"/api/labs/orders/{oid}/").json()
-    assert seen["items"][0]["results"][0]["flag"] == "normal"
+    assert Notification.objects.filter(user=w["doctor"], kind="lab_report_ready", link="/doctor/lab-tests").exists()
+    assert doc.get(f"/api/labs/orders/{oid}/").json()["items"][0]["results"][0]["flag"] == "normal"
 
-    # Another doctor sees nothing of it.
+    # Another doctor sees nothing of it; another patient can't use it.
     other = User.objects.create_user("doc2@x.com", "pw", role="doctor")
-    assert client_for(other).get("/api/labs/orders/").json() == []
+    assert client_for(other).get("/api/labs/recommendations/").json() == []
     assert client_for(other).get(f"/api/labs/orders/{oid}/").status_code == 404
+    stranger = User.objects.create_user("p2@x.com", "pw")
+    rec2 = doc.post("/api/labs/recommendations/", {"patient_id": w["pid"], "tests": ["CBC"]}, format="json").json()
+    r = client_for(stranger).post("/api/labs/orders/", {"lab": w["lab"].id, "tests": [w["cbc"].id], "recommendation": rec2["id"]}, format="json")
+    assert r.status_code == 400 and not LabOrder.objects.filter(patient=stranger).exists()  # nothing half-saved
+
+    # Done elsewhere: the patient closes it (the doctor is told); closed can't be booked or closed again.
+    with django_capture_on_commit_callbacks(execute=True):
+        r = pat.post(f"/api/labs/recommendations/{rec2['id']}/close/", {"note": "Done at the hospital lab"}, format="json")
+    assert r.status_code == 200 and r.json()["status"] == "closed" and r.json()["closed_note"] == "Done at the hospital lab"
+    assert Notification.objects.filter(user=w["doctor"], kind="lab_recommendation_closed").exists()
+    assert pat.post(f"/api/labs/recommendations/{rec2['id']}/close/").status_code == 400
+    assert pat.post("/api/labs/orders/", {"lab": w["lab"].id, "tests": [w["cbc"].id], "recommendation": rec2["id"]},
+                    format="json").status_code == 400
 
 
 @pytest.mark.django_db

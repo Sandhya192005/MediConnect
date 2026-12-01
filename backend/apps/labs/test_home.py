@@ -203,10 +203,12 @@ def test_hours_editing_and_privacy(world):
     assert r.status_code == 200 and r.json()["hours"] == [{"weekday": 2, "start_time": "06:30", "end_time": "07:30"}]
     assert len(client_for(w["patient"]).get(f"/api/labs/{w['lab'].id}/home-slots/?date={TOMORROW}").json()) == 2
 
-    # A doctor who ordered sees the visit time, never the patient's address or phone.
+    # A doctor who recommended the tests sees the visit time, never the patient's address or phone.
     doctor = User.objects.create_user("doc@x.com", "pw", role="doctor")
-    oid = client_for(doctor).post("/api/labs/orders/", {"lab": w["lab"].id, "tests": [w["sugar"].id], "patient_id": w["pid"]},
+    rec = client_for(doctor).post("/api/labs/recommendations/", {"patient_id": w["pid"], "tests": ["Sugar"]},
                                   format="json").json()["id"]
+    oid = client_for(w["patient"]).post("/api/labs/orders/", {"lab": w["lab"].id, "tests": [w["sugar"].id],
+                                                               "recommendation": rec}, format="json").json()["id"]
     client_for(w["patient"]).post(f"/api/labs/orders/{oid}/home/", visit(at(TOMORROW, 6, 30)), format="json")
     seen = client_for(doctor).get(f"/api/labs/orders/{oid}/").json()["home_visit"]
     assert seen["status"] == "booked" and seen["address"] is None and seen["phone"] is None

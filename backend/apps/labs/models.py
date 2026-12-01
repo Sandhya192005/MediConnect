@@ -304,3 +304,35 @@ class LabBillItem(models.Model):
 
     def __str__(self):
         return f"{self.description} ×{self.quantity} = ₹{self.amount}"
+
+
+class LabRecommendation(models.Model):
+    """
+    Tests a doctor recommends for a patient (owner decision 2026-12-01, "option 2"): like the line "take these
+    tests" on a prescription. The doctor names the tests but never picks the lab: the patient books them at any
+    lab they choose (Lab Tests), or has them done elsewhere. Booking one links the order, so the doctor sees its
+    progress and hears when the report is ready. Test names are free text: each lab names its tests its own way.
+    """
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Waiting for the patient"
+        BOOKED = "booked", "Booked at a lab"
+        CLOSED = "closed", "Closed"
+
+    doctor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    patient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="lab_recommendations")
+    tests = models.JSONField(default=list, help_text="Test names, as the doctor wrote them")
+    notes = models.CharField(max_length=500, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
+    order = models.ForeignKey(LabOrder, on_delete=models.SET_NULL, null=True, blank=True, related_name="recommendations")
+    closed_note = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "lab_recommendation"
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["patient", "status"]), models.Index(fields=["doctor", "-created_at"])]
+
+    def __str__(self):
+        return f"Recommendation {self.pk}: {', '.join(self.tests)} ({self.get_status_display()})"

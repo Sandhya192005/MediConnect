@@ -186,6 +186,14 @@ Owner decisions: labs and pharmacies are **their own businesses** (own sign-up; 
 - [x] Step 9 — Medicine finder for patients (below)
 - [x] Step 10 — Chatbot tools for labs and pharmacies (below)
 
+#### Doctors recommend tests; patients pick the lab (2026-12-01)
+
+- **Why:** in real life the doctor writes "take these tests" and the patient goes to a lab of their choice. So a doctor no longer places a lab order at a lab they pick.
+- **Doctor:** the menu item **Recommend Tests** (was Lab Orders). The doctor enters the Patient ID and the test names (suggestions from the tests labs on MediConnect offer; any name may be typed) and an optional note. Each recommendation shows its progress: waiting for the patient, booked at the lab, report ready. The doctor is told when the patient books it and when the report is ready, and can withdraw one while it waits.
+- **Patient:** **Lab Tests** shows "Recommended by your doctor". **Book at a lab** ticks the matching tests at the lab they choose, and says when that lab doesn't list one. **Done elsewhere** closes it and tells the doctor.
+- **Data:** a new table `lab_recommendation` (`labs.LabRecommendation`, `labs/recommend.py`); booking links the order. Orders doctors placed before stay as history. API: `/api/labs/recommendations/` (+ `close/`), `/api/labs/test-names/`; `POST /api/labs/orders/` is for patients only and takes `recommendation`.
+- Tests: `labs/tests.py` (the whole flow, privacy, no double booking, nothing half-saved), e2e `lab-recommend.spec.ts`.
+
 #### Step 10: chatbot tools for labs and pharmacies (2026-11-30)
 
 - The assistant now answers a lab's and a pharmacy's own questions from their data. It is **read-only**, like every chatbot tool: it never sells, cancels, uploads or changes anything.
