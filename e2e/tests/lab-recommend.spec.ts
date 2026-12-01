@@ -2,11 +2,14 @@ import { expect, test } from "@playwright/test";
 import { API, e2e, login, patientToken } from "./helpers";
 
 /**
- * Recommend Tests (owner decision 2026-12-01, "option 2"): the doctor names the tests, never the lab; the
- * patient sees them on Lab Tests and books them at a lab they choose; the doctor sees where it was booked.
+ * Patient Prescription & Tests (owner decisions 2026-12-01): the doctor adds a prescription, which reaches the
+ * patient's records and any pharmacy that enters the patient ID; and names tests, never the lab: the patient
+ * sees them on Lab Tests and books them at a lab they choose; the doctor sees where it was booked.
  * Each run signs up a fresh e2e.lab.* account; `manage.py e2e_cleanup` removes it with its orders.
  */
-test("a doctor recommends tests and the patient books them at a lab of their choice", async ({ page, request }) => {
+const PDF = Buffer.from("%PDF-1.4\n% MediConnect e2e prescription\n");
+
+test("a doctor adds a prescription and recommends tests; the patient books them at a lab of their choice", async ({ page, request }) => {
   test.setTimeout(150_000);
   const stamp = Date.now();
   const lab = { email: `e2e.lab.${stamp}@mediconnect.dev`, name: `E2E Choice Lab ${stamp}`, password: "Lab-E2e-4821!" };
@@ -23,9 +26,20 @@ test("a doctor recommends tests and the patient books them at a lab of their cho
   const { patient_id } = e2e().patient;
   await page.setViewportSize({ width: 1280, height: 900 });
   await login(page, e2e().doctor.email);
-  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Recommend Tests" }).click();
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Patient Prescription & Tests" }).click();
   await expect(page).toHaveURL(/\/doctor\/lab-tests$/);
   await page.getByLabel("Patient ID").fill(patient_id.toLowerCase());
+
+  // The prescription: into the patient's records.
+  const rxTitle = `E2E prescription ${stamp}`;
+  const rxForm = page.getByRole("form", { name: "Add a prescription" });
+  await rxForm.getByLabel(/Prescription file/).setInputFiles({ name: "rx.pdf", mimeType: "application/pdf", buffer: PDF });
+  await rxForm.getByLabel(/Title/).fill(rxTitle);
+  await rxForm.getByRole("button", { name: "Add to the patient's records" }).click();
+  await expect(rxForm.getByRole("status")).toContainText("Pharmacies see it when they enter the patient's ID");
+  await expect(page.getByRole("listitem", { name: /^Prescription for / }).getByText(rxTitle)).toBeVisible();
+
+  // The tests: no lab is chosen.
   const testBox = page.getByRole("combobox", { name: "Tests" });
   await testBox.fill("Complete blood count");
   await page.getByRole("button", { name: "Add test" }).click();
@@ -34,7 +48,7 @@ test("a doctor recommends tests and the patient books them at a lab of their cho
   await expect(page.getByRole("list", { name: "Tests to recommend" }).getByRole("listitem")).toHaveCount(2);
   await page.getByLabel(/Note for the patient/).fill(`Fasting ${stamp}`);
   await page.getByRole("button", { name: "Send to the patient" }).click();
-  await expect(page.getByRole("status")).toContainText("They book the tests at a lab they choose");
+  await expect(page.getByRole("form", { name: "Recommend tests" }).getByRole("status")).toContainText("They book the tests at a lab they choose");
   const mine = page.getByRole("listitem", { name: /^Recommendation for / }).filter({ hasText: `Fasting ${stamp}` });
   await expect(mine.getByTestId("recommendation-progress")).toHaveText("Waiting for the patient to book");
 
@@ -42,6 +56,9 @@ test("a doctor recommends tests and the patient books them at a lab of their cho
   // and the lab that doesn't list one of the tests says so.
   await page.getByRole("button", { name: "Log out" }).click();
   await login(page, e2e().patient.email);
+  await page.goto("/patient/records");
+  await expect(page.getByText(rxTitle)).toBeVisible();
+  await expect(page.getByText(/^Uploaded by Dr\. /).first()).toBeVisible();
   await page.goto("/patient/lab-tests");
   const recommended = page.getByRole("region", { name: /^Recommended by your doctor/ }).getByRole("listitem").filter({ hasText: `Fasting ${stamp}` });
   await expect(recommended).toContainText("Complete blood count, Lipid profile");
@@ -61,8 +78,19 @@ test("a doctor recommends tests and the patient books them at a lab of their cho
   await page.goto("/doctor/lab-tests");
   await expect(mine.getByTestId("recommendation-progress")).toHaveText(`Booked at ${lab.name} · Ordered`);
 
-  // Leave the shared patient without an open order.
+  // A pharmacy that enters the patient ID finds the doctor's prescription.
+  const shop = { email: `e2e.pharmacy.${stamp}@mediconnect.dev`, password: "Shop-E2e-4821!" };
+  expect((await request.post(`${API}/api/auth/register-provider/`, {
+    data: { kind: "pharmacy", email: shop.email, password: shop.password, name: `E2E Rx Pharmacy ${stamp}`, city: "Chennai", phone: "044 2000" },
+  })).status()).toBe(201);
+  const S = { Authorization: `Bearer ${(await (await request.post(`${API}/api/auth/login/`, { data: shop })).json()).access}` };
+  const found = await (await request.get(`${API}/api/pharmacy/patients/${patient_id}/prescriptions/`, { headers: S })).json();
+  const rx = found.prescriptions.find((r: { title: string }) => r.title === rxTitle);
+  expect(rx?.uploaded_by_doctor_name).toMatch(/^Dr\. /);
+
+  // Leave the shared patient without an open order or this prescription.
   const P = { Authorization: `Bearer ${await patientToken(request)}` };
+  await request.delete(`${API}/api/records/${rx.id}/`, { headers: P });
   const orders = await (await request.get(`${API}/api/labs/orders/`, { headers: P })).json();
   for (const o of orders.filter((x: { lab: { name: string }; status: string }) => x.lab.name === lab.name && x.status === "ordered")) {
     await request.post(`${API}/api/labs/orders/${o.id}/cancel/`, { headers: P });

@@ -54,8 +54,8 @@ export default function RecordList({
                   {r.record_type_label}
                   {r.record_date && ` · ${fmtDate(r.record_date)}`} · {fmtSize(r.size)} · {r.original_name}
                 </p>
-                {(r.uploaded_by_hospital_name || r.uploaded_by_provider_name) && viewer !== "lab" && (
-                  <p className="text-xs font-[650] text-teal-700">Uploaded by {r.uploaded_by_hospital_name ?? r.uploaded_by_provider_name}</p>
+                {(r.uploaded_by_hospital_name || r.uploaded_by_provider_name || r.uploaded_by_doctor_name) && viewer !== "lab" && (
+                  <p className="text-xs font-[650] text-teal-700">Uploaded by {r.uploaded_by_hospital_name ?? r.uploaded_by_provider_name ?? r.uploaded_by_doctor_name}</p>
                 )}
                 {r.notes && <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">{r.notes}</p>}
               </div>

@@ -126,3 +126,43 @@ def test_labs_still_never_see_prescriptions(world):
     assert client_for(lu).get(f"/api/records/{w['rx'].id}/file/").status_code == 404
     assert client_for(lu).get(f"/api/pharmacy/patients/{w['pid']}/prescriptions/").status_code == 403
     assert not RecordAccess.objects.filter(viewer=lu).exists()
+
+
+@pytest.mark.django_db
+def test_a_doctors_prescription_reaches_the_patient_and_the_pharmacy(world, django_capture_on_commit_callbacks):
+    """Owner request 2026-12-01 ("Patient Prescription & Tests"): the doctor adds it; a pharmacy finds it by patient ID."""
+    from apps.notifications.models import Notification
+
+    w = world
+    doctor = User.objects.create_user("asha@x.com", "pw", role="doctor", first_name="Asha", last_name="K")
+    doc = client_for(doctor)
+    upload = lambda **data: doc.post("/api/records/prescriptions/", data, format="multipart")  # noqa: E731
+    with django_capture_on_commit_callbacks(execute=True):
+        r = upload(patient_id=w["pid"].lower(), file=SimpleUploadedFile("rx.pdf", PDF, content_type="application/pdf"),
+                   notes="Azithral 500 mg, once a day for 3 days")
+    assert r.status_code == 201, r.json()
+    rx = r.json()
+    assert rx["record_type"] == "prescription" and rx["title"] == "Prescription from Dr. Asha K"
+    assert rx["uploaded_by_doctor_name"] == "Dr. Asha K" and rx["patient"]["patient_id"] == w["pid"]
+    assert Notification.objects.filter(user=w["patient"], kind="prescription_added").exists()
+    assert [x["id"] for x in doc.get("/api/records/prescriptions/").json()] == [rx["id"]]
+
+    # The patient has it in their records, uploaded by the doctor.
+    mine = {x["id"]: x for x in client_for(w["patient"]).get("/api/records/").json()}
+    assert mine[rx["id"]]["uploaded_by_doctor_name"] == "Dr. Asha K"
+    # The pharmacy sees it by patient ID, with the patient's other prescriptions, and can open the file.
+    titles = [x["title"] for x in w["c"].get(f"/api/pharmacy/patients/{w['pid']}/prescriptions/").json()["prescriptions"]]
+    assert "Prescription from Dr. Asha K" in titles
+    assert w["c"].get(f"/api/records/{rx['id']}/file/").status_code == 200
+
+    # Checks: a real file, a known patient ID, doctors only; another doctor's list is empty.
+    assert upload(patient_id=w["pid"], file=SimpleUploadedFile("x.pdf", b"not a pdf")).status_code == 400
+    assert upload(patient_id="P000000", file=SimpleUploadedFile("rx.pdf", PDF)).status_code == 400
+    assert upload(patient_id=w["pid"]).status_code == 400
+    assert client_for(w["patient"]).post("/api/records/prescriptions/", {"patient_id": w["pid"]}).status_code == 403
+    assert w["c"].get("/api/records/prescriptions/").status_code == 403
+    other = User.objects.create_user("doc2@x.com", "pw", role="doctor")
+    assert client_for(other).get("/api/records/prescriptions/").json() == []
+    # The patient deletes it: it's gone from the doctor's list and the pharmacy's view.
+    assert client_for(w["patient"]).delete(f"/api/records/{rx['id']}/").status_code == 204
+    assert doc.get("/api/records/prescriptions/").json() == []

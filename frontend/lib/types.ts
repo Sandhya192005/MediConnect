@@ -283,6 +283,8 @@ export type MedicalRecord = {
   uploaded_by_hospital_name: string | null;
   /** Uploaded by a lab (2026-11-30); null = not a lab's upload. */
   uploaded_by_provider_name: string | null;
+  /** A prescription a doctor added (2026-12-01): "Dr. …"; null otherwise. */
+  uploaded_by_doctor_name?: string | null;
   /** Hospital's patient page only: whether this hospital may delete it (its own upload). */
   can_delete?: boolean;
 };
