@@ -17,13 +17,15 @@ class MedicalRecordSerializer(serializers.ModelSerializer):
     uploaded_by_provider_name = serializers.CharField(source="uploaded_by_provider.name", read_only=True, default=None)
     # "Uploaded by Dr. …": a prescription a doctor added (2026-12-01)
     uploaded_by_doctor_name = serializers.SerializerMethodField()
+    # The hospital it comes from (2026-12-01), e.g. for a pharmacy filling a prescription.
+    issued_by_hospital_name = serializers.CharField(source="issued_by_hospital.name", read_only=True, default=None)
 
     class Meta:
         model = MedicalRecord
         fields = [
             "id", "title", "record_type", "record_type_label", "record_date", "notes",
             "file", "original_name", "content_type", "size", "created_at", "uploaded_by_hospital_name",
-            "uploaded_by_provider_name", "uploaded_by_doctor_name",
+            "uploaded_by_provider_name", "uploaded_by_doctor_name", "issued_by_hospital_name",
         ]
         read_only_fields = ["original_name", "content_type", "size", "created_at"]
 
@@ -59,7 +61,14 @@ class MedicalRecordSerializer(serializers.ModelSerializer):
         request = self.context["request"]
         # A hospital uploads for a patient (context "patient" + "hospital"); a patient uploads their own.
         patient = self.context.get("patient", request.user)
+        # The hospital it comes from, saved now (2026-12-01): an uploading hospital, or a doctor's hospital today.
+        issued = self.context.get("hospital")
+        if issued is None and request.user.role == "doctor":
+            from .services import staff_hospital
+
+            issued = staff_hospital(request.user)
         return MedicalRecord.objects.create(
+            issued_by_hospital=issued,
             **validated_data,
             patient=patient,
             uploaded_by=request.user,
