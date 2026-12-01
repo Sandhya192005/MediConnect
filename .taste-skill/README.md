@@ -12,5 +12,9 @@ node <skill>/scripts/consistency.mjs http://localhost:3000/ --widths 1440,1024,8
 ```
 
 - The layout check passes at all five sizes.
-- The consistency check takes about 10 minutes. Expected findings, judged false: `container-edges` on the centred hero (the dealt `centred` hero is the layout guide's one centred exception), and the scroll/flush/contrast findings inside `#requests` (the dealt `iris-opens` moment; moments.md says that one is expected).
+- The consistency check takes about 15 minutes. Last run (2026-12-01, the redesign after the owner's login reference image): 36 FAIL, down from 59 on the page before it (run the same day). Judged false or expected:
+  - `split-pair` on the hero at 1024 and below: the dealt `collage` hero's own geometry (text span-5, art from column 7); the layout check passes it.
+  - `scroll-reveal`, `flush` and `text-contrast` inside `#requests`: the dealt `iris-opens` moment (moments.md says so).
+  - `copy-headings` on the card headings: the checker's word list; they name the app's own pages.
+- Not fixed yet, and already failing before the redesign: `section-height`, `one-section`, `section-gaps` and `row-lines` around `#steps`, `#faq` and the footer at 820/768 (each about 1.1-1.3 screens tall there).
 - If you start a temporary dev server for the checks, stop it when done: a leftover one holds port 3000.
