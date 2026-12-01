@@ -172,3 +172,51 @@ STAFF_KINDS_FOR = {
     Provider.Kind.LAB: [K.LAB_TECHNICIAN, K.PHLEBOTOMIST, K.PATHOLOGIST, K.RECEPTIONIST, K.DELIVERY, K.OTHER],
     Provider.Kind.PHARMACY: [K.PHARMACIST, K.PHARMACY_ASSISTANT, K.CASHIER, K.RECEPTIONIST, K.DELIVERY, K.OTHER],
 }
+
+
+class HospitalLink(models.Model):
+    """
+    A hospital connected with a pharmacy or lab (owner request 2026-12-01, "Connect Pharmacy" / "Connect Labs").
+
+    Either side asks; the other side accepts or declines (with a note); either side may disconnect (with a
+    reason). A pharmacy or lab may connect with several hospitals. Separate from Provider.hospital ("belongs
+    to") and from MediConnect's own approval, which stay as they are. While connected, each side sees the
+    purchases / tests of the hospital's patients (later phases); nothing else is shared.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Waiting for an answer"
+        CONNECTED = "connected", "Connected"
+        DECLINED = "declined", "Declined"
+        CANCELLED = "cancelled", "Withdrawn"
+        DISCONNECTED = "disconnected", "Disconnected"
+
+    class Side(models.TextChoices):
+        HOSPITAL = "hospital", "Hospital"
+        PROVIDER = "provider", "Pharmacy or lab"
+
+    hospital = models.ForeignKey("hospitals.Hospital", on_delete=models.CASCADE, related_name="provider_links")
+    provider = models.ForeignKey(Provider, on_delete=models.CASCADE, related_name="hospital_links")
+    status = models.CharField(max_length=15, choices=Status.choices, default=Status.PENDING)
+    requested_by = models.CharField(max_length=10, choices=Side.choices)
+    message = models.CharField(max_length=500, blank=True)
+    decision_note = models.CharField(max_length=500, blank=True)
+    end_reason = models.CharField(max_length=500, blank=True)
+    asked_by_user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    decided_by_user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    ended_by = models.CharField(max_length=10, choices=Side.choices, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+    ended_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "hospital_provider_link"
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            # One open link per hospital and business: never two pending requests, never connected twice.
+            models.UniqueConstraint(fields=["hospital", "provider"], condition=Q(status__in=["pending", "connected"]),
+                                    name="one_open_link_per_hospital_and_provider"),
+        ]
+
+    def __str__(self):
+        return f"{self.hospital} ↔ {self.provider} ({self.get_status_display()})"

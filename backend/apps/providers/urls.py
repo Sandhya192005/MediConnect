@@ -1,11 +1,18 @@
 from django.urls import path
 from rest_framework.routers import SimpleRouter
 
+from .links import HospitalProviderLinkViewSet, ProviderHospitalLinkViewSet
 from .records import LabPatientRecordDeleteView, LabPatientRecordsView, LabPatientView, LabReportsView
 from .views import ProviderConnectionView, ProviderOverviewView, ProviderProfileView, ProviderStaffViewSet
 
 router = SimpleRouter()
 router.register("staff", ProviderStaffViewSet, basename="provider-staff")
+router.register("hospital-links", ProviderHospitalLinkViewSet, basename="provider-hospital-link")  # 2026-12-01
+
+# /api/hospital-admin/provider-links/ — the hospital's side (Connect Pharmacy / Connect Labs, 2026-12-01)
+hospital_router = SimpleRouter()
+hospital_router.register("", HospitalProviderLinkViewSet, basename="hospital-provider-link")
+hospital_urlpatterns = hospital_router.urls
 
 urlpatterns = [
     path("overview/", ProviderOverviewView.as_view(), name="provider-overview"),
