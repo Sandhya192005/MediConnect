@@ -177,8 +177,15 @@ Owner request: a hospital connects with pharmacies (**Connect Pharmacy**) and la
 - [x] Phase 1 — Connections (below)
 - [x] Phase 2 — The hospital saved on prescriptions and test recommendations (below)
 - [x] Phase 3 — Pharmacy report (pharmacy and hospital views) (below)
-- [ ] Phase 4 — Lab report (lab and hospital views)
+- [x] Phase 4 — Lab report (lab and hospital views) (below)
 - [ ] Phase 5 — Chatbot, README, e2e and full runs
+
+#### Phase 4: the lab report (2026-12-01)
+
+- Clicking a connected lab (hospital, **Connect Labs → View details**, `/admin/connect-labs/<id>`) or a connected hospital (lab, **Connected Hospitals → View details**, `/lab/hospitals/<id>`) opens the details: test requests, in progress / completed, patients, total revenue, and each request with the patient (name, ID), tests and prices, the recommending doctor, the **test status** (In Progress / Completed / Cancelled), the **payment status** from its lab bill (Pending / Completed, or no bill yet) and the **lab report** (open / download).
+- "Referred by the hospital" = orders booked from a recommendation by one of its doctors (`LabRecommendation.hospital`, phase 2). Walk-ins, patients' own bookings and other hospitals' referrals are never included. Only while connected, own links only.
+- **Money** (labs record no cost per test; owner decision): total revenue = the order's live bills, for both sides; **Received** (paid bills) and **Pending** (unpaid) only on the lab's view.
+- Code: `labs/hospital_report.py`, `components/LinkReport.tsx` (`LabLinkReportPage`). Tests: `labs/test_hospital_report.py`, e2e `lab-link-report.spec.ts`.
 
 #### Phase 3: the pharmacy report (2026-12-01)
 

@@ -1,0 +1,63 @@
+import { expect, type APIRequestContext, test } from "@playwright/test";
+import { API, e2e, login, patientToken } from "./helpers";
+
+/**
+ * Connections phase 4 (owner request 2026-12-01): a lab connected with the E2E Partner Hospital sees the tests
+ * that hospital's doctors recommended and the patient booked there, with its Received / Pending money; the
+ * hospital sees the same requests and the total revenue only. A test the patient booked on their own is never
+ * included. `manage.py e2e_cleanup` removes the lab with its orders and bills.
+ */
+const token = async (request: APIRequestContext, email: string, password: string) =>
+  ({ Authorization: `Bearer ${(await (await request.post(`${API}/api/auth/login/`, { data: { email, password } })).json()).access}` });
+
+test("a connected lab and hospital see the hospital's referred tests", async ({ page, request }) => {
+  test.setTimeout(180_000);
+  const stamp = Date.now();
+  const lab = { email: `e2e.lab.${stamp}@mediconnect.dev`, name: `E2E Report Lab ${stamp}`, password: "Lab-E2e-4821!" };
+  expect((await request.post(`${API}/api/auth/register-provider/`, { data: { kind: "lab", ...lab, city: "Chennai", phone: "044 2000" } })).status()).toBe(201);
+  const L = await token(request, lab.email, lab.password);
+  const req = await (await request.post(`${API}/api/provider/connection/`, { headers: L, data: { address: "1 Test Street", phone: "044 2000" } })).json();
+  const B = await token(request, e2e().platform.email, e2e().password);
+  expect((await request.post(`${API}/api/platform/provider-requests/${req.id}/approve/`, { headers: B, data: {} })).status()).toBe(200);
+  const cbc = await (await request.post(`${API}/api/lab/tests/`, { headers: L, data: { name: "Complete blood count", sample_type: "blood", price: "400", turnaround_hours: 12 } })).json();
+  // Connected: the lab asks, the hospital accepts.
+  const hospitalId = e2e().partner_hospital.id;
+  const link = await (await request.post(`${API}/api/provider/hospital-links/`, { headers: L, data: { hospital: hospitalId } })).json();
+  const H = await token(request, e2e().admin.email, e2e().password);
+  expect((await request.post(`${API}/api/hospital-admin/provider-links/${link.id}/accept/`, { headers: H, data: {} })).status()).toBe(200);
+
+  // The E2E doctor (E2E Partner Hospital) recommends a CBC; the patient books it at this lab; the lab bills it.
+  const D = await token(request, e2e().doctor.email, e2e().password);
+  const rec = await (await request.post(`${API}/api/labs/recommendations/`, { headers: D, data: { patient_id: e2e().patient.patient_id, tests: ["Complete blood count"] } })).json();
+  expect(rec.hospital_name).toBe(e2e().partner_hospital.name);
+  const P = { Authorization: `Bearer ${await patientToken(request)}` };
+  const order = await (await request.post(`${API}/api/labs/orders/`, { headers: P, data: { lab: (await (await request.get(`${API}/api/provider/profile/`, { headers: L })).json()).id, tests: [cbc.id], recommendation: rec.id } })).json();
+  expect((await request.post(`${API}/api/lab/bills/`, { headers: L, data: { order: order.id } })).status()).toBe(201);
+  // The patient also books a test on their own: never part of the hospital's details.
+  const own = await (await request.post(`${API}/api/labs/orders/`, { headers: P, data: { lab: order.lab.id, tests: [cbc.id] } })).json();
+
+  // The lab's view: one request, in progress, payment pending, ₹400 revenue and ₹400 pending.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await login(page, lab.email, lab.password, "Lab");
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Connected Hospitals" }).click();
+  await page.getByRole("link", { name: `View ${e2e().partner_hospital.name}` }).click();
+  const row = page.getByRole("listitem", { name: `Test request ${order.id}` });
+  await expect(row).toContainText(e2e().patient.patient_id);
+  await expect(row).toContainText("Complete blood count");
+  await expect(row.getByTestId("test-status")).toHaveText("In Progress");
+  await expect(row.getByTestId("payment-status")).toHaveText("Payment pending");
+  await expect(page.getByRole("listitem", { name: `Test request ${own.id}` })).toHaveCount(0);
+  await expect(page.getByText("Total revenue").locator("..")).toContainText("₹400");
+  await expect(page.getByText("Received", { exact: true }).locator("..")).toContainText("₹400 pending");
+  await page.getByRole("button", { name: "Log out" }).click();
+
+  // The hospital's view: the same request, the revenue, never the lab's Received / Pending.
+  await login(page, e2e().admin.email);
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Connect Labs" }).click();
+  await page.getByRole("link", { name: `View ${lab.name}` }).click();
+  await expect(page.getByRole("listitem", { name: `Test request ${order.id}` })).toContainText("Complete blood count");
+  await expect(page.getByText("Received", { exact: true })).toHaveCount(0);
+
+  // Leave the shared patient without open orders (the bill and orders go with the lab in e2e_cleanup).
+  await request.post(`${API}/api/labs/orders/${own.id}/cancel/`, { headers: P });
+});

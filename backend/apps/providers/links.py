@@ -195,7 +195,9 @@ class _LinkViewSet(viewsets.ViewSet):
 
             data = report(link, for_pharmacy=business_side, request=request)
         else:
-            raise NotFound("Lab details arrive in the next phase.")  # connections phase 4
+            from apps.labs.hospital_report import report
+
+            data = report(link, for_lab=business_side, request=request)
         return Response({"link": link_data(link, self.side), "kind": link.provider.kind, **data})
 
     @action(detail=True, methods=["post"])
