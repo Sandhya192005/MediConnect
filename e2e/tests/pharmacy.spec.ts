@@ -17,6 +17,8 @@ test("a pharmacy shelves a medicine, receives stock and finds it on the rack", a
   await page.setViewportSize({ width: 1280, height: 900 });
   await login(page, shop.email, shop.password, "Pharmacy");
   await expect(page).toHaveURL(/\/pharmacy$/);
+  // The same greeting and wave as every role (owner request 2026-12-01).
+  await expect(page.getByText(new RegExp(`^Good (morning|afternoon|evening), ${shop.name}! 👋$`))).toBeVisible();
 
   // A rack.
   await page.getByRole("link", { name: "Shelves", exact: true }).click();

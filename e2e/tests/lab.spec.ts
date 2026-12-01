@@ -20,6 +20,8 @@ test("a lab uploads a report into a patient's records", async ({ page, request }
   await page.setViewportSize({ width: 1280, height: 900 });
   await login(page, lab.email, lab.password, "Lab");
   await expect(page).toHaveURL(/\/lab$/);
+  // The same greeting and wave as every role (owner request 2026-12-01).
+  await expect(page.getByText(new RegExp(`^Good (morning|afternoon|evening), ${lab.name}! 👋$`))).toBeVisible();
   await expect(page.getByText("Not connected to MediConnect yet")).toBeVisible();
 
   // An employee
