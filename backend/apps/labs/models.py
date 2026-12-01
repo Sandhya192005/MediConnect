@@ -325,6 +325,10 @@ class LabRecommendation(models.Model):
     notes = models.CharField(max_length=500, blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
     order = models.ForeignKey(LabOrder, on_delete=models.SET_NULL, null=True, blank=True, related_name="recommendations")
+    # The hospital the doctor worked at when recommending (connections phase 2, 2026-12-01): the lab and the
+    # hospital see these tests as "referred by that hospital". A doctor moving later doesn't move history.
+    hospital = models.ForeignKey("hospitals.Hospital", on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name="lab_recommendations")
     closed_note = models.CharField(max_length=200, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

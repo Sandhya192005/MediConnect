@@ -175,10 +175,16 @@ Real hospital websites and OpenAI are never called by these tests.
 Owner request: a hospital connects with pharmacies (**Connect Pharmacy**) and labs (**Connect Labs**); once connected, each side sees the medicine purchases / lab tests of that hospital's patients (only those, never other hospitals' or walk-in customers). Owner decisions: either side may ask, the other accepts or declines; "from this hospital" = prescriptions the hospital or its doctors added and tests its doctors recommended (the hospital saved on each when it's made); profit stays private to the pharmacy or lab; lab money comes from its bills (billed, received, pending).
 
 - [x] Phase 1 — Connections (below)
-- [ ] Phase 2 — The hospital saved on prescriptions and test recommendations
+- [x] Phase 2 — The hospital saved on prescriptions and test recommendations (below)
 - [ ] Phase 3 — Pharmacy report (pharmacy and hospital views)
 - [ ] Phase 4 — Lab report (lab and hospital views)
 - [ ] Phase 5 — Chatbot, README, e2e and full runs
+
+#### Phase 2: the hospital saved on prescriptions and test recommendations (2026-12-01)
+
+- `MedicalRecord.issued_by_hospital` and `LabRecommendation.hospital` (new nullable fields; database backup taken first). Set when the record or recommendation is made: the uploading hospital, or the hospital the doctor works at **then**, so a doctor moving later doesn't move history. Patients' and labs' own uploads come from no hospital.
+- Existing rows were filled in by data migrations (`records 0008`, `labs 0006`): a hospital's upload → that hospital; a doctor's → the doctor's current hospital (the best known).
+- Shown as `issued_by_hospital_name` on records and `hospital_name` on recommendations. Test: `staff/test_patients.py` (hospital upload, doctor prescription and recommendation, the doctor moving, a patient's own upload).
 
 #### Phase 1: connections (2026-12-01)
 
