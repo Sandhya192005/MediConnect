@@ -10,6 +10,7 @@ import {
   LAB_STEPS,
   type ConnectedLab,
   type LabOrder,
+  type LabRecommendation,
   type LabResult,
   type LabTrend,
 } from "@/lib/types";
@@ -20,8 +21,9 @@ import PageHeader from "./PageHeader";
 import RoleGuard from "./RoleGuard";
 
 /**
- * Lab Orders for patients and doctors (owner request 2026-11-30, lab & pharmacy Step 3), and the pieces the
- * lab's own pages share: the status steps, the results table and the status pill.
+ * Lab Tests for patients (owner request 2026-11-30, lab & pharmacy Step 3), the doctor's Recommend Tests
+ * (owner decision 2026-12-01: the doctor names the tests, the patient picks the lab), and the pieces the lab's
+ * own pages share: the status steps, the results table and the status pill.
  */
 
 /* ---------- Shared pieces ---------- */
@@ -240,13 +242,19 @@ function HomeVisitActions({ order, onChange }: { order: LabOrder; onChange: () =
   );
 }
 
-/** Pick a connected lab and its tests (patients book; doctors order for a patient ID). */
-function OrderForm({ viewer, onPlaced }: { viewer: "patient" | "doctor"; onPlaced: () => void }) {
+/** A lab test's name matches a recommended name when one contains the other (labs name tests their own way). */
+const sameTest = (a: string, b: string) => {
+  const x = a.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(), y = b.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return x === y || (x.length > 2 && y.length > 2 && (x.includes(y) || y.includes(x)));
+};
+
+/** The patient picks a connected lab and its tests; with a doctor's recommendation, its tests are ticked for them. */
+function OrderForm({ onPlaced, rec, onClearRec }: { onPlaced: () => void; rec?: LabRecommendation | null; onClearRec?: () => void }) {
+  const viewer = "patient" as const;
   const [labs, setLabs] = useState<ConnectedLab[] | null>(null);
   const [q, setQ] = useState("");
   const [labId, setLabId] = useState<number | null>(null);
   const [picked, setPicked] = useState<number[]>([]);
-  const [patientId, setPatientId] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -262,6 +270,13 @@ function OrderForm({ viewer, onPlaced }: { viewer: "patient" | "doctor"; onPlace
   }, [q]);
 
   const lab = labs?.find((l) => l.id === labId) ?? null;
+  // A recommendation: tick the lab's tests that match its names, and say which ones this lab doesn't offer.
+  const missing = rec && lab ? rec.tests.filter((n) => !lab.tests.some((t) => sameTest(t.name, n))) : [];
+  function chooseLab(id: number) {
+    setLabId(id);
+    const l = labs?.find((x) => x.id === id);
+    setPicked(rec && l ? l.tests.filter((t) => rec.tests.some((n) => sameTest(t.name, n))).map((t) => t.id) : []);
+  }
   const total = useMemo(() => (lab?.tests ?? []).filter((t) => picked.includes(t.id)).reduce((s, t) => s + Number(t.price), 0), [lab, picked]);
   // Step 4: home collection is possible when the lab has hours and every picked test allows it.
   const homeOk = viewer === "patient" && !!lab?.home_collection && picked.length > 0 &&
@@ -277,15 +292,14 @@ function OrderForm({ viewer, onPlaced }: { viewer: "patient" | "doctor"; onPlace
     try {
       await api("/api/labs/orders/", {
         method: "POST",
-        body: JSON.stringify({ lab: lab.id, tests: picked, notes, ...(viewer === "doctor" && { patient_id: patientId }),
+        body: JSON.stringify({ lab: lab.id, tests: picked, notes, ...(rec && { recommendation: rec.id }),
                                ...(homeOk && atHome && home && { home }) }),
       });
-      setDone(`Ordered at ${lab.name}. ${viewer === "doctor" ? "The patient and the lab are told."
-        : homeOk && atHome ? "A collector will come at the time you picked." : "Go to the lab with your patient ID; they'll take it from there."}`);
+      setDone(`Ordered at ${lab.name}. ${homeOk && atHome ? "A collector will come at the time you picked." : "Go to the lab with your patient ID; they'll take it from there."}${rec ? ` ${rec.doctor_name} is told.` : ""}`);
+      onClearRec?.();
       setAtHome(false);
       setPicked([]);
       setNotes("");
-      setPatientId("");
       onPlaced();
     } catch (err) {
       setError(errorMessage(err));
@@ -295,14 +309,13 @@ function OrderForm({ viewer, onPlaced }: { viewer: "patient" | "doctor"; onPlace
   }
 
   return (
-    <Panel title={viewer === "patient" ? "Book a lab test" : "Order lab tests"}>
-      <form onSubmit={place} className="space-y-4">
-        {viewer === "doctor" && (
-          <label className="block text-sm font-medium text-slate-700">
-            Patient ID
-            <input className="input mt-1 font-mono uppercase" required maxLength={20} placeholder="e.g. P123456"
-                   value={patientId} onChange={(e) => setPatientId(e.target.value)} />
-          </label>
+    <Panel title={rec ? "Book the recommended tests" : "Book a lab test"}>
+      <form onSubmit={place} className="space-y-4" id="book-lab-test">
+        {rec && (
+          <div className="flex flex-wrap items-start justify-between gap-2 rounded-xl bg-teal-50 px-3.5 py-3 text-sm text-[#00295c]">
+            <span><span className="font-[650]">{rec.doctor_name} recommends:</span> {rec.tests.join(", ")}. Choose any lab below.</span>
+            <button type="button" onClick={onClearRec} className="text-xs font-medium text-teal-700 hover:underline">Book other tests instead</button>
+          </div>
         )}
         <label className="block text-sm font-medium text-slate-700">
           Find a lab
@@ -316,13 +329,18 @@ function OrderForm({ viewer, onPlaced }: { viewer: "patient" | "doctor"; onPlace
           <div role="radiogroup" aria-label="Lab" className="grid gap-2 sm:grid-cols-2">
             {labs.map((l) => (
               <button key={l.id} type="button" role="radio" aria-checked={labId === l.id}
-                      onClick={() => { setLabId(l.id); setPicked([]); }}
+                      onClick={() => chooseLab(l.id)}
                       className={`rounded-xl border p-3 text-left ${labId === l.id ? "border-teal-600 bg-teal-50 ring-1 ring-teal-600" : "border-slate-200 hover:bg-slate-50"}`}>
                 <span className="block text-sm font-[650] text-[#00295c]">{l.name}</span>
                 <span className="block text-xs text-slate-500">{[l.address, l.city].filter(Boolean).join(", ")} · {l.tests.length} tests</span>
               </button>
             ))}
           </div>
+        )}
+        {lab && missing.length > 0 && (
+          <p role="note" className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">
+            {lab.name} doesn&apos;t list {missing.join(", ")}. Tick the matching test yourself, or choose another lab.
+          </p>
         )}
         {lab && (
           <fieldset>
@@ -365,7 +383,7 @@ function OrderForm({ viewer, onPlaced }: { viewer: "patient" | "doctor"; onPlace
         {lab && (
           <label className="block text-sm font-medium text-slate-700">
             Note to the lab <span className="font-normal text-slate-400">(optional)</span>
-            <input className="input mt-1" maxLength={500} placeholder={viewer === "doctor" ? "e.g. Suspected diabetes" : "e.g. I can come in the morning"}
+            <input className="input mt-1" maxLength={500} placeholder="e.g. I can come in the morning"
                    value={notes} onChange={(e) => setNotes(e.target.value)} />
           </label>
         )}
@@ -393,20 +411,48 @@ function useOrders() {
 
 /* ---------- Patient: Lab Tests ---------- */
 
+function useRecommendations() {
+  const [recs, setRecs] = useState<LabRecommendation[] | null>(null);
+  const [error, setError] = useState("");
+  const load = useCallback(() => {
+    api<LabRecommendation[]>("/api/labs/recommendations/").then(setRecs).catch((e) => setError(errorMessage(e)));
+  }, []);
+  useEffect(load, [load]);
+  return { recs, error, load };
+}
+
 export function PatientLabTestsPage() {
   const { orders, error, load } = useOrders();
+  const { recs, load: loadRecs } = useRecommendations();
   const [trendsKey, setTrendsKey] = useState(0);
+  const [booking, setBooking] = useState<LabRecommendation | null>(null);
+  const [bookKey, setBookKey] = useState(0); // a fresh form for each recommendation picked (not when one is done)
+  const open = (recs ?? []).filter((r) => r.status === "open");
   return (
     <RoleGuard role="patient">
       <PageHeader icon="flask" title="Lab Tests" subtitle="Book tests at a lab on MediConnect, follow them, and see your results over time." />
       <div className="mt-6 space-y-6">
+        {open.length > 0 && (
+          <Panel title={`Recommended by your doctor (${open.length})`}>
+            <ul className="space-y-3">
+              {open.map((r) => (
+                <RecommendationRow key={r.id} rec={r} onBook={() => {
+                  setBooking(r);
+                  setBookKey((k) => k + 1);
+                  setTimeout(() => document.getElementById("book-lab-test")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+                }} onChange={loadRecs} />
+              ))}
+            </ul>
+          </Panel>
+        )}
         <LabTrends key={trendsKey} />
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <OrderForm viewer="patient" onPlaced={() => { load(); setTrendsKey((k) => k + 1); }} />
+          <OrderForm key={bookKey} rec={booking} onClearRec={() => setBooking(null)}
+                     onPlaced={() => { load(); loadRecs(); setTrendsKey((k) => k + 1); }} />
           <Panel title={`My lab orders${orders ? ` (${orders.length})` : ""}`}>
             {error && <p role="alert" className="mb-3 text-sm text-red-600">{error}</p>}
             {orders === null ? <SkeletonRows rows={3} /> : orders.length === 0 ? (
-              <EmptyState icon="flask" title="No lab orders yet" text="Tests a doctor or lab orders for you appear here too." />
+              <EmptyState icon="flask" title="No lab orders yet" text="Tests a lab adds for you at its counter appear here too." />
             ) : (
               <ul className="space-y-3">{orders.map((o) => <OrderCard key={o.id} order={o} viewer="patient" onChange={load} />)}</ul>
             )}
@@ -459,21 +505,58 @@ function LabTrends() {
   );
 }
 
-/* ---------- Doctor: Lab Orders ---------- */
+/** One open recommendation on the patient's Lab Tests: book it at any lab, or say it was done elsewhere. */
+function RecommendationRow({ rec, onBook, onChange }: { rec: LabRecommendation; onBook: () => void; onChange: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function close() {
+    if (!window.confirm("Mark these tests as done elsewhere or not needed? Your doctor is told.")) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/api/labs/recommendations/${rec.id}/close/`, { method: "POST", body: JSON.stringify({}) });
+      onChange();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <li aria-label={`Recommended by ${rec.doctor_name}`} className="flex flex-wrap items-start gap-3 rounded-xl border border-slate-100 p-4">
+      <IconTile icon="stethoscope" size="sm" />
+      <div className="min-w-0 flex-1">
+        <p className="font-[650] text-[#00295c]">{rec.tests.join(", ")}</p>
+        <p className="text-xs text-slate-500">{rec.doctor_name} · {fmtDate(rec.created_at)}{rec.notes && ` · ${rec.notes}`}</p>
+        {error && <p role="alert" className="mt-1 text-sm text-red-600">{error}</p>}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button onClick={onBook} className="btn-solid px-4 py-2 text-sm">Book at a lab</button>
+        <button onClick={close} disabled={busy} className="btn-outline px-4 py-2 text-sm">Done elsewhere</button>
+      </div>
+    </li>
+  );
+}
 
-export function DoctorLabOrdersPage() {
-  const { orders, error, load } = useOrders();
+/* ---------- Doctor: Recommend Tests ---------- */
+
+/**
+ * The doctor names the tests a patient should take, like the line on a prescription; the patient picks the lab
+ * (owner decision 2026-12-01). The doctor follows each one: waiting, booked at a lab, report ready.
+ */
+export function DoctorRecommendTestsPage() {
+  const { recs, error, load } = useRecommendations();
   return (
     <RoleGuard role="doctor">
-      <PageHeader icon="flask" title="Lab Orders" subtitle="Order tests for a patient at a lab on MediConnect. You're told when the report is ready." />
+      <PageHeader icon="flask" title="Recommend Tests" subtitle="Name the tests a patient should take. They book them at any lab they choose, and you're told when the report is ready." />
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <OrderForm viewer="doctor" onPlaced={load} />
-        <Panel title={`Orders you placed${orders ? ` (${orders.length})` : ""}`}>
+        <RecommendForm onSent={load} />
+        <Panel title={`Your recommendations${recs ? ` (${recs.length})` : ""}`}>
           {error && <p role="alert" className="mb-3 text-sm text-red-600">{error}</p>}
-          {orders === null ? <SkeletonRows rows={3} /> : orders.length === 0 ? (
-            <EmptyState icon="flask" title="No lab orders yet" />
+          {recs === null ? <SkeletonRows rows={3} /> : recs.length === 0 ? (
+            <EmptyState icon="flask" title="No recommendations yet" text="Tests you recommend show here, with the lab the patient chose and the report's progress." />
           ) : (
-            <ul className="space-y-3">{orders.map((o) => <OrderCard key={o.id} order={o} viewer="doctor" onChange={load} />)}</ul>
+            <ul className="space-y-3">{recs.map((r) => <DoctorRecommendationRow key={r.id} rec={r} onChange={load} />)}</ul>
           )}
         </Panel>
       </div>
@@ -481,3 +564,135 @@ export function DoctorLabOrdersPage() {
   );
 }
 
+function RecommendForm({ onSent }: { onSent: () => void }) {
+  const [patientId, setPatientId] = useState("");
+  const [tests, setTests] = useState<string[]>([]);
+  const [typed, setTyped] = useState("");
+  const [names, setNames] = useState<string[]>([]);
+  const [notes, setNotes] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState("");
+
+  useEffect(() => {
+    api<string[]>("/api/labs/test-names/").then(setNames).catch(() => setNames([]));
+  }, []);
+
+  function add(name: string) {
+    const n = name.replace(/\s+/g, " ").trim();
+    if (n && !tests.some((t) => t.toLowerCase() === n.toLowerCase())) setTests([...tests, n]);
+    setTyped("");
+  }
+
+  async function send(e: React.FormEvent) {
+    e.preventDefault();
+    const all = typed.trim() ? [...tests, typed.trim()] : tests;
+    setBusy(true);
+    setError("");
+    setDone("");
+    try {
+      const r = await api<LabRecommendation>("/api/labs/recommendations/", {
+        method: "POST", body: JSON.stringify({ patient_id: patientId, tests: all, notes }),
+      });
+      setDone(`Sent to ${r.patient.name}. They book the tests at a lab they choose; you're told when they do.`);
+      setPatientId("");
+      setTests([]);
+      setTyped("");
+      setNotes("");
+      onSent();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Panel title="Recommend tests">
+      <form onSubmit={send} className="space-y-4">
+        <label className="block text-sm font-medium text-slate-700">
+          Patient ID
+          <input className="input mt-1 font-mono uppercase" required maxLength={20} placeholder="e.g. P123456"
+                 value={patientId} onChange={(e) => setPatientId(e.target.value)} />
+        </label>
+        <div>
+          <label className="block text-sm font-medium text-slate-700">
+            Tests
+            <span className="mt-1 flex gap-2">
+              <input className="input" list="lab-test-names" maxLength={120} placeholder="e.g. Complete blood count"
+                     value={typed} onChange={(e) => setTyped(e.target.value)}
+                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(typed); } }} />
+              <button type="button" onClick={() => add(typed)} disabled={!typed.trim()} className="btn-outline shrink-0 px-4 py-2 text-sm">Add test</button>
+            </span>
+          </label>
+          <datalist id="lab-test-names">{names.map((n) => <option key={n} value={n} />)}</datalist>
+          <p className="mt-1 text-xs text-slate-400">Suggestions come from the tests labs on MediConnect offer; any name may be typed.</p>
+          {tests.length > 0 && (
+            <ul aria-label="Tests to recommend" className="mt-2 flex flex-wrap gap-2">
+              {tests.map((t) => (
+                <li key={t} className="chip gap-1.5">
+                  {t}
+                  <button type="button" aria-label={`Remove ${t}`} onClick={() => setTests(tests.filter((x) => x !== t))} className="text-slate-400 hover:text-red-600">×</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <label className="block text-sm font-medium text-slate-700">
+          Note for the patient <span className="font-normal text-slate-400">(optional)</span>
+          <input className="input mt-1" maxLength={500} placeholder="e.g. Fasting: nothing to eat for 10 hours before"
+                 value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </label>
+        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+        {done && <p role="status" className="text-sm text-teal-700">{done}</p>}
+        <button className="btn-solid rounded-xl px-5 py-2.5" disabled={busy || (tests.length === 0 && !typed.trim())}>
+          {busy ? "Sending…" : "Send to the patient"}
+        </button>
+      </form>
+    </Panel>
+  );
+}
+
+function DoctorRecommendationRow({ rec, onChange }: { rec: LabRecommendation; onChange: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function withdraw() {
+    if (!window.confirm("Withdraw this recommendation? The patient won't see it any more.")) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/api/labs/recommendations/${rec.id}/close/`, { method: "POST", body: JSON.stringify({}) });
+      onChange();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const o = rec.order;
+  const progress = rec.status === "open" ? "Waiting for the patient to book"
+    : rec.status === "closed" ? rec.closed_note || "Closed"
+    : o ? `Booked at ${o.lab_name} · ${o.status_label}` : rec.status_label;
+  return (
+    <li aria-label={`Recommendation for ${rec.patient.name}`} className="space-y-2 rounded-xl border border-slate-100 p-4">
+      <div className="flex flex-wrap items-start gap-3">
+        <IconTile icon="flask" tone="rose" size="sm" />
+        <div className="min-w-0 flex-1">
+          <p className="font-[650] text-[#00295c]">{rec.tests.join(", ")}</p>
+          <p className="text-xs text-slate-500">
+            {rec.patient.name} · <span className="font-mono">{rec.patient.patient_id}</span> · {fmtDate(rec.created_at)}
+          </p>
+          <p data-testid="recommendation-progress" className="mt-1 text-sm text-[#00295c]">{progress}</p>
+          {rec.notes && <p className="text-xs text-slate-500">Note: {rec.notes}</p>}
+        </div>
+      </div>
+      {o?.status === "report_ready" && (
+        <p className="text-xs text-slate-500">The report is in the patient&apos;s records: <a href="/doctor/records" className="font-medium text-teal-700 hover:underline">Patient Records</a> → their ID.</p>
+      )}
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      {rec.status === "open" && (
+        <button onClick={withdraw} disabled={busy} className="text-xs font-medium text-red-700 hover:underline">Withdraw</button>
+      )}
+    </li>
+  );
+}

@@ -1,7 +1,6 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { DoctorLabOrdersPage } from "@/components/LabOrders";
-
-export default function DoctorLabOrdersRoute() {
-  return <DoctorLabOrdersPage />;
+/** The old "Lab Orders" page (until 2026-12-01): old notification links still land here. */
+export default function OldDoctorLabOrdersRoute() {
+  redirect("/doctor/lab-tests");
 }

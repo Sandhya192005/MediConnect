@@ -30,6 +30,16 @@ def _notify(users, kind, title, message, link):
     transaction.on_commit(lambda: [create_notification(u, kind, title, message[:300], link=link) for u in users])
 
 
+def _doctors_of(order: LabOrder) -> list:
+    """The doctors who asked for these tests: by recommendation (2026-12-01), or an order a doctor placed before."""
+    from .recommend import doctors_to_tell
+
+    doctors = doctors_to_tell(order)
+    if order.source == LabOrder.Source.DOCTOR and order.ordered_by and order.ordered_by not in doctors:
+        doctors.append(order.ordered_by)
+    return doctors
+
+
 def lab_accounts(lab: Provider):
     from django.contrib.auth import get_user_model
 
@@ -233,10 +243,11 @@ def mark_ready(order_id: int, lab: Provider, *, request, data) -> LabOrder:
     names = test_names(order)
     _notify([order.patient], "lab_report_ready", "Lab report ready",
             f"{lab.name}: your report for {names} is ready. It's in your medical records.", "/patient/lab-tests")
-    if order.source == LabOrder.Source.DOCTOR and order.ordered_by_id:
+    doctors = _doctors_of(order)
+    if doctors:
         patient_name = order.patient.get_full_name() or "your patient"
-        _notify([order.ordered_by], "lab_report_ready", "Lab report ready",
-                f"{lab.name}: {patient_name}'s report for {names} is ready.", "/doctor/lab-orders")
+        _notify(doctors, "lab_report_ready", "Lab report ready",
+                f"{lab.name}: {patient_name}'s report for {names} is ready. It's in the patient's records.", "/doctor/lab-tests")
     return order
 
 
@@ -264,8 +275,7 @@ def cancel(order: LabOrder, *, by, reason: str, as_lab: bool) -> LabOrder:
     if as_lab:
         msg = f"{order.lab.name} cancelled {names}: {reason}"
         _notify([order.patient], "lab_order_cancelled", "Lab order cancelled", msg, "/patient/lab-tests")
-        if order.source == LabOrder.Source.DOCTOR:
-            _notify([order.ordered_by], "lab_order_cancelled", "Lab order cancelled", msg, "/doctor/lab-orders")
+        _notify(_doctors_of(order), "lab_order_cancelled", "Lab order cancelled", msg, "/doctor/lab-tests")
     else:
         _notify(lab_accounts(order.lab), "lab_order_cancelled", "Test order cancelled",
                 f"The order for {names} ({order.patient.get_full_name() or 'a patient'}) was cancelled.", "/lab/orders")

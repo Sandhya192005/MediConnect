@@ -12,8 +12,10 @@ The lab's own side (IsLab, everything limited to request.provider):
 
 Patients and doctors (connected labs only):
   GET   /api/labs/?q=                              connected labs with their tests
-  GET   /api/labs/orders/                          the patient's own orders / the orders a doctor placed
-  POST  /api/labs/orders/ {lab, tests, notes} (patient) or {lab, tests, patient_id, notes} (doctor)
+  GET   /api/labs/orders/                          the patient's own orders / for a doctor: orders from their
+                                                   recommendations (and the orders doctors placed before 2026-12-01)
+  POST  /api/labs/orders/ {lab, tests, notes, recommendation?}   patients only: doctors recommend tests
+                                                   instead (recommend.py, owner decision 2026-12-01)
   POST  /api/labs/orders/<id>/cancel/              while the lab hasn't taken the sample yet
   GET   /api/labs/trends/                          the patient's own values over time, per value name
 """
@@ -35,7 +37,7 @@ from apps.providers.models import Provider
 from apps.records.models import RecordAccess
 from apps.records.services import log_access
 
-from . import home, services
+from . import home, recommend, services
 from .models import HomeCollection, LabOrder, LabOrderItem, LabResultValue, LabTest
 from .serializers import LabOrderSerializer, LabTestSerializer, PublicLabTestSerializer
 
@@ -223,7 +225,7 @@ IsPatientOrDoctor = role_required("patient", "doctor")
 
 
 class MyLabOrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
-    """A patient's own orders, or the orders a doctor placed. Never anyone else's."""
+    """A patient's own orders; a doctor's are the orders that fulfil their recommendations (plus older ones they placed)."""
 
     serializer_class = LabOrderSerializer
     permission_classes = [IsPatientOrDoctor]
@@ -232,21 +234,23 @@ class MyLabOrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewse
         user = self.request.user
         if user.role == "patient":
             return _orders().filter(patient=user)
-        return _orders().filter(source=LabOrder.Source.DOCTOR, ordered_by=user)
+        return _orders().filter(Q(source=LabOrder.Source.DOCTOR, ordered_by=user) | Q(recommendations__doctor=user)).distinct()
 
     def create(self, request):
         user = request.user
+        if user.role != "patient":
+            # Owner decision 2026-12-01: a doctor recommends tests (recommend.py); the patient picks the lab.
+            raise ValidationError({"detail": "Doctors recommend tests on Recommend Tests; the patient books them at a lab."})
         lab = Provider.objects.filter(pk=request.data.get("lab"), kind=Provider.Kind.LAB, is_approved=True).first()
         if lab is None:
             raise ValidationError({"lab": "Choose a lab on MediConnect."})
-        if user.role == "patient":
-            patient, source = user, LabOrder.Source.PATIENT
-        else:
-            patient, source = _patient_by_id(request.data.get("patient_id")), LabOrder.Source.DOCTOR
-        visit = request.data.get("home") if user.role == "patient" else None
-        with transaction.atomic():  # with a home visit: both or neither
-            order = services.create_order(lab=lab, patient=patient, source=source, by=user,
+        visit = request.data.get("home")
+        rec_id = request.data.get("recommendation")
+        with transaction.atomic():  # with a home visit or a recommendation: all or nothing
+            order = services.create_order(lab=lab, patient=user, source=LabOrder.Source.PATIENT, by=user,
                                           test_ids=request.data.get("tests"), notes=request.data.get("notes", ""))
+            if rec_id:
+                recommend.link_order(rec_id, patient=user, order=order)
             if isinstance(visit, dict):
                 home.book_home(order, slot_start=visit.get("slot_start"), address=visit.get("address"),
                                phone=visit.get("phone"), by=user)

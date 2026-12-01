@@ -28,7 +28,8 @@ export const NAV: Record<Role, NavItem[]> = {
     { label: "Appointments", icon: "calendar", href: "/doctor/appointments" },
     { label: "Patient Queue", icon: "queue", href: "/doctor/queue" },
     { label: "Patient Records", icon: "file", href: "/doctor/records" },
-    { label: "Lab Orders", icon: "flask", href: "/doctor/lab-orders" }, // 2026-11-30
+    // The doctor recommends tests; the patient picks the lab (owner decision 2026-12-01, was "Lab Orders").
+    { label: "Recommend Tests", icon: "flask", href: "/doctor/lab-tests" },
     { label: "My Profile", icon: "user", href: "/doctor/profile" }, // personal + practice details (2026-11-30)
     { label: "Settings", icon: "settings", href: "/settings" },
   ],
