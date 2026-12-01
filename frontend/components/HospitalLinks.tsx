@@ -77,9 +77,10 @@ function Links({ side, kind }: { side: Side; kind: Kind }) {
   const connected = (links ?? []).filter((l) => l.status === "connected");
   const past = (links ?? []).filter((l) => !["pending", "connected"].includes(l.status));
   const what = side === "hospital" ? ONE[kind] : "hospital";
-  // A connected link opens its details (phase 3: pharmacies; labs follow in phase 4).
-  const details = (l: HospitalLink) => kind !== "pharmacy" ? undefined
-    : side === "hospital" ? `/admin/connect-pharmacy/${l.id}` : `/pharmacy/hospitals/${l.id}`;
+  // A connected link opens its details (phases 3-4).
+  const details = (l: HospitalLink) => side === "hospital"
+    ? `/admin/${kind === "pharmacy" ? "connect-pharmacy" : "connect-labs"}/${l.id}`
+    : `/${kind}/hospitals/${l.id}`;
 
   return (
     <div className="mt-6 space-y-6">
