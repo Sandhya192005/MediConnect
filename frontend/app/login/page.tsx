@@ -14,6 +14,8 @@ import { dashboardFor, useAuth, WrongRoleError, type LoginTab } from "@/lib/auth
  * log in as the right role. The server still checks the account on every request; this is about clarity.
  * Layout (owner request 2026-11-28): role cards; the platform team's sign-in is a small link at the bottom.
  * Lab and Pharmacy cards added 2026-11-30 (their business's own account, like a hospital).
+ * Look (owner's reference image, 2026-12-01): five role cards in one row, the chosen one filled navy; a deep navy
+ * "Log in" button; "Forgot Password?" centred under it.
  */
 type RoleOption = { tab: LoginTab; label: string; icon: string; short: string; hint: string; signup?: { href: string; label: string } };
 const ROLES: RoleOption[] = [
@@ -30,12 +32,12 @@ const ROLES: RoleOption[] = [
     hint: "Use your hospital's email to manage its doctors, staff and patients.", signup: { href: "/register?as=hospital", label: "Create a hospital account" },
   },
   {
-    tab: "lab", label: "Lab", icon: "flask", short: "Tests and reports",
-    hint: "Use your lab's email to manage its employees, test orders and reports.", signup: { href: "/register?as=lab", label: "Create a lab account" },
-  },
-  {
     tab: "pharmacy", label: "Pharmacy", icon: "pill", short: "Medicines and stock",
     hint: "Use your pharmacy's email to manage its employees, medicines and shelves.", signup: { href: "/register?as=pharmacy", label: "Create a pharmacy account" },
+  },
+  {
+    tab: "lab", label: "Lab", icon: "flask", short: "Tests and reports",
+    hint: "Use your lab's email to manage its employees, test orders and reports.", signup: { href: "/register?as=lab", label: "Create a lab account" },
   },
 ];
 const TEAM: RoleOption = { tab: "admin", label: "Admin", icon: "shield", short: "Platform administration", hint: "For the MediConnect platform team only." };
@@ -82,7 +84,7 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthLayout title="Welcome back!" subtitle="Sign in to continue to MediConnect.">
+    <AuthLayout title="Welcome Back!" subtitle={tab === "admin" ? "Sign in to the MediConnect platform." : "Choose your role to continue"}>
       {tab === "admin" ? (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
           <span className="flex items-center gap-3">
@@ -100,8 +102,8 @@ export default function LoginPage() {
         </div>
       ) : (
         <>
-          <p id="role-label" className="text-sm font-[650] text-[#00295c]">Sign in as</p>
-          <div role="tablist" aria-labelledby="role-label" className="mt-2 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+          <p id="role-label" className="sr-only">Sign in as</p>
+          <div role="tablist" aria-labelledby="role-label" className="grid grid-cols-3 gap-2.5 sm:grid-cols-5 sm:gap-3">
             {ROLES.map((r) => {
               const on = tab === r.tab;
               return (
@@ -113,30 +115,35 @@ export default function LoginPage() {
                   aria-label={r.label}
                   aria-describedby={`role-${r.tab}`}
                   onClick={() => choose(r.tab)}
-                  className={`relative flex flex-col items-start gap-2 rounded-xl border p-3 text-left transition ${
-                    on ? "border-teal-600 bg-teal-50 ring-1 ring-teal-600" : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+                  className={`flex flex-col items-center justify-center gap-2 rounded-2xl border px-2 py-4 text-center transition ${
+                    on
+                      ? "border-[#0a2250] bg-[#0a2250] text-white shadow-lg shadow-[#0a2250]/25"
+                      : "border-[#d6deeb] bg-white text-[#082149] hover:border-[#8badde] hover:bg-[#f3f7fd]"
                   }`}
                 >
-                  <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${on ? "bg-teal-600 text-white" : "bg-slate-100 text-slate-600"}`}>
-                    <Icon name={r.icon} className="h-5 w-5" />
-                  </span>
-                  <span className={`text-sm font-[650] ${on ? "text-[#00295c]" : "text-slate-800"}`}>{r.label}</span>
-                  <span id={`role-${r.tab}`} className="text-xs leading-snug text-slate-500">{r.short}</span>
-                  {on && <Icon name="check" className="absolute right-2.5 top-2.5 h-4 w-4 text-teal-600" />}
+                  <Icon name={r.icon} className="h-8 w-8" />
+                  <span className="text-[15px] font-medium">{r.label}</span>
+                  <span id={`role-${r.tab}`} className="sr-only">{r.short}</span>
                 </button>
               );
             })}
           </div>
         </>
       )}
-      <p className="mt-3 text-xs text-slate-500">{current.hint}</p>
+      <p className="mt-3 text-center text-xs text-slate-500">{current.hint}</p>
+
+      <div className="my-5 flex items-center gap-4 text-sm font-medium text-[#082149]">
+        <span className="h-px flex-1 bg-[#d6deeb]" />
+        {tab === "admin" ? "MediConnect team" : `Sign in as ${current.label}`}
+        <span className="h-px flex-1 bg-[#d6deeb]" />
+      </div>
 
       <form
         onSubmit={(e) => {
           e.preventDefault();
           logIn(tab);
         }}
-        className="mt-5 space-y-4"
+        className="space-y-4"
       >
         <IconInput
           icon="mail"
@@ -163,13 +170,13 @@ export default function LoginPage() {
               onClick={() => setShowPassword(!showPassword)}
               aria-label={showPassword ? "Hide password" : "Show password"}
               aria-pressed={showPassword}
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              className="rounded-lg p-1.5 text-[#082149] hover:bg-slate-100"
             >
               <Icon name={showPassword ? "eyeOff" : "eye"} className="h-[18px] w-[18px]" />
             </button>
           }
         />
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
           <label className="flex items-center gap-2 text-sm text-slate-600" title="Unticked: you're logged out when the browser closes">
             <input
               type="checkbox"
@@ -179,7 +186,6 @@ export default function LoginPage() {
             />
             Remember me
           </label>
-          <Link href="/forgot-password" className="text-sm font-medium text-teal-700 hover:underline">Forgot password?</Link>
         </div>
         {error && (
           <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-700">
@@ -198,22 +204,26 @@ export default function LoginPage() {
             )}
           </div>
         )}
-        <button className="btn-primary rounded-xl py-3" disabled={busy}>
-          {busy ? "Logging in…" : "Log in"}
+        <button className="btn-primary py-3.5 text-base" disabled={busy}>
+          {busy ? "Logging in…" : <>Log in <Icon name="arrow" className="h-5 w-5" /></>}
         </button>
       </form>
 
+      <div className="mt-5 flex items-center gap-4">
+        <span className="h-px flex-1 bg-[#d6deeb]" />
+        <Link href="/forgot-password" className="text-sm font-medium text-[#183c78] hover:underline">Forgot Password?</Link>
+        <span className="h-px flex-1 bg-[#d6deeb]" />
+      </div>
+
       {current.signup && (
         <>
-          <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
-            <span className="h-px flex-1 bg-slate-200" /> or <span className="h-px flex-1 bg-slate-200" />
-          </div>
-          <Link href={current.signup.href} className="btn-outline w-full rounded-xl py-3">
-            {current.signup.label}
-          </Link>
-          <p className="mt-6 text-center text-xs text-slate-500">
+          <p className="mt-4 text-center text-sm text-slate-600">
+            New to MediConnect?{" "}
+            <Link href={current.signup.href} className="font-medium text-[#183c78] hover:underline">{current.signup.label}</Link>
+          </p>
+          <p className="mt-2 text-center text-xs text-slate-500">
             Part of the MediConnect team?{" "}
-            <button type="button" onClick={() => choose("admin")} className="font-medium text-teal-700 hover:underline">
+            <button type="button" onClick={() => choose("admin")} className="font-medium text-[#183c78] hover:underline">
               Team sign-in
             </button>
           </p>
