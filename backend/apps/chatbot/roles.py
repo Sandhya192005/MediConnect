@@ -66,7 +66,8 @@ GUIDE = {
 - A patient's reports: Patient Records → enter the patient ID (the patient can see that you opened them).
 - Marking a visit as missed: Appointments → "Didn't come" (after the visit time, up to 7 days).
 - Your name, phone, hospital, department, specialization, qualification, fee and slot length: My Profile (Edit profile). Your login email and password: Settings.""",
-    HOSPITAL: """Sidebar: Dashboard · Doctor Management · Nurse Management · Staff Management · Patient Management · Appointments · Staff & Salary · Reports · Hospital Profile · Settings.
+    HOSPITAL: """Sidebar: Dashboard · Doctor Management · Nurse Management · Staff Management · Patient Management · Appointments · Staff & Salary · Reports · Connect Pharmacy · Connect Labs · Hospital Profile · Settings.
+- Connect with a pharmacy or lab: Connect Pharmacy / Connect Labs → Find a pharmacy (or lab) → Connect (optional message); one that asks you shows under Requests for you → Accept, or Decline with a note. Withdraw a request still waiting; Disconnect with a reason. Only pharmacies and labs connected with MediConnect are listed.
 - Bookings made through your page wait in Appointments → To assign: accept and choose the doctor, or decline with a reason.
 - Requests for doctors you added yourself (no online booking) appear at the top of Appointments: confirm a doctor, date and time (another doctor of the same department is fine), or decline with a reason.
 - Add doctors, nurses or other staff: Doctor / Nurse / Staff Management → Add. Doctors you add there are shown to patients as "Listed by the hospital · not bookable online".
@@ -74,7 +75,8 @@ GUIDE = {
 - Bills: Patient Management → open a patient → Payments → New payment slip; Mark as paid when they pay.
 - Name, address, phone, departments, map pin: Hospital Profile.
 - Numbers and trends: Dashboard and Reports.""",
-    LAB: """Sidebar: Dashboard · Test Orders · Test Catalog · Patient Reports · Home Collection · Bills · Employees · Lab Profile · Settings.
+    LAB: """Sidebar: Dashboard · Test Orders · Test Catalog · Patient Reports · Home Collection · Bills · Connected Hospitals · Employees · Lab Profile · Settings.
+- Connect with hospitals: Connected Hospitals → Find a hospital → Connect (optional message); a hospital's request shows under Requests for you → Accept, or Decline with a note. Withdraw a request still waiting; Disconnect a connected hospital with a reason. Only hospitals connected with MediConnect are listed, and you can connect with several.
 - Bills: open an order on Test Orders → Make bill (one line per test at the order's price). Then Bills → Edit / mark paid: add lines (e.g. Home Collection), a discount and a note, Save changes; Mark as paid with the method (cash, UPI, card, insurance, other). A paid bill is locked: Set back to pending needs a reason (shown on the bill). Cancel bill works while pending; then a new bill can be made. Print opens a printable bill (Save as PDF). The patient sees it in My Payments.
 - Dashboard: orders to do, today's samples and reports, home visits today, average time from sample to report (last 30 days), money paid this month and waiting, finished orders not billed yet, reports per day and the most ordered tests.
 - Home visits: Home Collection → Collection hours (days and times; Save hours). Patients book 30-minute times; a free phlebotomist or lab technician (from Employees) is assigned automatically, so add them first. Upcoming visits are listed by day with the address and phone. After the visit press Sample collected on the order (the collector is filled in). "Can't make the home visit" on the order cancels just the visit, with a reason the patient sees.
@@ -87,7 +89,8 @@ GUIDE = {
 - Patients can't find the lab until it is connected: Dashboard → Connect with MediConnect (address and phone needed); the platform admin approves or declines with a note.
 - Name, phone, address, city and the hospital the lab belongs to: Lab Profile.
 - Add, edit or mark as left: Employees → Add employee (lab technicians, phlebotomists, pathologists, receptionists, delivery, other).""",
-    PHARMACY: """Sidebar: Dashboard · Medicines · Shelves · Sales & Bills · Prescriptions · Employees · Pharmacy Profile · Settings.
+    PHARMACY: """Sidebar: Dashboard · Medicines · Shelves · Sales & Bills · Prescriptions · Connected Hospitals · Employees · Pharmacy Profile · Settings.
+- Connect with hospitals: Connected Hospitals → Find a hospital → Connect (optional message); a hospital's request shows under Requests for you → Accept, or Decline with a note. Withdraw a request still waiting; Disconnect a connected hospital with a reason. Only hospitals connected with MediConnect are listed, and you can connect with several.
 - Prescriptions: enter the patient's ID → you see ONLY their prescriptions (never other records or health details); the patient can see each look in their access history. Open shows the file. "Fill this prescription" opens the counter with the patient and the prescription linked: Rx medicines then need no note, the bill names the prescription and appears in the patient's My Payments, and the prescription shows "Filled here" with the bill number. No uploaded prescription? Sell with the written "Prescription seen" note.
 - Selling: Sales & Bills → Counter → type a medicine (its shelf place and stock show) → add it, set the quantity → optional patient ID (the bill then appears in the patient's My Payments) and customer name → discount → Paid by → Sell. Stock comes off the batch that expires first; expired stock is never sold, and a sale bigger than the stock is refused. Rx medicines need "Prescription seen" (doctor, date). Bill prints the bill. Cancel (with a reason) puts the units back into the same batches.
 - Every morning at 8 AM a "Stock check" notification lists what is low or out of stock, what expires within 30 and 90 days, and expired units to remove (nothing is sent when all is well).

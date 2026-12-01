@@ -53,6 +53,7 @@ class Command(BaseCommand):
             # hospital changing its name or city (hospital profile, 2026-11-20), and for test support messages.
             n_notes, _ = Notification.objects.filter(
                 Q(kind__startswith="connection_") | Q(kind__startswith="provider_")
+                | Q(kind__startswith="hospital_link_")  # hospital ↔ pharmacy / lab connections (2026-12-01)
                 | Q(kind__in=["hospital_updated", "support_request"]),
                 message__contains="E2E ").delete()
         self.stdout.write(f"Removed {n_users} e2e accounts, {n_hospitals} E2E hospitals, {n_providers} E2E labs/pharmacies "

@@ -170,6 +170,24 @@ Real hospital websites and OpenAI are never called by these tests.
 - [x] Phase 7.5 — Hospital lookup from its own website (Playwright) + appointment requests
 - [x] Phase 8 — Playwright end-to-end tests (`e2e/`)
 
+### Hospital ↔ pharmacy / lab connections (started 2026-12-01, branch `feature_connections`)
+
+Owner request: a hospital connects with pharmacies (**Connect Pharmacy**) and labs (**Connect Labs**); once connected, each side sees the medicine purchases / lab tests of that hospital's patients (only those, never other hospitals' or walk-in customers). Owner decisions: either side may ask, the other accepts or declines; "from this hospital" = prescriptions the hospital or its doctors added and tests its doctors recommended (the hospital saved on each when it's made); profit stays private to the pharmacy or lab; lab money comes from its bills (billed, received, pending).
+
+- [x] Phase 1 — Connections (below)
+- [ ] Phase 2 — The hospital saved on prescriptions and test recommendations
+- [ ] Phase 3 — Pharmacy report (pharmacy and hospital views)
+- [ ] Phase 4 — Lab report (lab and hospital views)
+- [ ] Phase 5 — Chatbot, README, e2e and full runs
+
+#### Phase 1: connections (2026-12-01)
+
+- New table `hospital_provider_link` (`providers.HospitalLink`): status pending / connected / declined / withdrawn / disconnected, who asked, the message, the decline note, the disconnect reason. **One open link per hospital and business** (a partial unique constraint in PostgreSQL); a pharmacy or lab may connect with several hospitals. Separate from "Belongs to" (`Provider.hospital`) and from MediConnect's own approval, which are unchanged.
+- Rules (`providers/links.py`): only a hospital and a business MediConnect has connected may take part; the side that didn't ask accepts or declines (a note is needed); the asker may withdraw while it waits; either side may disconnect (a reason is needed); rows are locked while they change. The other side is notified each time.
+- API: hospital `/api/hospital-admin/provider-links/` (`?kind=pharmacy|lab`, `directory/`, `<id>/accept|decline|cancel|disconnect/`); lab or pharmacy `/api/provider/hospital-links/` (the same actions).
+- Pages: hospital **Connect Pharmacy** (`/admin/connect-pharmacy`) and **Connect Labs** (`/admin/connect-labs`); lab and pharmacy **Connected Hospitals** (`/lab/hospitals`, `/pharmacy/hospitals`): Requests for you, Connected, Find, Sent requests, Past. Chatbot guides follow the menus.
+- Tests: `providers/test_links.py` (both directions, notes and reasons, only connected businesses, only your own links, the database rule), e2e `connections.spec.ts`.
+
 ### Lab and pharmacy plan (started 2026-11-30, branch `feature_lab_pharmacy`)
 
 Owner request: two new roles. A **lab** keeps its employees and uploads patients' lab reports, which appear in the patient's medical records. A **pharmacy** (medical shop) keeps its employees, its medicine stock and where each medicine sits on the shelves (rack, row, column).
