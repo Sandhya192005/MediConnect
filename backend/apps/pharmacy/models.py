@@ -140,6 +140,10 @@ class Sale(models.Model):
     # Step 8: the patient's prescription (a MedicalRecord) this sale fills. Prescription medicines then need no note.
     prescription = models.ForeignKey("records.MedicalRecord", on_delete=models.SET_NULL, null=True, blank=True,
                                      related_name="pharmacy_sales")
+    # The hospital that prescription came from, saved when it's sold (2026-12-02): the connection report keeps
+    # the sale even if the patient later deletes the prescription (which empties the link above).
+    rx_hospital = models.ForeignKey("hospitals.Hospital", on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name="pharmacy_sales")
     notes = models.CharField(max_length=300, blank=True)
     sold_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
     sold_at = models.DateTimeField(auto_now_add=True)

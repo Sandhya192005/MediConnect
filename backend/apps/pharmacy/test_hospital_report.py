@@ -130,3 +130,49 @@ def test_details_only_while_connected_and_only_your_own_link(world):
     assert client_for(w["su"]).get(f"/api/provider/hospital-links/{w['link'].id}/report/").status_code == 403
     assert client_for(w["desk"]).get(f"/api/hospital-admin/provider-links/{w['link'].id}/report/").status_code == 403
     assert Sale.objects.count() == 5  # nothing changed by looking
+
+
+def both_reports(w):
+    return (client_for(w["su"]).get(f"/api/provider/hospital-links/{w['link'].id}/report/").json(),
+            client_for(w["desk"]).get(f"/api/hospital-admin/provider-links/{w['link'].id}/report/").json())
+
+
+@pytest.mark.django_db
+def test_a_sale_stays_in_the_report_when_the_patient_deletes_the_prescription(world):
+    """The sale keeps its own hospital (2026-12-02): history never shrinks, the deleted prescription just isn't shown."""
+    w = world
+    before = both_reports(w)
+    patient = User.objects.get(email="nila@x.com")
+    rx = MedicalRecord.objects.get(title="Antibiotics")
+    assert client_for(patient).delete(f"/api/records/{rx.id}/").status_code == 204
+    assert not MedicalRecord.objects.filter(pk=rx.id).exists()
+    after = both_reports(w)
+    assert [x["totals"] for x in after] == [x["totals"] for x in before] and before[0]["totals"]["orders"] == 1
+    for data in after:
+        assert len(data["orders"]) == 2 and all(o["prescription"] is None for o in data["orders"])
+
+
+@pytest.mark.django_db
+def test_a_removed_prescription_shows_only_to_those_who_may_still_see_it(world):
+    """A hospital's upload the patient removed: the hospital keeps its copy, the pharmacy sees the sale only."""
+    w = world
+    rx = MedicalRecord.objects.get(title="Antibiotics")
+    MedicalRecord.objects.filter(pk=rx.pk).update(uploaded_by_hospital=w["abc"], hidden_for_patient=True, notes="Private note")
+    pharmacy, hospital = both_reports(w)
+    assert [o["prescription"] for o in pharmacy["orders"]] == [None, None]
+    assert "Antibiotics" not in str(pharmacy) and "Private note" not in str(pharmacy)
+    assert pharmacy["totals"]["orders"] == 1
+    assert hospital["orders"][0]["prescription"]["title"] == "Antibiotics"  # the hospital's own copy
+    # The other way round: the hospital removed its copy, the patient keeps theirs.
+    MedicalRecord.objects.filter(pk=rx.pk).update(hidden_for_patient=False, hidden_for_hospital=True)
+    pharmacy, hospital = both_reports(w)
+    assert pharmacy["orders"][0]["prescription"]["title"] == "Antibiotics"
+    assert [o["prescription"] for o in hospital["orders"]] == [None, None] and hospital["totals"]["orders"] == 1
+
+
+@pytest.mark.django_db
+def test_a_sale_keeps_the_hospital_it_was_made_for(world):
+    w = world
+    first = Sale.objects.get(pk=w["first"].pk)
+    assert first.rx_hospital == w["abc"]
+    assert Sale.objects.filter(rx_hospital=w["abc"]).count() == 2 and Sale.objects.filter(rx_hospital__isnull=True).count() == 2

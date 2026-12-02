@@ -184,7 +184,7 @@ Owner request: a hospital connects with pharmacies (**Connect Pharmacy**) and la
 
 - The chatbot's hospital, lab and pharmacy guides explain the **View details** pages (read-only; no new tools).
 - Full backend suite (2026-12-01): 430 passed, 1 skipped. Whole e2e suite (2026-12-02): 57 of 59 passed. The other two, `payments.spec.ts` and `staff-pages.spec.ts`, timed out while `next dev` compiled a page (traces: about 10 s for the page). On reruns `staff-pages` passed; `payments` failed twice more at the 10 s limit, then passed twice with a 60 s limit.
-- Known limits: a pharmacy sale leaves the report if the patient deletes the prescription (the sale's link to it is emptied); a prescription the patient hid still shows its title and notes there. Labs have no profit figure (no cost per test): Received / Pending instead.
+- Pharmacy report fix (2026-12-02): each sale keeps its own hospital (`Sale.rx_hospital`, pharmacy 0004/0005; backup taken first), so it stays in the report if the patient deletes the prescription; a prescription shows only to a side that may still see it (`records_visible_to`). Backend after the fix: 433 passed, 1 skipped. Known limit: labs have no profit figure (no cost per test): Received / Pending instead.
 
 #### Phase 4: the lab report (2026-12-01)
 
