@@ -64,6 +64,12 @@ test("a connected pharmacy and hospital see the hospital's prescription purchase
   await expect(page.getByRole("listitem", { name: `Order ${sale.number}` })).toContainText("Azithral 500 mg");
   await expect(page.getByText("Profit", { exact: true })).toHaveCount(0);
 
-  // Leave the shared patient without this prescription.
-  await request.delete(`${API}/api/records/${rx.id}/`, { headers: { Authorization: `Bearer ${await patientToken(request)}` } });
+  // The patient deletes the prescription: the sale stays in the report, the prescription isn't shown any more.
+  const del = await request.delete(`${API}/api/records/${rx.id}/`, { headers: { Authorization: `Bearer ${await patientToken(request)}` } });
+  expect(del.status()).toBe(204);
+  await page.reload();
+  const kept = page.getByRole("listitem", { name: `Order ${sale.number}` });
+  await expect(kept).toContainText("This prescription was removed from the records.");
+  await expect(page.getByText(rxTitle)).toHaveCount(0);
+  await expect(page.getByText("Total sales").locator("..")).toContainText("₹50");
 });

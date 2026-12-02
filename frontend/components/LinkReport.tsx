@@ -31,7 +31,8 @@ type PharmacyOrder = {
   discount: string;
   patient: { name: string; patient_id: string | null };
   medicines: { name: string; quantity: number; unit_price: string; amount: string }[];
-  prescription: MedicalRecord;
+  /** Null when it was removed from the records (the sale itself stays in the report). */
+  prescription: MedicalRecord | null;
   cancel_reason: string;
   profit?: string;
   units_without_cost?: number;
@@ -163,7 +164,11 @@ function OrderRow({ o, side }: { o: PharmacyOrder; side: Side }) {
       {!paid && o.cancel_reason && <p className="text-xs text-slate-500">Cancelled: {o.cancel_reason}</p>}
       <div className="rounded-xl bg-slate-50 p-3">
         <p className="mb-1 text-xs font-[650] uppercase tracking-wide text-slate-500">Prescription</p>
-        <RecordList records={[o.prescription]} viewer="hospital" empty={{ title: "" }} />
+        {o.prescription ? (
+          <RecordList records={[o.prescription]} viewer="hospital" empty={{ title: "" }} />
+        ) : (
+          <p className="text-sm text-slate-500">This prescription was removed from the records.</p>
+        )}
       </div>
     </li>
   );
