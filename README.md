@@ -178,7 +178,13 @@ Owner request: a hospital connects with pharmacies (**Connect Pharmacy**) and la
 - [x] Phase 2 — The hospital saved on prescriptions and test recommendations (below)
 - [x] Phase 3 — Pharmacy report (pharmacy and hospital views) (below)
 - [x] Phase 4 — Lab report (lab and hospital views) (below)
-- [ ] Phase 5 — Chatbot, README, e2e and full runs
+- [x] Phase 5 — Chatbot, README, e2e and full runs (below)
+
+#### Phase 5: wrap-up (2026-12-02)
+
+- The chatbot's hospital, lab and pharmacy guides explain the **View details** pages (read-only; no new tools).
+- Full backend suite (2026-12-01): 430 passed, 1 skipped. Whole e2e suite (2026-12-02): 57 of 59 passed. The other two, `payments.spec.ts` and `staff-pages.spec.ts`, timed out while `next dev` compiled a page (traces: about 10 s for the page). On reruns `staff-pages` passed; `payments` failed twice more at the 10 s limit, then passed twice with a 60 s limit.
+- Known limits: a pharmacy sale leaves the report if the patient deletes the prescription (the sale's link to it is emptied); a prescription the patient hid still shows its title and notes there. Labs have no profit figure (no cost per test): Received / Pending instead.
 
 #### Phase 4: the lab report (2026-12-01)
 
