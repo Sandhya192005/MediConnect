@@ -180,6 +180,12 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase D — Profit share (below)
 - [x] Phase E — Chatbot, README, full runs (below)
 
+#### A page for each pharmacy and lab (2026-12-04)
+
+- Owner request "build like hospital page": the name of each pharmacy or lab on **Pharmacies & Labs** opens its page (`/patient/places/<key>`, `components/PlacePage.tsx`; API `GET /api/places/item/mc-<id>/` or `osm-<id>/`). Header: name, Lab/Pharmacy, the label, address, Get directions, call, website. Left: the map and, for OpenStreetMap places, hours and **Read their website**. Right: an **approved lab**'s tests with prices and **Book a test**; an **approved pharmacy**'s medicines in stock ("In stock" and the price, never how many) and **Find a Medicine**; otherwise "not verified by MediConnect / not on MediConnect: call them" (owner rule A: online only when approved).
+- The search lives in the page address (`?near=`, `?city=`, `&q=`, `&kind=`, `&r=`), so Back from a place's page and a refresh keep the results.
+- Tests: `providers/test_patient_places.py`, e2e `places.spec.ts`.
+
 #### Signed-up businesses without a map pin (2026-12-04)
 
 - Owner report: "PQR Pharmacy" (signed up, no map pin, not approved) didn't show for patients: the map search measures distance, so a business without a pin was never found. Now it is found when a patient searches its **name**, or its **city** ("No map pin yet", its phone; not on the map, no directions). Near me alone still can't place it. These rows come after the 50 nearest map places, never cut off by that limit (`providers/patient_places.py`). A **Search** box with a button at the top of the page finds pharmacies and labs **by name alone**, without Near me or a city (`GET /api/places/search/`: every signed-up business with that name, pinned or not, and the OpenStreetMap places already loaded); with Near me or a city chosen, the searched name filters those results. Tests: `providers/test_patient_places.py`, e2e `places.spec.ts`.

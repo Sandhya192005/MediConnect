@@ -23,6 +23,7 @@ test("a patient sees every pharmacy and lab near them, and which ones take order
     if (approve) {
       const req = await (await request.post(`${API}/api/provider/connection/`, { headers: T, data: { address: "1 Test Street", phone: "044 2000" } })).json();
       expect((await request.post(`${API}/api/platform/provider-requests/${req.id}/approve/`, { headers: B, data: {} })).status()).toBe(200);
+      if (kind === "lab") await request.post(`${API}/api/lab/tests/`, { headers: T, data: { name: "Complete blood count", price: "400", turnaround_hours: 12 } });
     }
   };
   const lab = `E2E Map Lab ${stamp}`;
@@ -67,6 +68,19 @@ test("a patient sees every pharmacy and lab near them, and which ones take order
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByRole("listitem", { name: nopin })).toContainText("No map pin yet");
   await page.getByRole("button", { name: "Clear", exact: true }).click(); // a searched name also filters Near me
+  await page.getByLabel("Distance").selectOption("1");
+  await page.getByRole("button", { name: "Near me" }).click();
+
+  // Each place has its own page, like a hospital's (2026-12-04).
+  await labRow.getByRole("link", { name: lab }).click();
+  await expect(page.getByRole("heading", { name: lab })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Tests" })).toContainText("Complete blood count");
+  await expect(page.getByRole("link", { name: "Book a test" })).toHaveAttribute("href", "/patient/lab-tests");
+  await page.goBack();
+  await page.getByRole("listitem", { name: shop }).getByRole("link", { name: shop }).click();
+  await expect(page.getByText("isn't verified by MediConnect yet")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Call 044 2000" }).first()).toBeVisible();
+  await page.goto("/patient/places");
   await page.getByLabel("Distance").selectOption("1");
   await page.getByRole("button", { name: "Near me" }).click();
 

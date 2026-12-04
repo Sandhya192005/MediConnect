@@ -2,7 +2,7 @@ from django.urls import path
 from rest_framework.routers import SimpleRouter
 
 from .links import HospitalProviderLinkViewSet, ProviderHospitalLinkViewSet
-from .patient_places import CityPlacesView, NamePlacesView, NearbyPlacesView, ReadWebsiteView
+from .patient_places import CityPlacesView, NamePlacesView, NearbyPlacesView, PlacePageView, ReadWebsiteView
 from .records import LabPatientRecordDeleteView, LabPatientRecordsView, LabPatientView, LabReportsView
 from .views import ProviderConnectionView, ProviderOverviewView, ProviderProfileView, ProviderStaffViewSet
 
@@ -20,6 +20,7 @@ places_urlpatterns = [
     path("nearby/", NearbyPlacesView.as_view(), name="places-nearby"),
     path("city/", CityPlacesView.as_view(), name="places-city"),
     path("search/", NamePlacesView.as_view(), name="places-search"),
+    path("item/<str:key>/", PlacePageView.as_view(), name="places-item"),
     path("<int:place_id>/read-website/", ReadWebsiteView.as_view(), name="places-read-website"),
 ]
 

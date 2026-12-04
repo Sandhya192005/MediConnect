@@ -10,6 +10,7 @@ as the business. Never a business's email, staff or patients; results are capped
   GET /api/places/nearby/?lat=&lng=&radius_km=&kind=pharmacy|lab&q=&limit=
   GET /api/places/city/?name=Chennai&radius_km=&kind=&q=&limit=
   GET /api/places/search/?q=pqr&kind=&limit=     by name only, no location needed (2026-12-04)
+  GET /api/places/item/<key>/                   one place's page ("mc-<id>" or "osm-<id>"), like a hospital's page
   POST /api/places/<place_id>/read-website/      "Read their website" (phase C, place_sites.py)
 """
 
@@ -174,3 +175,51 @@ class ReadWebsiteView(APIView):
 
         site = request_read(request.user, get_object_or_404(MapPlace, pk=place_id))
         return Response(site_data(site))
+
+
+def place_page(key: str) -> dict:
+    """
+    One pharmacy's or lab's page (owner request 2026-12-04, "like the hospital page"). Everyone sees its details;
+    only a MediConnect-approved business shows what can be done online: a lab its tests with prices (to book),
+    a pharmacy the medicines it has in stock ("In stock", never how many). Others: call or visit; a place from
+    OpenStreetMap also shows what its own website says.
+    """
+    from django.http import Http404
+
+    kind, _, raw_id = key.partition("-")
+    if kind not in ("mc", "osm") or not raw_id.isdigit():
+        raise Http404
+    if kind == "osm":
+        m = MapPlace.objects.select_related("site").filter(pk=raw_id).first()
+        if m is None:
+            raise Http404
+        return {**_osm_row(m), "tests": [], "medicines": [], "hospital_name": None, "home_collection": False}
+    b = Provider.objects.select_related("hospital").filter(pk=raw_id).first()
+    if b is None:
+        raise Http404
+    row = {**_business_row(b), "tests": [], "medicines": [], "hospital_name": b.hospital.name if b.hospital else None,
+           "home_collection": False}
+    if not b.is_approved:
+        return row  # not verified by MediConnect: details only, call to book (owner rule A, 2026-12-04)
+    if b.kind == Provider.Kind.LAB:
+        from apps.labs.models import LabTest
+        from apps.labs.serializers import PublicLabTestSerializer
+
+        row["tests"] = PublicLabTestSerializer(LabTest.objects.filter(lab=b, is_active=True).order_by("name"), many=True).data
+        row["home_collection"] = b.collection_hours.exists()
+    else:
+        from apps.pharmacy.views import with_stock
+
+        meds = with_stock(b.medicines.filter(is_active=True)).filter(stock__gt=0).order_by("brand_name")[:300]
+        row["medicines"] = [{"id": m.id, "name": str(m), "generic_name": m.generic_name, "form": m.get_form_display(),
+                             "price": str(m.sale_price), "prescription_required": m.prescription_required, "in_stock": True}
+                            for m in meds]
+    return row
+
+
+class PlacePageView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, key):
+        return Response(place_page(key))
+
