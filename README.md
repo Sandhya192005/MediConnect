@@ -176,9 +176,15 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 
 - [x] Phase A — OpenStreetMap import (below)
 - [x] Phase B — Patient map page (below)
-- [ ] Phase C — Reading their websites
+- [x] Phase C — Reading their websites (below)
 - [ ] Phase D — Profit share
 - [ ] Phase E — Chatbot, README, full runs
+
+#### Phase C: reading their websites (2026-12-04)
+
+- A place from OpenStreetMap with a website gets **Read their website** on the map. One read per place at a time, a read copy is kept 24 h (failed or blocked: 1 h), 10 presses per patient per hour (`providers/place_sites.py`). It is never automatic, so browsing the map never reads real websites.
+- The job (`scraper.tasks.read_place_site_task`, `scraper` queue) reuses the hospital scraper's safety: no private addresses, robots.txt, same site only, at most 4 pages (contact, timings, tests, prices, services), no logins. `browser.fetch_pages` takes `useful` and `use_sitemap` (hospitals unchanged). Rules only, never AI: phones, hours, address, services (home collection, home delivery, 24 hours, online reports, NABL, health packages, online orders, insurance), and for labs tests with prices. Saved in `place_website` with the source page and read time; shown as information only, never bookable; its phone fills the Call button when the map has none.
+- Test target: mock pages `backend/scraper_mock/site/lab/` and `pharmacy/`; `e2e_setup` adds the map lab "E2E Mock City Labs" whose website is the mock lab page (`e2e_cleanup` removes it). Tests: `providers/test_place_sites.py` (address lookups faked, the real safety check runs), e2e `place-website.spec.ts`.
 
 #### Phase B: patient map page (2026-12-04)
 

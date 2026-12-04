@@ -218,6 +218,7 @@ NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 CELERY_TASK_ROUTES = {
     # Browser jobs go to their own queue, served by the scraper_worker container (Chromium installed).
     "apps.scraper.tasks.scrape_job_task": {"queue": "scraper"},
+    "apps.scraper.tasks.read_place_site_task": {"queue": "scraper"},  # pharmacy and lab websites (2026-12-04)
 }
 
 # --- Elasticsearch ---

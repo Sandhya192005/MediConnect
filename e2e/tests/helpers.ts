@@ -15,6 +15,8 @@ export type E2EData = {
   platform: { email: string };
   partner_hospital: { id: number; name: string };
   mock_hospital: { id: number; name: string };
+  /** A lab on the patient's map whose website is the mock site's lab page (2026-12-04). */
+  mock_place: { id: number; name: string };
   location: { lat: number; lng: number };
   /** A patient with one visit two days ago (auto-completed), for the no-show test. */
   no_show: { email: string; name: string; appointment: number };

@@ -43,6 +43,9 @@ class Command(BaseCommand):
             LabBill.objects.filter(lab__in=providers).delete()  # bills keep their order: they go first
             LabOrder.objects.filter(lab__in=providers).delete()
             providers.delete()  # their employees, tests and connection requests go too
+            from apps.providers.models import MapPlace
+
+            MapPlace.objects.filter(osm_id__startswith="e2e/").delete()  # the test map lab and its website reading
             users.delete()  # cascades: profiles, admin links, appointments, records, notifications, chats
             hospitals = Hospital.objects.filter(name__startswith="E2E ")
             n_hospitals = hospitals.count()

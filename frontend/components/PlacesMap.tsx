@@ -38,6 +38,22 @@ type Place = {
   opening_hours: string;
   approved: boolean;
   can_order: boolean;
+  /** From OpenStreetMap: its id, to ask for a website read (phase C). */
+  place_id?: number;
+  /** What its own website says (phase C): null until someone asks. */
+  site?: SiteInfo | null;
+};
+type SiteInfo = {
+  status: "pending" | "running" | "done" | "failed" | "blocked";
+  status_label: string;
+  message: string;
+  phones?: string[];
+  hours?: string;
+  address?: string;
+  services?: string[];
+  tests?: { name: string; price: string }[];
+  source_url?: string;
+  read_at?: string | null;
 };
 type Answer = { results: Place[]; loading_more: boolean; radius_km: number; place?: { name: string } };
 
@@ -103,7 +119,9 @@ export default function PlacesMapPage() {
 
   // New map squares load from OpenStreetMap in the background: look again a few times while they do.
   useEffect(() => {
-    if (!data?.loading_more || polls.current >= 8) return;
+    // …and while a website is being read (phase C).
+    const reading = data?.results.some((p) => p.site && ["pending", "running"].includes(p.site.status));
+    if ((!data?.loading_more && !reading) || polls.current >= 12) return;
     const t = setTimeout(() => { polls.current += 1; load(true); }, 5000);
     return () => clearTimeout(t);
   }, [data, load]);
@@ -163,6 +181,8 @@ export default function PlacesMapPage() {
                 <ul className="space-y-3">
                   {results.map((p, i) => {
                     const b = badge(p);
+                    // The map's phone, or else the first one their own website lists (phase C).
+                    const phone = (p.phone || p.site?.phones?.[0] || "").split(/[;,/]/)[0].trim();
                     return (
                       <li key={p.key} aria-label={p.name} className={`rounded-xl border p-4 ${selected === i + 1 ? "border-amber-400 bg-amber-50/40" : "border-slate-100"}`}>
                         <div className="flex flex-wrap items-start gap-3">
@@ -173,6 +193,7 @@ export default function PlacesMapPage() {
                               {p.kind === "lab" ? "Lab" : "Pharmacy"} · {p.distance_km} km away{(p.address || p.city) && ` · ${[p.address, p.city].filter(Boolean).join(", ")}`}
                             </p>
                             {p.opening_hours && <p className="text-xs text-slate-500">Hours: {p.opening_hours}</p>}
+                            <SiteDetails p={p} onAsked={() => { polls.current = 0; load(true); }} />
                           </div>
                           <span data-testid="place-badge" className={`rounded-full px-2.5 py-0.5 text-[11px] font-[650] ring-1 ${b.cls}`}>{b.text}</span>
                         </div>
@@ -182,9 +203,9 @@ export default function PlacesMapPage() {
                               {p.kind === "lab" ? "Book a test" : "Check medicine stock"}
                             </Link>
                           )}
-                          {p.phone ? (
-                            // The first number only: OpenStreetMap entries saved before 2026-12-04 may list several.
-                            <a href={`tel:${p.phone.split(/[;,/]/)[0].replace(/\s+/g, "")}`} className="btn-outline px-3 py-1.5 text-xs">Call {p.phone.split(/[;,/]/)[0].trim()}</a>
+                          {phone ? (
+                            // The first number only: OpenStreetMap often lists several.
+                            <a href={`tel:${phone.replace(/\s+/g, "")}`} className="btn-outline px-3 py-1.5 text-xs">Call {phone}</a>
                           ) : !p.can_order && <span className="px-1 py-1.5 text-xs text-slate-400">No phone listed: visit, or look them up</span>}
                           {p.website && <a href={p.website} target="_blank" rel="noopener noreferrer" className="btn-ghost px-3 py-1.5 text-xs">Website ↗</a>}
                           <a href={directionsUrl(p.name, p)} target="_blank" rel="noopener noreferrer" className="btn-ghost px-3 py-1.5 text-xs">Get directions ↗</a>
@@ -213,5 +234,72 @@ export default function PlacesMapPage() {
         )}
       </div>
     </RoleGuard>
+  );
+}
+
+/**
+ * What a place's own website says (phase C): a "Read their website" button until someone asks; then the details
+ * with the page they came from and when. Information only: a place never becomes bookable from it.
+ */
+function SiteDetails({ p, onAsked }: { p: Place; onAsked: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  if (p.source !== "openstreetmap" || !p.website || !p.place_id) return null;
+  const s = p.site;
+
+  async function ask() {
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/api/places/${p.place_id}/read-website/`, { method: "POST" });
+      onAsked();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (s && (s.status === "pending" || s.status === "running")) {
+    return <p role="status" className="mt-2 text-xs text-sky-800">Reading their website…</p>;
+  }
+  return (
+    <div className="mt-2 space-y-1">
+      {s?.read_at && (
+        <section aria-label={`From ${p.name}'s website`} className="space-y-1 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
+          <p className="font-[650] text-[#00295c]">From their website</p>
+          {s.phones && s.phones.length > 0 && <p>Phone: {s.phones.join(", ")}</p>}
+          {s.hours && <p>{s.hours}</p>}
+          {s.address && <p>Address: {s.address}</p>}
+          {s.services && s.services.length > 0 && (
+            <ul aria-label="Services" className="flex flex-wrap gap-1 pt-0.5">
+              {s.services.map((x) => <li key={x} className="chip px-2 py-0.5 text-[11px]">{x}</li>)}
+            </ul>
+          )}
+          {s.tests && s.tests.length > 0 && (
+            <>
+              <p className="pt-1 font-[650] text-[#00295c]">Tests and prices ({s.tests.length})</p>
+              <ul aria-label="Tests and prices" className="space-y-0.5">
+                {s.tests.slice(0, 12).map((t) => <li key={t.name}>{t.name} · ₹{Number(t.price).toLocaleString("en-IN")}</li>)}
+              </ul>
+              {s.tests.length > 12 && <p>and {s.tests.length - 12} more on their website</p>}
+              <p className="text-slate-400">As their website lists them: call to confirm. Not bookable on MediConnect.</p>
+            </>
+          )}
+          {!s.phones?.length && !s.hours && !s.address && !s.services?.length && !s.tests?.length && (
+            <p>Their website didn&apos;t list phone, hours or tests in a way we could read.</p>
+          )}
+          <p className="text-slate-400">
+            Read {new Date(s.read_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })} from{" "}
+            <a href={s.source_url} target="_blank" rel="noopener noreferrer" className="underline">their page ↗</a>
+          </p>
+        </section>
+      )}
+      {s && (s.status === "failed" || s.status === "blocked") && <p className="text-xs text-slate-500">{s.message}</p>}
+      {(!s || (s.status !== "done" && !s.read_at)) && s?.status !== "blocked" && (
+        <button onClick={ask} disabled={busy} className="btn-outline px-3 py-1.5 text-xs">{busy ? "Asking…" : "Read their website"}</button>
+      )}
+      {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
+    </div>
   );
 }

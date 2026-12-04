@@ -9,6 +9,7 @@ as the business. Never a business's email, staff or patients; results are capped
 
   GET /api/places/nearby/?lat=&lng=&radius_km=&kind=pharmacy|lab&q=&limit=
   GET /api/places/city/?name=Chennai&radius_km=&kind=&q=&limit=
+  POST /api/places/<place_id>/read-website/      "Read their website" (phase C, place_sites.py)
 """
 
 from django.contrib.gis.db.models.functions import Distance
@@ -21,6 +22,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import MapPlace, Provider
+from .place_sites import request_read, site_data
 from .places import ensure_place_tiles, same_place
 
 KINDS = ("pharmacy", "lab")
@@ -57,7 +59,7 @@ def places_near(lat: float, lng: float, p: dict) -> dict:
 
     businesses = list(Provider.objects.filter(named, kind__in=kinds, location__isnull=False, **near)
                       .annotate(d=Distance("location", here)).order_by("d")[:200])
-    osm = list(MapPlace.objects.filter(named, kind__in=kinds, **near)
+    osm = list(MapPlace.objects.filter(named, kind__in=kinds, **near).select_related("site")
                .annotate(d=Distance("location", here)).order_by("d")[:400])
 
     rows = []
@@ -73,12 +75,13 @@ def places_near(lat: float, lng: float, p: dict) -> dict:
         if any(b.kind == m.kind and same_place(b.name, b.location, m.name, m.location) for b in businesses):
             continue  # the same shop, signed up on MediConnect: shown once, as the business
         rows.append({
-            "key": f"osm-{m.id}", "source": "openstreetmap", "kind": m.kind, "name": m.name,
+            "key": f"osm-{m.id}", "place_id": m.id, "source": "openstreetmap", "kind": m.kind, "name": m.name,
             "address": m.address, "city": m.city, "latitude": m.location.y, "longitude": m.location.x,
             # A community map pin, not checked by MediConnect or the business (like hospitals from OpenStreetMap).
             "location_verified": False, "distance_km": _km(m.d),
             "phone": m.phone, "website": m.website, "opening_hours": m.opening_hours,
             "approved": False, "can_order": False,
+            "site": site_data(getattr(m, "site", None)),  # what its own website says, once read (phase C)
         })
     rows.sort(key=lambda r: (r["distance_km"], r["name"]))
     rows = rows[: p["limit"]]
@@ -116,3 +119,15 @@ class CityPlacesView(APIView):
         data = places_near(place["lat"], place["lng"], p)
         data["place"] = place
         return Response(data)
+
+
+class ReadWebsiteView(APIView):
+    """POST: read a place's own website in the background (one at a time, fresh copies kept 24 h, 10 an hour)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, place_id):
+        from django.shortcuts import get_object_or_404
+
+        site = request_read(request.user, get_object_or_404(MapPlace, pk=place_id))
+        return Response(site_data(site))
