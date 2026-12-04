@@ -105,3 +105,20 @@ def test_a_signed_up_business_without_a_map_pin_is_found_by_name_or_city(world, 
     pqr.save()
     assert next(r for r in c.get("/api/places/nearby/", {**HERE, "q": "pqr"}).json()["results"])["can_order"] is True
 
+
+@pytest.mark.django_db
+def test_search_by_name_alone_needs_no_location(world):
+    """Owner report 2026-12-04: typing "PQR" with no Near me or city showed nothing."""
+    c = world["c"]
+    Provider.objects.create(kind="pharmacy", name="PQR Pharmacy", city="Chennai", email="pqr@b.com", phone="044 7777")
+    rows = c.get("/api/places/search/", {"q": "pqr"}).json()["results"]
+    assert [(r["name"], r["distance_km"], r["latitude"]) for r in rows] == [("PQR Pharmacy", None, None)]
+    # Pinned businesses and OpenStreetMap places too, the business first; its OpenStreetMap twin shown once.
+    names = [r["name"] for r in c.get("/api/places/search/", {"q": "city"}).json()["results"]]
+    assert names == ["City Diagnostics"]
+    assert [r["name"] for r in c.get("/api/places/search/", {"q": "medicals"}).json()["results"]] == ["Lake Medicals"]
+    assert [r["name"] for r in c.get("/api/places/search/", {"q": "pharmacy", "kind": "pharmacy"}).json()["results"]] == [
+        "Far Pharmacy", "PQR Pharmacy", "Quiet Pharmacy", "Hill Pharmacy"]
+    assert c.get("/api/places/search/", {"q": "p"}).status_code == 400  # two letters at least
+    assert "pqr@b.com" not in str(rows)
+

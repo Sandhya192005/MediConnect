@@ -73,10 +73,12 @@ function badge(p: Place) {
 export default function PlacesMapPage() {
   const [here, setHere] = useState<LatLng | null>(null);
   const [city, setCity] = useState("");
-  const [asked, setAsked] = useState<"" | "here" | "city">("");
+  // "name": a name searched on its own, no location (owner report 2026-12-04: there was no Search button).
+  const [asked, setAsked] = useState<"" | "here" | "city" | "name">("");
   const [radius, setRadius] = useState(5);
   const [kind, setKind] = useState("");
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(""); // what's in the box
+  const [sq, setSq] = useState(""); // what was searched (Search button or Enter)
   const [data, setData] = useState<Answer | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -97,10 +99,12 @@ export default function PlacesMapPage() {
 
   const load = useCallback(async (quiet = false) => {
     if (!asked) return;
-    const filters = { radius_km: String(radius), ...(kind && { kind }), ...(q.trim() && { q: q.trim() }) };
-    const url = asked === "here" && here
-      ? `/api/places/nearby/?${new URLSearchParams({ lat: String(here.lat), lng: String(here.lng), ...filters })}`
-      : `/api/places/city/?${new URLSearchParams({ name: city.trim(), ...filters })}`;
+    const filters = { radius_km: String(radius), ...(kind && { kind }), ...(sq && { q: sq }) };
+    const url = asked === "name"
+      ? `/api/places/search/?${new URLSearchParams({ q: sq, ...(kind && { kind }) })}`
+      : asked === "here" && here
+        ? `/api/places/nearby/?${new URLSearchParams({ lat: String(here.lat), lng: String(here.lng), ...filters })}`
+        : `/api/places/city/?${new URLSearchParams({ name: city.trim(), ...filters })}`;
     if (!quiet) { setBusy(true); setError(""); }
     try {
       setData(await api<Answer>(url));
@@ -109,7 +113,7 @@ export default function PlacesMapPage() {
     } finally {
       if (!quiet) setBusy(false);
     }
-  }, [asked, here, city, radius, kind, q]);
+  }, [asked, here, city, radius, kind, sq]);
 
   // Search again when the place or a filter changes (the name box waits for typing to stop).
   useEffect(() => {
@@ -128,18 +132,41 @@ export default function PlacesMapPage() {
   }, [data, load]);
 
   const results = data?.results ?? [];
+
+  /** Search by name: within the place already chosen (Near me or a city), else everywhere. */
+  function searchName(e: React.FormEvent) {
+    e.preventDefault();
+    const term = q.trim();
+    if (term.length < 2) return setError("Type at least 2 letters of the name.");
+    setError("");
+    setSq(term);
+    if (!asked || asked === "name") setAsked("name");
+  }
+  function clearName() {
+    setQ("");
+    setSq("");
+    if (asked === "name") { setAsked(""); setData(null); }
+  }
   return (
     <RoleGuard role="patient">
       <PageHeader icon="pin" title="Pharmacies & Labs"
                   subtitle="Every pharmacy and lab near you or in your city. Those on MediConnect take orders online; call or visit the others." />
       <div className="mt-6 space-y-6">
+        <div className="dash-card space-y-4 p-5">
+        <form onSubmit={searchName} role="search" aria-label="Search by name" className="flex flex-col gap-2 sm:flex-row">
+          <input className="input flex-1 rounded-xl py-2.5" placeholder="Search a pharmacy or lab by name (e.g. PQR Pharmacy)" aria-label="Pharmacy or lab name"
+                 value={q} onChange={(e) => setQ(e.target.value)} />
+          <button className="btn-solid rounded-xl px-5 py-2.5"><Icon name="search" className="h-4 w-4" /> Search</button>
+          {sq && <button type="button" onClick={clearName} className="btn-ghost px-4 py-2.5 text-sm">Clear</button>}
+        </form>
         <form onSubmit={(e) => { e.preventDefault(); if (city.trim().length >= 2) { setHere(null); setAsked("city"); } }}
-              className="dash-card space-y-3 p-5" aria-label="Where to look">
+              className="space-y-3" aria-label="Where to look">
+          <p className="text-xs font-medium text-slate-500">Or look around a place:</p>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             {asked === "here" ? (
               <>
                 <span className="rounded-full bg-teal-50 px-3 py-1 text-teal-700"><Icon name="pin" className="mr-1 inline h-3.5 w-3.5" />Near you</span>
-                <button type="button" onClick={() => { setHere(null); setAsked(""); setData(null); }} className="text-xs font-medium text-teal-700 underline">Use a city instead</button>
+                <button type="button" onClick={() => { setHere(null); setAsked(sq ? "name" : ""); setData(null); }} className="text-xs font-medium text-teal-700 underline">Use a city instead</button>
               </>
             ) : (
               <>
@@ -164,20 +191,21 @@ export default function PlacesMapPage() {
                         className={kind === k.value ? "chip-active" : "chip"}>{k.label}</button>
               ))}
             </div>
-            <input className="input flex-1 rounded-xl py-2" placeholder="Name (optional)" aria-label="Name" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
           <p className="text-xs text-slate-400">Your location is used only for this search (to measure distances); it isn&apos;t saved to your account.</p>
         </form>
+        </div>
         {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
 
         {!asked ? (
-          <EmptyState icon="pin" title="Where should we look?" text="Press Near me, or type your city." />
+          <EmptyState icon="pin" title="Search a name, or look around a place" text="Type a pharmacy's or lab's name and press Search, or press Near me, or type your city." />
         ) : busy && !data ? <SkeletonRows rows={4} /> : data && (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-            <Panel title={`${data.place ? `Around ${data.place.name}` : "Near you"} (${results.length})`}>
+            <Panel title={`${asked === "name" ? `Results for “${sq}”` : data.place ? `Around ${data.place.name}` : "Near you"}${asked !== "name" && sq ? ` named “${sq}”` : ""} (${results.length})`}>
               {data.loading_more && <p role="status" className="mb-3 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800">Loading more from OpenStreetMap…</p>}
               {results.length === 0 ? (
-                <EmptyState icon="pin" title={data.loading_more ? "Still looking…" : "None found here"} text="Try a bigger distance, or clear the name." />
+                <EmptyState icon="pin" title={data.loading_more ? "Still looking…" : "None found"}
+                            text={asked === "name" ? "Check the spelling, or press Near me to load the pharmacies and labs around you first." : "Try a bigger distance, or clear the name."} />
               ) : (
                 <ul className="space-y-3">
                   {results.map((p, i) => {
