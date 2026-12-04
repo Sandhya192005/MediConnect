@@ -50,7 +50,7 @@ def test_the_overpass_answer_becomes_pharmacies_and_labs(monkeypatch):
         return FakeResponse({"elements": [
             {"type": "node", "id": 1, "lat": 13.0, "lon": 80.2,
              "tags": {"amenity": "pharmacy", "name": "Lake Medicals", "opening_hours": "Mo-Sa 08:00-22:00",
-                      "contact:phone": "044 2000;044 3000", "website": "lakemedicals.example"}},
+                      "contact:phone": "044 2000, 044 3000", "website": "lakemedicals.example"}},
             {"type": "way", "id": 2, "center": {"lat": 13.1, "lon": 80.3},
              "tags": {"healthcare": "laboratory", "name": "Quick Labs", "addr:street": "Main Road", "addr:housenumber": "5"}},
             {"type": "node", "id": 3, "lat": 13.0, "lon": 80.2, "tags": {"amenity": "pharmacy"}},  # no name: skipped

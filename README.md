@@ -175,10 +175,17 @@ Real hospital websites and OpenAI are never called by these tests.
 Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also those not on MediConnect. Only MediConnect-approved ones take orders online; the others are "call or visit", like hospitals. The scraper reads their own websites (phone, timings, address, lab tests and prices, services). Profit share with connected hospitals: a background job works out each side's share from every bill (pharmacy profit, lab paid amount); both see the share amounts only.
 
 - [x] Phase A — OpenStreetMap import (below)
-- [ ] Phase B — Patient map page
+- [x] Phase B — Patient map page (below)
 - [ ] Phase C — Reading their websites
 - [ ] Phase D — Profit share
 - [ ] Phase E — Chatbot, README, full runs
+
+#### Phase B: patient map page (2026-12-04)
+
+- Patient menu **Pharmacies & Labs** (`/patient/places`, `components/PlacesMap.tsx`): Near me or a city, within 1–20 km, All / Pharmacies / Labs, a name filter; a list nearest first beside an OpenStreetMap map. While new squares load it looks again every 5 s (8 times at most).
+- Each place: kind, distance, address, hours, and a label: **On MediConnect** (approved: Book a test / Check medicine stock), **Not verified by MediConnect** (signed up, not approved: call or visit), **From OpenStreetMap** (call or visit). Call (the first number when several are listed), Website, Get directions, Show on map.
+- API `GET /api/places/nearby/` and `/api/places/city/` (`providers/patient_places.py`; signed-in users): signed-up businesses with a pin (approved or not) and OpenStreetMap places, an OpenStreetMap copy of a signed-up business shown once; never a business's email; inputs checked, at most 50 results.
+- Tests: `providers/test_patient_places.py`; e2e `places.spec.ts` (stays inside one loaded square, so it never calls OpenStreetMap).
 
 #### Phase A: OpenStreetMap import (2026-12-04)
 

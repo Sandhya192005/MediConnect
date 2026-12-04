@@ -2,6 +2,7 @@ from django.urls import path
 from rest_framework.routers import SimpleRouter
 
 from .links import HospitalProviderLinkViewSet, ProviderHospitalLinkViewSet
+from .patient_places import CityPlacesView, NearbyPlacesView
 from .records import LabPatientRecordDeleteView, LabPatientRecordsView, LabPatientView, LabReportsView
 from .views import ProviderConnectionView, ProviderOverviewView, ProviderProfileView, ProviderStaffViewSet
 
@@ -13,6 +14,12 @@ router.register("hospital-links", ProviderHospitalLinkViewSet, basename="provide
 hospital_router = SimpleRouter()
 hospital_router.register("", HospitalProviderLinkViewSet, basename="hospital-provider-link")
 hospital_urlpatterns = hospital_router.urls
+
+# /api/places/ — every pharmacy and lab on the patient's map (2026-12-04)
+places_urlpatterns = [
+    path("nearby/", NearbyPlacesView.as_view(), name="places-nearby"),
+    path("city/", CityPlacesView.as_view(), name="places-city"),
+]
 
 urlpatterns = [
     path("overview/", ProviderOverviewView.as_view(), name="provider-overview"),

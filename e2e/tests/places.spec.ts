@@ -1,0 +1,54 @@
+import { expect, test } from "@playwright/test";
+import { API, e2e, login } from "./helpers";
+
+/**
+ * Pharmacies & Labs (owner request 2026-12-04, map phase B): the patient sees every pharmacy and lab near them.
+ * An approved lab takes bookings online; a signed-up pharmacy MediConnect hasn't approved is "call or visit".
+ * The search stays within 1 km of central Chennai, inside the OpenStreetMap square 130_802 loaded on 2026-12-04,
+ * so it never calls OpenStreetMap while that square is fresh (24 h); if it isn't, the places from OpenStreetMap
+ * load in the background and this test still passes on the two businesses it creates.
+ * `manage.py e2e_cleanup` removes them.
+ */
+const SPOT = { latitude: 13.06, longitude: 80.25 };
+
+test("a patient sees every pharmacy and lab near them, and which ones take orders online", async ({ page, context, request }) => {
+  test.setTimeout(180_000);
+  const stamp = Date.now();
+  const B = { Authorization: `Bearer ${(await (await request.post(`${API}/api/auth/login/`, { data: { email: e2e().platform.email, password: e2e().password } })).json()).access}` };
+  const make = async (kind: "lab" | "pharmacy", name: string, approve: boolean, lat: number, lng: number) => {
+    const biz = { email: `e2e.${kind}.${stamp}.${approve ? "a" : "u"}@mediconnect.dev`, password: "Biz-E2e-4821!" };
+    expect((await request.post(`${API}/api/auth/register-provider/`, { data: { kind, name, ...biz, city: "Chennai", phone: "044 2000" } })).status()).toBe(201);
+    const T = { Authorization: `Bearer ${(await (await request.post(`${API}/api/auth/login/`, { data: biz })).json()).access}` };
+    expect((await request.patch(`${API}/api/provider/profile/`, { headers: T, data: { latitude: lat, longitude: lng } })).status()).toBe(200);
+    if (approve) {
+      const req = await (await request.post(`${API}/api/provider/connection/`, { headers: T, data: { address: "1 Test Street", phone: "044 2000" } })).json();
+      expect((await request.post(`${API}/api/platform/provider-requests/${req.id}/approve/`, { headers: B, data: {} })).status()).toBe(200);
+    }
+  };
+  const lab = `E2E Map Lab ${stamp}`;
+  const shop = `E2E Map Pharmacy ${stamp}`;
+  await make("lab", lab, true, 13.0605, 80.2505);
+  await make("pharmacy", shop, false, 13.0612, 80.2512);
+
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation(SPOT);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await login(page, e2e().patient.email);
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Pharmacies & Labs" }).click();
+  await page.getByLabel("Distance").selectOption("1");
+  await page.getByRole("button", { name: "Near me" }).click();
+
+  const labRow = page.getByRole("listitem", { name: lab });
+  await expect(labRow.getByTestId("place-badge")).toHaveText("On MediConnect");
+  await expect(labRow.getByRole("link", { name: "Book a test" })).toHaveAttribute("href", "/patient/lab-tests");
+  const shopRow = page.getByRole("listitem", { name: shop });
+  await expect(shopRow.getByTestId("place-badge")).toHaveText("Not verified by MediConnect");
+  await expect(shopRow.getByRole("link", { name: "Call 044 2000" })).toBeVisible();
+  await expect(shopRow.getByRole("link", { name: /Book a test|Check medicine stock/ })).toHaveCount(0);
+  await expect(page.locator("path.leaflet-interactive").first()).toBeVisible(); // pins on the map
+
+  // Labs only: the pharmacy goes, the lab stays.
+  await page.getByRole("group", { name: "Kind" }).getByRole("button", { name: "Labs" }).click();
+  await expect(page.getByRole("listitem", { name: shop })).toHaveCount(0);
+  await expect(page.getByRole("listitem", { name: lab })).toBeVisible();
+});

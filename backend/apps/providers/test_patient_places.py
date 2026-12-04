@@ -1,0 +1,86 @@
+"""Pharmacies and labs on the patient's map (owner request 2026-12-04, map phase B)."""
+
+import pytest
+from django.contrib.auth import get_user_model
+from django.contrib.gis.geos import Point
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from apps.scraper import geocode
+
+from . import patient_places
+from .models import MapPlace, Provider, ProviderAccount
+
+User = get_user_model()
+HERE = {"lat": 13.06, "lng": 80.25}
+
+
+def client_for(user=None):
+    c = APIClient()
+    if user:
+        c.force_authenticate(user)
+    return c
+
+
+def business(kind, name, lng, lat, approved, **extra):
+    p = Provider.objects.create(kind=kind, name=name, city="Chennai", email=f"{name.split()[0].lower()}@b.com",
+                                location=Point(lng, lat, srid=4326), is_approved=approved, phone="044 5555", **extra)
+    u = User.objects.create_user(p.email, "pw", role=kind)
+    ProviderAccount.objects.create(user=u, provider=p)
+    return p
+
+
+def osm(osm_id, kind, name, lng, lat, **extra):
+    return MapPlace.objects.create(osm_id=osm_id, kind=kind, name=name, location=Point(lng, lat, srid=4326),
+                                   last_seen_at=timezone.now(), **extra)
+
+
+@pytest.fixture
+def world(monkeypatch):
+    monkeypatch.setattr(patient_places, "ensure_place_tiles", lambda lat, lng, r: False)  # no OpenStreetMap in tests
+    lab = business("lab", "City Diagnostics", 80.251, 13.061, approved=True)
+    shop = business("pharmacy", "Quiet Pharmacy", 80.252, 13.062, approved=False)
+    business("pharmacy", "Far Pharmacy", 80.6, 13.4, approved=True)  # ~50 km away
+    osm("node/1", "pharmacy", "Lake Medicals", 80.2505, 13.0605, phone="044 1111", opening_hours="24/7",
+        website="https://lake.example")
+    osm("node/2", "lab", "City Diagnostics Centre", 80.2511, 13.0611)  # the same lab as the signed-up one
+    osm("node/3", "pharmacy", "Hill Pharmacy", 80.27, 13.07)
+    patient = User.objects.create_user("p@x.com", "pw")
+    return {"lab": lab, "shop": shop, "c": client_for(patient)}
+
+
+@pytest.mark.django_db
+def test_patients_see_every_pharmacy_and_lab_near_them(world):
+    data = world["c"].get("/api/places/nearby/", {**HERE, "radius_km": 5}).json()
+    names = [r["name"] for r in data["results"]]
+    assert names == sorted(names, key=lambda n: next(r["distance_km"] for r in data["results"] if r["name"] == n))
+    assert set(names) == {"City Diagnostics", "Quiet Pharmacy", "Lake Medicals", "Hill Pharmacy"}  # not the far one
+    rows = {r["name"]: r for r in data["results"]}
+    # Approved on MediConnect: orders online. Signed up but not approved: shown, call directly.
+    assert (rows["City Diagnostics"]["source"], rows["City Diagnostics"]["can_order"]) == ("mediconnect", True)
+    assert (rows["Quiet Pharmacy"]["approved"], rows["Quiet Pharmacy"]["can_order"]) == (False, False)
+    # From OpenStreetMap: call or visit, its pin approximate, its phone, hours and website shown.
+    lake = rows["Lake Medicals"]
+    assert (lake["source"], lake["can_order"], lake["location_verified"]) == ("openstreetmap", False, False)
+    assert (lake["phone"], lake["opening_hours"], lake["website"]) == ("044 1111", "24/7", "https://lake.example")
+    # The OpenStreetMap copy of the signed-up lab is shown once, as the business; never a business's email.
+    assert "City Diagnostics Centre" not in names and "@b.com" not in str(data)
+
+
+@pytest.mark.django_db
+def test_filters_city_search_and_checks(world, monkeypatch):
+    c = world["c"]
+    only_labs = c.get("/api/places/nearby/", {**HERE, "kind": "lab"}).json()["results"]
+    assert [r["name"] for r in only_labs] == ["City Diagnostics"]
+    assert [r["name"] for r in c.get("/api/places/nearby/", {**HERE, "q": "lake"}).json()["results"]] == ["Lake Medicals"]
+    assert len(c.get("/api/places/nearby/", {**HERE, "limit": 2}).json()["results"]) == 2
+    # Inputs are checked; results never more than 50; signed-in users only.
+    for bad in ({"lat": 200, "lng": 80}, {**HERE, "radius_km": 500}, {**HERE, "limit": 51}, {**HERE, "kind": "hospital"}):
+        assert c.get("/api/places/nearby/", bad).status_code == 400
+    assert client_for().get("/api/places/nearby/", HERE).status_code == 401
+    # By city, without the patient's location.
+    monkeypatch.setattr(geocode, "find_place", lambda name: {"lat": 13.06, "lng": 80.25, "name": "Chennai"})
+    data = c.get("/api/places/city/", {"name": "Chennai", "kind": "pharmacy"}).json()
+    assert data["place"]["name"] == "Chennai" and {r["name"] for r in data["results"]} == {"Quiet Pharmacy", "Lake Medicals", "Hill Pharmacy"}
+    monkeypatch.setattr(geocode, "find_place", lambda name: None)
+    assert c.get("/api/places/city/", {"name": "Nowhere"}).status_code == 404
