@@ -105,14 +105,19 @@ def test_a_lab_asks_a_hospital_which_declines_with_a_note(world, django_capture_
 
 
 @pytest.mark.django_db
-def test_only_businesses_on_mediconnect_and_only_their_own_links(world):
+def test_any_signed_up_business_and_only_connected_hospitals_and_only_their_own_links(world):
     w = world
     hidden_shop, _ = make_provider("pharmacy", "Hidden Pharmacy", approved=False)
     _, hidden_hu = make_hospital("Unlisted Hospital", approved=False)
-    # Unconnected businesses are neither listed nor reachable, and can't ask.
-    assert w["hosp"].get(f"{HOSP}directory/?kind=pharmacy&q=hidden").json() == []
-    assert w["hosp"].post(HOSP, {"provider": hidden_shop.id}, format="json").status_code == 400
+    # A pharmacy or lab not approved by MediConnect may still connect (owner decision 2026-12-04), both ways.
+    assert [x["name"] for x in w["hosp"].get(f"{HOSP}directory/?kind=pharmacy&q=hidden").json()] == ["Hidden Pharmacy"]
+    assert w["hosp"].post(HOSP, {"provider": hidden_shop.id}, format="json").status_code == 201
+    hidden_lab, hidden_lu = make_provider("lab", "Quiet Lab", approved=False)
+    assert client_for(hidden_lu).post(PROV, {"hospital": w["h"].id}, format="json").status_code == 201
+    # A hospital must still be connected with MediConnect: it can't ask, and isn't listed or reachable.
     assert client_for(hidden_hu).post(HOSP, {"provider": w["shop"].id}, format="json").status_code == 400
+    assert client_for(hidden_lu).get(f"{PROV}directory/?q=unlisted").json() == []
+    assert client_for(hidden_lu).post(PROV, {"hospital": hidden_hu.hospital_admin.hospital_id}, format="json").status_code == 400
     assert w["hosp"].get(f"{HOSP}directory/?kind=nonsense").status_code == 400
 
     link = w["hosp"].post(HOSP, {"provider": w["shop"].id}, format="json").json()

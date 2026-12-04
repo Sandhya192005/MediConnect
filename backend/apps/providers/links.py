@@ -3,7 +3,8 @@ Hospital ↔ pharmacy / lab connections (owner request 2026-12-01, phase 1: "Con
 
 Either side asks; the other side accepts or declines (a note is needed to decline, like MediConnect's own
 connection requests); the asker may withdraw while it waits; either side may disconnect (a reason is
-needed). Only a hospital and a business that MediConnect has connected may take part. The rules live in
+needed). The hospital must be connected with MediConnect; any signed-up pharmacy or lab may take part, approved
+by MediConnect or not (owner decision 2026-12-04). The rules live in
 the functions below; the two views only pick the side.
 
 Hospital account (IsHospitalAdmin, its own hospital only):
@@ -73,8 +74,6 @@ def tell_other_side(link: HospitalLink, side: str, kind: str, title: str, messag
 def ask(*, hospital: Hospital, provider: Provider, side: str, user, message: str = "") -> HospitalLink:
     if not hospital.is_approved:
         raise ValidationError({"detail": "Only hospitals connected with MediConnect can connect with a pharmacy or lab."})
-    if not provider.is_approved:
-        raise ValidationError({"detail": "Only pharmacies and labs connected with MediConnect can connect with a hospital."})
     message = str(message or "").strip()
     if len(message) > 500:
         raise ValidationError({"message": "Keep the message under 500 characters."})
@@ -244,7 +243,7 @@ class HospitalProviderLinkViewSet(_LinkViewSet):
         kind = request.query_params.get("kind")
         if kind not in Provider.Kind.values:
             raise ValidationError({"kind": "Choose pharmacy or lab."})
-        qs = Provider.objects.filter(kind=kind, is_approved=True)
+        qs = Provider.objects.filter(kind=kind)  # approved by MediConnect or not (2026-12-04)
         if q := request.query_params.get("q", "").strip():
             qs = qs.filter(Q(name__icontains=q) | Q(city__icontains=q))
         open_links = {x.provider_id: x for x in HospitalLink.objects.filter(hospital=request.admin_hospital, status__in=OPEN)}
