@@ -84,3 +84,24 @@ def test_filters_city_search_and_checks(world, monkeypatch):
     assert data["place"]["name"] == "Chennai" and {r["name"] for r in data["results"]} == {"Quiet Pharmacy", "Lake Medicals", "Hill Pharmacy"}
     monkeypatch.setattr(geocode, "find_place", lambda name: None)
     assert c.get("/api/places/city/", {"name": "Nowhere"}).status_code == 404
+
+
+@pytest.mark.django_db
+def test_a_signed_up_business_without_a_map_pin_is_found_by_name_or_city(world, monkeypatch):
+    """Owner request 2026-12-04 ("I cannot see PQR Pharmacy"): no pin, but still found when searched."""
+    c = world["c"]
+    pqr = Provider.objects.create(kind="pharmacy", name="PQR Pharmacy", city="Chennai", email="pqr@b.com", phone="044 7777")
+    near = c.get("/api/places/nearby/", {**HERE, "radius_km": 5}).json()["results"]
+    assert "PQR Pharmacy" not in [r["name"] for r in near]  # Near me alone can't measure it
+    row = next(r for r in c.get("/api/places/nearby/", {**HERE, "q": "pqr"}).json()["results"] if r["name"] == "PQR Pharmacy")
+    assert (row["latitude"], row["distance_km"], row["can_order"], row["phone"]) == (None, None, False, "044 7777")
+    monkeypatch.setattr(geocode, "find_place", lambda name: {"lat": 13.06, "lng": 80.25, "name": "Chennai"})
+    by_city = c.get("/api/places/city/", {"name": "Chennai"}).json()["results"]
+    assert by_city[-1]["name"] == "PQR Pharmacy" and by_city[-1]["distance_km"] is None  # after the measured ones
+    assert "pqr@b.com" not in str(by_city)
+    # Never cut off by the 50 nearest map places.
+    assert c.get("/api/places/city/", {"name": "Chennai", "limit": 1}).json()["results"][-1]["name"] == "PQR Pharmacy"
+    pqr.is_approved = True
+    pqr.save()
+    assert next(r for r in c.get("/api/places/nearby/", {**HERE, "q": "pqr"}).json()["results"])["can_order"] is True
+

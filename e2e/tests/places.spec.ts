@@ -29,6 +29,11 @@ test("a patient sees every pharmacy and lab near them, and which ones take order
   const shop = `E2E Map Pharmacy ${stamp}`;
   await make("lab", lab, true, 13.0605, 80.2505);
   await make("pharmacy", shop, false, 13.0612, 80.2512);
+  // A signed-up pharmacy that never placed its map pin (like "PQR Pharmacy", 2026-12-04): found by its name.
+  const nopin = `E2E Nopin Pharmacy ${stamp}`;
+  expect((await request.post(`${API}/api/auth/register-provider/`, {
+    data: { kind: "pharmacy", name: nopin, email: `e2e.pharmacy.${stamp}.n@mediconnect.dev`, password: "Biz-E2e-4821!", city: "Chennai", phone: "044 3000" },
+  })).status()).toBe(201);
 
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation(SPOT);
@@ -46,6 +51,14 @@ test("a patient sees every pharmacy and lab near them, and which ones take order
   await expect(shopRow.getByRole("link", { name: "Call 044 2000" })).toBeVisible();
   await expect(shopRow.getByRole("link", { name: /Book a test|Check medicine stock/ })).toHaveCount(0);
   await expect(page.locator("path.leaflet-interactive").first()).toBeVisible(); // pins on the map
+
+  await expect(page.getByRole("listitem", { name: nopin })).toHaveCount(0); // Near me alone can't measure it
+  await page.getByLabel("Name").fill("Nopin");
+  const found = page.getByRole("listitem", { name: nopin });
+  await expect(found).toContainText("No map pin yet");
+  await expect(found.getByRole("link", { name: "Call 044 3000" })).toBeVisible();
+  await expect(found.getByRole("button", { name: "Show on map" })).toHaveCount(0);
+  await page.getByLabel("Name").fill("");
 
   // Labs only: the pharmacy goes, the lab stays.
   await page.getByRole("group", { name: "Kind" }).getByRole("button", { name: "Labs" }).click();
