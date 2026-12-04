@@ -231,7 +231,7 @@ function FindPanel({ side, kind, base, onSent }: { side: Side; kind: Kind; base:
     <Panel title={`Find a ${what}`}>
       <input className="input rounded-xl py-2" placeholder="Search by name or city" aria-label={`Search ${side === "hospital" ? MANY[kind] : "hospitals"}`}
              value={q} onChange={(e) => setQ(e.target.value)} />
-      <p className="mt-1 text-xs text-slate-400">Only {side === "hospital" ? MANY[kind] : "hospitals"} connected with MediConnect are listed.</p>
+      <p className="mt-1 text-xs text-slate-400">{side === "hospital" ? `Every ${ONE[kind]} signed up on MediConnect is listed.` : "Only hospitals connected with MediConnect are listed."}</p>
       {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
       {done && <p role="status" className="mt-3 text-sm text-teal-700">{done}</p>}
       {found === null ? <SkeletonRows rows={2} /> : found.length === 0 ? (
