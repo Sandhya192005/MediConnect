@@ -22,7 +22,7 @@ const HospitalMap = dynamic(() => import("./HospitalMap"), {
  * every other one, signed up but not approved or only on OpenStreetMap, is "call or visit".
  */
 
-type Place = {
+export type Place = {
   key: string;
   source: "mediconnect" | "openstreetmap";
   kind: "pharmacy" | "lab";
@@ -64,7 +64,7 @@ const KIND_FILTERS = [
   { value: "lab", label: "Labs" },
 ] as const;
 
-function badge(p: Place) {
+export function badge(p: Place) {
   if (p.can_order) return { text: "On MediConnect", cls: "bg-emerald-50 text-emerald-700 ring-emerald-200" };
   if (p.source === "mediconnect") return { text: "Not verified by MediConnect", cls: "bg-amber-50 text-amber-800 ring-amber-200" };
   return { text: "From OpenStreetMap", cls: "bg-slate-100 text-slate-600 ring-slate-200" };
@@ -85,6 +85,34 @@ export default function PlacesMapPage() {
   const [locating, setLocating] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const polls = useRef(0);
+  const restored = useRef(false);
+
+  // The search lives in the page address (?near=lat,lng | ?city=… , &q=, &kind=, &r=), so Back from a place's
+  // page and a refresh show the same results (2026-12-04). Read once on opening, written on every change.
+  useEffect(() => {
+    const u = new URLSearchParams(window.location.search);
+    const near = (u.get("near") || "").split(",").map(Number);
+    const r = Number(u.get("r"));
+    if ([1, 2, 5, 10, 20].includes(r)) setRadius(r);
+    if (["pharmacy", "lab"].includes(u.get("kind") || "")) setKind(u.get("kind")!);
+    const name = (u.get("q") || "").trim();
+    if (name) { setQ(name); setSq(name); }
+    if (near.length === 2 && near.every((n) => Number.isFinite(n))) { setHere({ lat: near[0], lng: near[1] }); setAsked("here"); }
+    else if ((u.get("city") || "").trim().length >= 2) { setCity(u.get("city")!.trim()); setAsked("city"); }
+    else if (name.length >= 2) setAsked("name");
+    restored.current = true;
+  }, []);
+  useEffect(() => {
+    if (!restored.current) return;
+    const u = new URLSearchParams();
+    if (asked === "here" && here) u.set("near", `${here.lat.toFixed(5)},${here.lng.toFixed(5)}`);
+    if (asked === "city" && city.trim()) u.set("city", city.trim());
+    if (asked && sq) u.set("q", sq);
+    if (kind) u.set("kind", kind);
+    if (asked && asked !== "name") u.set("r", String(radius));
+    const next = `${window.location.pathname}${u.toString() ? `?${u}` : ""}`;
+    if (next !== `${window.location.pathname}${window.location.search}`) window.history.replaceState(window.history.state, "", next);
+  }, [asked, here, city, sq, kind, radius]);
 
   function locate() {
     if (!navigator.geolocation) return setError("This browser can't share your location. Type your city instead.");
@@ -217,7 +245,8 @@ export default function PlacesMapPage() {
                         <div className="flex flex-wrap items-start gap-3">
                           <IconTile icon={p.kind === "lab" ? "flask" : "pill"} size="sm" />
                           <div className="min-w-0 flex-1">
-                            <p className="font-[650] text-[#00295c]">{p.name}</p>
+                            {/* Opens its own page, like a hospital's (2026-12-04). */}
+                            <Link href={`/patient/places/${p.key}`} className="font-[650] text-[#00295c] hover:underline">{p.name}</Link>
                             <p className="text-xs text-slate-500">
                               {p.kind === "lab" ? "Lab" : "Pharmacy"} · {p.distance_km === null ? "No map pin yet" : `${p.distance_km} km away`}{(p.address || p.city) && ` · ${[p.address, p.city].filter(Boolean).join(", ")}`}
                             </p>
@@ -274,7 +303,7 @@ export default function PlacesMapPage() {
  * What a place's own website says (phase C): a "Read their website" button until someone asks; then the details
  * with the page they came from and when. Information only: a place never becomes bookable from it.
  */
-function SiteDetails({ p, onAsked }: { p: Place; onAsked: () => void }) {
+export function SiteDetails({ p, onAsked }: { p: Place; onAsked: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   if (p.source !== "openstreetmap" || !p.website || !p.place_id) return null;

@@ -122,3 +122,35 @@ def test_search_by_name_alone_needs_no_location(world):
     assert c.get("/api/places/search/", {"q": "p"}).status_code == 400  # two letters at least
     assert "pqr@b.com" not in str(rows)
 
+
+@pytest.mark.django_db
+def test_a_place_page_like_a_hospitals(world):
+    """Owner request 2026-12-04: a page for each pharmacy and lab; online options only when approved (rule A)."""
+    from datetime import timedelta
+
+    from apps.labs.models import LabTest
+    from apps.pharmacy.models import Medicine, StockBatch
+
+    c = world["c"]
+    LabTest.objects.create(lab=world["lab"], name="CBC", price=400)
+    LabTest.objects.create(lab=world["lab"], name="Old test", price=1, is_active=False)
+    lab = c.get(f"/api/places/item/mc-{world['lab'].id}/").json()
+    assert (lab["name"], lab["can_order"], [t["name"] for t in lab["tests"]]) == ("City Diagnostics", True, ["CBC"])
+    # A pharmacy not approved by MediConnect: details only, even with stock.
+    shop = world["shop"]
+    m = Medicine.objects.create(pharmacy=shop, brand_name="Dolo", strength="650 mg", sale_price="2.00")
+    StockBatch.objects.create(medicine=m, batch_no="B", expiry_date=timezone.localdate() + timedelta(days=90), quantity=7,
+                              received_quantity=7, received_on=timezone.localdate())
+    assert c.get(f"/api/places/item/mc-{shop.id}/").json()["medicines"] == []
+    shop.is_approved = True
+    shop.save()
+    meds = c.get(f"/api/places/item/mc-{shop.id}/").json()["medicines"]
+    assert [(x["name"], x["in_stock"]) for x in meds] == [("Dolo 650 mg", True)] and "7" not in str(meds)  # never the count
+    # From OpenStreetMap: its own details; no business email anywhere; unknown keys are 404.
+    lake = MapPlace.objects.get(name="Lake Medicals")
+    page = c.get(f"/api/places/item/osm-{lake.id}/").json()
+    assert (page["source"], page["website"], page["can_order"]) == ("openstreetmap", "https://lake.example", False)
+    assert "@b.com" not in str(c.get(f"/api/places/item/mc-{shop.id}/").json())
+    for bad in ("mc-999999", "osm-999999", "x-1", "mc-abc"):
+        assert c.get(f"/api/places/item/{bad}/").status_code == 404
+
