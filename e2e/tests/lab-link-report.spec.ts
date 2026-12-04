@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, test } from "@playwright/test";
-import { API, e2e, login, patientToken } from "./helpers";
+import { API, e2e, login, patientToken, uploadDocuments } from "./helpers";
 
 /**
  * Connections phase 4 (owner request 2026-12-01): a lab connected with the E2E Partner Hospital sees the tests
@@ -16,6 +16,7 @@ test("a connected lab and hospital see the hospital's referred tests", async ({ 
   const lab = { email: `e2e.lab.${stamp}@mediconnect.dev`, name: `E2E Report Lab ${stamp}`, password: "Lab-E2e-4821!" };
   expect((await request.post(`${API}/api/auth/register-provider/`, { data: { kind: "lab", ...lab, city: "Chennai", phone: "044 2000" } })).status()).toBe(201);
   const L = await token(request, lab.email, lab.password);
+  await uploadDocuments(request, L);
   const req = await (await request.post(`${API}/api/provider/connection/`, { headers: L, data: { address: "1 Test Street", phone: "044 2000" } })).json();
   const B = await token(request, e2e().platform.email, e2e().password);
   expect((await request.post(`${API}/api/platform/provider-requests/${req.id}/approve/`, { headers: B, data: {} })).status()).toBe(200);

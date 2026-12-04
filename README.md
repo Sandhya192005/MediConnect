@@ -180,6 +180,13 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase D — Profit share (below)
 - [x] Phase E — Chatbot, README, full runs (below)
 
+#### Documents with a connection request (2026-12-04)
+
+- Owner request: a hospital, pharmacy or lab sends its licence and registrations with its connection request, and the platform admin checks them before approving. New app `apps/verification`: `BusinessDocument` (table `business_document`, one file per document type per business, in the private storage like medical records; opened only through `GET /api/business-documents/<id>/file/` by the business's own account or the platform admin; never patients).
+- Documents (owner chose, Tamil Nadu rules). **Hospital:** Clinical Establishment registration certificate and Biomedical waste authorisation (required); Fire NOC, NABH accreditation, GST certificate (optional). **Pharmacy:** Drug licence (Form 20 / 21) and Registered pharmacist's certificate (required); GST certificate, Shop & Establishment registration (optional). **Lab:** Clinical Establishment registration certificate and Pathologist's medical council registration (required); NABL accreditation, Biomedical waste authorisation, GST certificate (optional).
+- Rules (`verification/services.py`): a request can't be sent while a required document is missing; documents are locked while the request waits and once connected; the admin can't approve while one is missing; **Ask for changes** (`POST .../ask-changes/ {note}`, new status "Changes requested") sends the request back, the business replaces documents and sends the same request again. Businesses connected before this (ABC Hospital) stay connected; if disconnected, asking again needs the documents.
+- Phase 1 = backend + tests (`verification/tests.py`); Phase 2 = the pages.
+
 #### A page for each pharmacy and lab (2026-12-04)
 
 - Owner request "build like hospital page": the name of each pharmacy or lab on **Pharmacies & Labs** opens its page (`/patient/places/<key>`, `components/PlacePage.tsx`; API `GET /api/places/item/mc-<id>/` or `osm-<id>/`). Header: name, Lab/Pharmacy, the label, address, Get directions, call, website. Left: the map and, for OpenStreetMap places, hours and **Read their website**. Right: an **approved lab**'s tests with prices and **Book a test**; an **approved pharmacy**'s medicines in stock ("In stock" and the price, never how many) and **Find a Medicine**; otherwise "not verified by MediConnect / not on MediConnect: call them" (owner rule A: online only when approved).

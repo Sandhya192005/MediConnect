@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     "apps.providers",
     "apps.labs",
     "apps.pharmacy",
+    "apps.verification",  # connection documents (2026-12-04)
 ]
 
 MIDDLEWARE = [

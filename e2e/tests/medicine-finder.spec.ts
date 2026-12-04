@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { API, e2e, login } from "./helpers";
+import { API, e2e, login, uploadDocuments } from "./helpers";
 
 /**
  * Medicine finder (owner request 2026-11-30, lab & pharmacy Step 9). A fresh connected pharmacy pins itself near
@@ -15,6 +15,7 @@ test("a patient finds a pharmacy that has a medicine in stock", async ({ page, r
   const shop = { email: `e2e.pharmacy.${stamp}@mediconnect.dev`, name: `E2E Finder Pharmacy ${stamp}`, password: "Shop-E2e-4821!" };
   expect((await request.post(`${API}/api/auth/register-provider/`, { data: { kind: "pharmacy", ...shop, city: "Chennai" } })).status()).toBe(201);
   const P = { Authorization: `Bearer ${(await (await request.post(`${API}/api/auth/login/`, { data: { email: shop.email, password: shop.password } })).json()).access}` };
+  await uploadDocuments(request, P);
   const req = await (await request.post(`${API}/api/provider/connection/`, { headers: P, data: { address: "2nd Avenue, Anna Nagar", phone: "044 2626 2626" } })).json();
   const B = { Authorization: `Bearer ${(await (await request.post(`${API}/api/auth/login/`, { data: { email: e2e().platform.email, password: e2e().password } })).json()).access}` };
   expect((await request.post(`${API}/api/platform/provider-requests/${req.id}/approve/`, { headers: B, data: {} })).status()).toBe(200);

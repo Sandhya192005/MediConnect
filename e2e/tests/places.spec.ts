@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { API, e2e, login } from "./helpers";
+import { API, e2e, login, uploadDocuments } from "./helpers";
 
 /**
  * Pharmacies & Labs (owner request 2026-12-04, map phase B): the patient sees every pharmacy and lab near them.
@@ -21,6 +21,7 @@ test("a patient sees every pharmacy and lab near them, and which ones take order
     const T = { Authorization: `Bearer ${(await (await request.post(`${API}/api/auth/login/`, { data: biz })).json()).access}` };
     expect((await request.patch(`${API}/api/provider/profile/`, { headers: T, data: { latitude: lat, longitude: lng } })).status()).toBe(200);
     if (approve) {
+      await uploadDocuments(request, T);
       const req = await (await request.post(`${API}/api/provider/connection/`, { headers: T, data: { address: "1 Test Street", phone: "044 2000" } })).json();
       expect((await request.post(`${API}/api/platform/provider-requests/${req.id}/approve/`, { headers: B, data: {} })).status()).toBe(200);
       if (kind === "lab") await request.post(`${API}/api/lab/tests/`, { headers: T, data: { name: "Complete blood count", price: "400", turnaround_hours: 12 } });

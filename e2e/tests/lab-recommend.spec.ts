@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { API, e2e, login, patientToken } from "./helpers";
+import { API, e2e, login, patientToken, uploadDocuments } from "./helpers";
 
 /**
  * Patient Prescription & Tests (owner decisions 2026-12-01): the doctor adds a prescription, which reaches the
@@ -17,6 +17,7 @@ test("a doctor adds a prescription and recommends tests; the patient books them 
     data: { kind: "lab", email: lab.email, password: lab.password, name: lab.name, city: "Chennai", phone: "044 2000" },
   })).status()).toBe(201);
   const L = { Authorization: `Bearer ${(await (await request.post(`${API}/api/auth/login/`, { data: { email: lab.email, password: lab.password } })).json()).access}` };
+  await uploadDocuments(request, L);
   const req = await (await request.post(`${API}/api/provider/connection/`, { headers: L, data: { address: "1 Test Street", phone: "044 2000" } })).json();
   const B = { Authorization: `Bearer ${(await (await request.post(`${API}/api/auth/login/`, { data: { email: e2e().platform.email, password: e2e().password } })).json()).access}` };
   expect((await request.post(`${API}/api/platform/provider-requests/${req.id}/approve/`, { headers: B, data: {} })).status()).toBe(200);

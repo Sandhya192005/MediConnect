@@ -46,6 +46,7 @@ urlpatterns = [
     path("api/places/", include(provider_urls.places_urlpatterns)),  # every pharmacy and lab on the map (2026-12-04)
     path("api/payments/", include(billing_urls.patient_urlpatterns)),
     path("api/support/", include("apps.support.urls")),
+    path("api/business-documents/", include("apps.verification.urls")),  # connection documents (2026-12-04)
     path("api/platform/", include("apps.analytics.urls")),
     path("api/", include(router.urls)),
 ]

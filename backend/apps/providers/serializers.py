@@ -145,15 +145,27 @@ class ProviderConnectionRequestSerializer(serializers.ModelSerializer):
     hospital_name = serializers.CharField(source="provider.hospital.name", read_only=True, default=None)
     requested_by_email = serializers.EmailField(source="requested_by.email", read_only=True, default=None)
     staff_count = serializers.SerializerMethodField()
+    documents = serializers.SerializerMethodField()
+    missing_documents = serializers.SerializerMethodField()
 
     class Meta:
         model = ProviderConnectionRequest
         fields = ["id", "provider", "provider_name", "provider_kind", "provider_city", "provider_address",
                   "provider_phone", "hospital_name", "requested_by_email", "message", "status", "status_label",
-                  "admin_note", "decided_at", "created_at", "staff_count"]
+                  "admin_note", "decided_at", "created_at", "staff_count", "documents", "missing_documents"]
 
     def get_staff_count(self, r):
         return r.provider.staff.active().count()
+
+    def get_documents(self, r):
+        from apps.verification.services import documents_data
+
+        return documents_data(r.provider)
+
+    def get_missing_documents(self, r):
+        from apps.verification.services import missing_required
+
+        return missing_required(r.provider)
 
 
 class ProviderStaffSerializer(serializers.ModelSerializer):

@@ -26,6 +26,9 @@ def world():
     manager = User.objects.create_user("manager@sunrise.example", "pw", role="hospital")
     HospitalAdmin.objects.create(user=manager, hospital=hospital)
     boss = User.objects.create_superuser("owner@example.com", "pw")
+    from apps.verification.testing import give_documents
+
+    give_documents(hospital)  # the licence and registrations a request needs (2026-12-04)
     return {"hospital": hospital, "manager": manager, "boss": boss}
 
 
@@ -153,6 +156,11 @@ def test_disconnect_needs_a_reason_hides_the_hospital_and_tells_it(connected, dj
     own = client_for(connected["account"]).get("/api/hospital-admin/connection/").json()
     assert own["connected"] is False
     assert own["request"]["status"] == "disconnected" and own["request"]["admin_note"] == "Licence expired."
+    # Asking again needs the documents (2026-12-04): this hospital was connected before documents existed.
+    assert "Upload these documents first" in str(ask(client_for(connected["account"])).json())
+    from apps.verification.testing import give_documents
+
+    give_documents(h)
     assert ask(client_for(connected["account"])).status_code == 201
     # Already disconnected: a second disconnect is refused.
     assert c.post(f"{CONNECTED}{h.id}/disconnect/", {"note": "again"}, format="json").status_code == 400
