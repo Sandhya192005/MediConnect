@@ -26,3 +26,11 @@ def sync_place_tile_task(key: str):
     from apps.providers.places import sync_place_tile
 
     return sync_place_tile(key)
+
+
+# A pharmacy's or lab's own website (2026-12-04): a browser job, so it runs on the "scraper" queue.
+@shared_task(soft_time_limit=150, time_limit=180, acks_late=True)
+def read_place_site_task(site_id: int):
+    from apps.providers.place_sites import read_place
+
+    return read_place(site_id)

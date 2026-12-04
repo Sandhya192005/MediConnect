@@ -271,3 +271,40 @@ class PlaceTile(models.Model):
 
     def __str__(self):
         return f"Place tile {self.key} [{self.status}]"
+
+
+class PlaceWebsite(models.Model):
+    """
+    What a pharmacy's or lab's own website says (owner request 2026-12-04, map phase C), read by the scraper
+    (Playwright, rules only, never AI) when a patient presses "Read their website". Information only: it
+    never makes a place bookable. Always shown with its source page and when it was read.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Waiting"
+        RUNNING = "running", "Reading"
+        DONE = "done", "Read"
+        FAILED = "failed", "Couldn't read"
+        BLOCKED = "blocked", "Not allowed"
+
+    place = models.OneToOneField(MapPlace, on_delete=models.CASCADE, related_name="site")
+    url = models.URLField(max_length=200)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    message = models.CharField(max_length=300, blank=True, help_text="Why it couldn't be read")
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    requested_at = models.DateTimeField(default=timezone.now)
+    phones = models.JSONField(default=list, blank=True)
+    hours = models.CharField(max_length=200, blank=True)
+    address = models.CharField(max_length=300, blank=True)
+    services = models.JSONField(default=list, blank=True)
+    tests = models.JSONField(default=list, blank=True, help_text='Labs: [{"name", "price"}] as the site lists them')
+    source_url = models.URLField(max_length=300, blank=True, help_text="The page the details came from")
+    pages_read = models.PositiveSmallIntegerField(default=0)
+    read_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "place_website"
+
+    def __str__(self):
+        return f"{self.place.name}: {self.get_status_display()}"

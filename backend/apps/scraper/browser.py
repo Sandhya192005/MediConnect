@@ -32,8 +32,14 @@ def _same_site(a: str, b: str) -> bool:
     return ha.removeprefix("www.") == hb.removeprefix("www.")
 
 
-def fetch_pages(start_url: str, max_pages: int | None = None) -> list[dict]:
-    """Returns [{"url", "title", "text", "links": [{"url","text"}]}]. Imported lazily so tests don't need a browser."""
+def fetch_pages(start_url: str, max_pages: int | None = None, useful: re.Pattern | None = None,
+                use_sitemap: bool = True) -> list[dict]:
+    """
+    Returns [{"url", "title", "text", "links": [{"url","text"}]}]. Imported lazily so tests don't need a browser.
+    `useful` (which links to follow) and `use_sitemap` (doctor pages from the sitemap) default to the hospital
+    reading; pharmacies and labs pass their own (providers/place_sites.py, 2026-12-04).
+    """
+    useful = useful or USEFUL_LINK
     from playwright.sync_api import Error as PlaywrightError
     from playwright.sync_api import sync_playwright
 
@@ -44,10 +50,10 @@ def fetch_pages(start_url: str, max_pages: int | None = None) -> list[dict]:
     start_url = check_public_url(start_url)
     robots = Robots(start_url)
     if not robots.allowed(start_url):
-        raise RobotsBlocked("The hospital's website doesn't allow automated reading (robots.txt).")
+        raise RobotsBlocked("The website doesn't allow automated reading (robots.txt).")
 
     # Doctor pages from the sitemap get their own budget on top of the normal pages.
-    doctor_pages = sitemap.doctor_urls(start_url, robots.allowed)
+    doctor_pages = sitemap.doctor_urls(start_url, robots.allowed) if use_sitemap else []
     max_pages += len(doctor_pages)
     max_visits = max_pages + 8  # failed pages (404…) don't count as read; this caps the total time spent
     pages, queue, seen = [], [start_url, *doctor_pages], set()
@@ -93,7 +99,7 @@ def fetch_pages(start_url: str, max_pages: int | None = None) -> list[dict]:
                 for link in links:
                     href = urljoin(page.url, link["url"])
                     label = f"{link['text']} {href}"
-                    if _same_site(href, start_url) and USEFUL_LINK.search(label) and not SKIP_LINK.search(label):
+                    if _same_site(href, start_url) and useful.search(label) and not SKIP_LINK.search(label):
                         if href not in seen and href not in queue:
                             queue.append(href)
         finally:
