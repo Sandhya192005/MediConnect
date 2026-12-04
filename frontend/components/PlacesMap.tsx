@@ -1,0 +1,217 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api, errorMessage } from "@/lib/api";
+import { directionsUrl } from "@/lib/directions";
+import type { LatLng } from "@/lib/types";
+import { EmptyState, IconTile, Panel, SkeletonRows } from "./DashboardShell";
+import Icon from "./Icons";
+import PageHeader from "./PageHeader";
+import RoleGuard from "./RoleGuard";
+
+const HospitalMap = dynamic(() => import("./HospitalMap"), {
+  ssr: false,
+  loading: () => <div className="h-[420px] animate-pulse rounded-xl bg-slate-100" />,
+});
+
+/**
+ * Pharmacies & Labs (owner request 2026-12-04, map phase B): every pharmacy and lab near the patient or in a
+ * city, on an OpenStreetMap map. MediConnect-approved ones take orders online (Lab Tests, Find a Medicine);
+ * every other one, signed up but not approved or only on OpenStreetMap, is "call or visit".
+ */
+
+type Place = {
+  key: string;
+  source: "mediconnect" | "openstreetmap";
+  kind: "pharmacy" | "lab";
+  name: string;
+  address: string;
+  city: string;
+  latitude: number;
+  longitude: number;
+  location_verified: boolean;
+  distance_km: number;
+  phone: string;
+  website: string;
+  opening_hours: string;
+  approved: boolean;
+  can_order: boolean;
+};
+type Answer = { results: Place[]; loading_more: boolean; radius_km: number; place?: { name: string } };
+
+const KIND_FILTERS = [
+  { value: "", label: "All" },
+  { value: "pharmacy", label: "Pharmacies" },
+  { value: "lab", label: "Labs" },
+] as const;
+
+function badge(p: Place) {
+  if (p.can_order) return { text: "On MediConnect", cls: "bg-emerald-50 text-emerald-700 ring-emerald-200" };
+  if (p.source === "mediconnect") return { text: "Not verified by MediConnect", cls: "bg-amber-50 text-amber-800 ring-amber-200" };
+  return { text: "From OpenStreetMap", cls: "bg-slate-100 text-slate-600 ring-slate-200" };
+}
+
+export default function PlacesMapPage() {
+  const [here, setHere] = useState<LatLng | null>(null);
+  const [city, setCity] = useState("");
+  const [asked, setAsked] = useState<"" | "here" | "city">("");
+  const [radius, setRadius] = useState(5);
+  const [kind, setKind] = useState("");
+  const [q, setQ] = useState("");
+  const [data, setData] = useState<Answer | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [locating, setLocating] = useState(false);
+  const [selected, setSelected] = useState<number | null>(null);
+  const polls = useRef(0);
+
+  function locate() {
+    if (!navigator.geolocation) return setError("This browser can't share your location. Type your city instead.");
+    setLocating(true);
+    setError("");
+    navigator.geolocation.getCurrentPosition(
+      (p) => { setHere({ lat: p.coords.latitude, lng: p.coords.longitude }); setAsked("here"); setLocating(false); },
+      () => { setError("Location wasn't shared. Type your city instead."); setLocating(false); },
+      { timeout: 10000 },
+    );
+  }
+
+  const load = useCallback(async (quiet = false) => {
+    if (!asked) return;
+    const filters = { radius_km: String(radius), ...(kind && { kind }), ...(q.trim() && { q: q.trim() }) };
+    const url = asked === "here" && here
+      ? `/api/places/nearby/?${new URLSearchParams({ lat: String(here.lat), lng: String(here.lng), ...filters })}`
+      : `/api/places/city/?${new URLSearchParams({ name: city.trim(), ...filters })}`;
+    if (!quiet) { setBusy(true); setError(""); }
+    try {
+      setData(await api<Answer>(url));
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      if (!quiet) setBusy(false);
+    }
+  }, [asked, here, city, radius, kind, q]);
+
+  // Search again when the place or a filter changes (the name box waits for typing to stop).
+  useEffect(() => {
+    polls.current = 0;
+    const t = setTimeout(() => load(), 300);
+    return () => clearTimeout(t);
+  }, [load]);
+
+  // New map squares load from OpenStreetMap in the background: look again a few times while they do.
+  useEffect(() => {
+    if (!data?.loading_more || polls.current >= 8) return;
+    const t = setTimeout(() => { polls.current += 1; load(true); }, 5000);
+    return () => clearTimeout(t);
+  }, [data, load]);
+
+  const results = data?.results ?? [];
+  return (
+    <RoleGuard role="patient">
+      <PageHeader icon="pin" title="Pharmacies & Labs"
+                  subtitle="Every pharmacy and lab near you or in your city. Those on MediConnect take orders online; call or visit the others." />
+      <div className="mt-6 space-y-6">
+        <form onSubmit={(e) => { e.preventDefault(); if (city.trim().length >= 2) { setHere(null); setAsked("city"); } }}
+              className="dash-card space-y-3 p-5" aria-label="Where to look">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            {asked === "here" ? (
+              <>
+                <span className="rounded-full bg-teal-50 px-3 py-1 text-teal-700"><Icon name="pin" className="mr-1 inline h-3.5 w-3.5" />Near you</span>
+                <button type="button" onClick={() => { setHere(null); setAsked(""); setData(null); }} className="text-xs font-medium text-teal-700 underline">Use a city instead</button>
+              </>
+            ) : (
+              <>
+                <button type="button" onClick={locate} disabled={locating} className="btn-solid px-4 py-2 text-sm">
+                  <Icon name="pin" className="h-4 w-4" /> {locating ? "Finding you…" : "Near me"}
+                </button>
+                <span className="text-slate-400">or</span>
+                <input className="input w-48 py-2" placeholder="City or area" aria-label="City" value={city} onChange={(e) => setCity(e.target.value)} />
+                <button className="btn-outline px-4 py-2 text-sm" disabled={city.trim().length < 2}>Show</button>
+              </>
+            )}
+            <label className="flex items-center gap-1 text-slate-600">within
+              <select className="input w-auto py-1" aria-label="Distance" value={radius} onChange={(e) => setRadius(Number(e.target.value))}>
+                {[1, 2, 5, 10, 20].map((r) => <option key={r} value={r}>{r} km</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="flex gap-2" role="group" aria-label="Kind">
+              {KIND_FILTERS.map((k) => (
+                <button type="button" key={k.value} onClick={() => setKind(k.value)} aria-pressed={kind === k.value}
+                        className={kind === k.value ? "chip-active" : "chip"}>{k.label}</button>
+              ))}
+            </div>
+            <input className="input flex-1 rounded-xl py-2" placeholder="Name (optional)" aria-label="Name" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+          <p className="text-xs text-slate-400">Your location is used only for this search (to measure distances); it isn&apos;t saved to your account.</p>
+        </form>
+        {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
+
+        {!asked ? (
+          <EmptyState icon="pin" title="Where should we look?" text="Press Near me, or type your city." />
+        ) : busy && !data ? <SkeletonRows rows={4} /> : data && (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <Panel title={`${data.place ? `Around ${data.place.name}` : "Near you"} (${results.length})`}>
+              {data.loading_more && <p role="status" className="mb-3 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800">Loading more from OpenStreetMap…</p>}
+              {results.length === 0 ? (
+                <EmptyState icon="pin" title={data.loading_more ? "Still looking…" : "None found here"} text="Try a bigger distance, or clear the name." />
+              ) : (
+                <ul className="space-y-3">
+                  {results.map((p, i) => {
+                    const b = badge(p);
+                    return (
+                      <li key={p.key} aria-label={p.name} className={`rounded-xl border p-4 ${selected === i + 1 ? "border-amber-400 bg-amber-50/40" : "border-slate-100"}`}>
+                        <div className="flex flex-wrap items-start gap-3">
+                          <IconTile icon={p.kind === "lab" ? "flask" : "pill"} size="sm" />
+                          <div className="min-w-0 flex-1">
+                            <p className="font-[650] text-[#00295c]">{p.name}</p>
+                            <p className="text-xs text-slate-500">
+                              {p.kind === "lab" ? "Lab" : "Pharmacy"} · {p.distance_km} km away{(p.address || p.city) && ` · ${[p.address, p.city].filter(Boolean).join(", ")}`}
+                            </p>
+                            {p.opening_hours && <p className="text-xs text-slate-500">Hours: {p.opening_hours}</p>}
+                          </div>
+                          <span data-testid="place-badge" className={`rounded-full px-2.5 py-0.5 text-[11px] font-[650] ring-1 ${b.cls}`}>{b.text}</span>
+                        </div>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {p.can_order && (
+                            <Link href={p.kind === "lab" ? "/patient/lab-tests" : "/patient/medicines"} className="btn-solid px-3 py-1.5 text-xs">
+                              {p.kind === "lab" ? "Book a test" : "Check medicine stock"}
+                            </Link>
+                          )}
+                          {p.phone ? (
+                            // The first number only: OpenStreetMap entries saved before 2026-12-04 may list several.
+                            <a href={`tel:${p.phone.split(/[;,/]/)[0].replace(/\s+/g, "")}`} className="btn-outline px-3 py-1.5 text-xs">Call {p.phone.split(/[;,/]/)[0].trim()}</a>
+                          ) : !p.can_order && <span className="px-1 py-1.5 text-xs text-slate-400">No phone listed: visit, or look them up</span>}
+                          {p.website && <a href={p.website} target="_blank" rel="noopener noreferrer" className="btn-ghost px-3 py-1.5 text-xs">Website ↗</a>}
+                          <a href={directionsUrl(p.name, p)} target="_blank" rel="noopener noreferrer" className="btn-ghost px-3 py-1.5 text-xs">Get directions ↗</a>
+                          <button onClick={() => setSelected(i + 1)} className="btn-ghost px-3 py-1.5 text-xs">Show on map</button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              <p className="mt-3 text-xs text-slate-400">
+                Places not on MediConnect come from OpenStreetMap, a map anyone can edit: their details and pins may be out of date. Call before you go.
+              </p>
+            </Panel>
+            <Panel title="Map">
+              <HospitalMap
+                hospitals={results.map((p, i) => ({ id: i + 1, name: p.name, address: p.address, city: p.city, latitude: p.latitude,
+                                                    longitude: p.longitude, location_verified: p.location_verified, distance_km: p.distance_km,
+                                                    is_partner: p.can_order }))}
+                user={asked === "here" ? here : null} radiusKm={asked === "here" ? radius : undefined}
+                selectedId={selected} onSelect={setSelected} viewHref={null} height={420}
+              />
+              <p className="mt-2 text-xs text-slate-400">Blue: on MediConnect (orders online). Grey: call or visit. A dashed ring: an approximate pin.</p>
+            </Panel>
+          </div>
+        )}
+      </div>
+    </RoleGuard>
+  );
+}

@@ -3,6 +3,8 @@ Download every hospital in a map square from OpenStreetMap (Overpass API, free, 
 Usage policy: identify ourselves, keep requests few (we cache each square for 24 h).
 """
 
+import re
+
 import httpx
 from django.conf import settings
 
@@ -78,7 +80,8 @@ def health_places_in_box(south: float, west: float, north: float, east: float) -
             "lat": float(lat),
             "lng": float(lng),
             "website": _website(tags),
-            "phone": (tags.get("phone") or tags.get("contact:phone") or "").split(";")[0].strip()[:30],
+            # The first number only: OpenStreetMap often lists several ("044 4000 0008, 9791007777").
+            "phone": re.split(r"[;,/]", tags.get("phone") or tags.get("contact:phone") or "")[0].strip()[:30],
             "address": ", ".join(filter(None, [address, tags.get("addr:postcode")]))[:300],
             "city": (tags.get("addr:city") or tags.get("addr:town") or tags.get("addr:district") or "")[:100],
             "state": (tags.get("addr:state") or "")[:100],
