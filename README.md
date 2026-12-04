@@ -170,6 +170,23 @@ Real hospital websites and OpenAI are never called by these tests.
 - [x] Phase 7.5 — Hospital lookup from its own website (Playwright) + appointment requests
 - [x] Phase 8 — Playwright end-to-end tests (`e2e/`)
 
+### Pharmacies and labs on the patient's map (started 2026-12-04, branch `feature_connections`)
+
+Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also those not on MediConnect. Only MediConnect-approved ones take orders online; the others are "call or visit", like hospitals. The scraper reads their own websites (phone, timings, address, lab tests and prices, services). Profit share with connected hospitals: a background job works out each side's share from every bill (pharmacy profit, lab paid amount); both see the share amounts only.
+
+- [x] Phase A — OpenStreetMap import (below)
+- [ ] Phase B — Patient map page
+- [ ] Phase C — Reading their websites
+- [ ] Phase D — Profit share
+- [ ] Phase E — Chatbot, README, full runs
+
+#### Phase A: OpenStreetMap import (2026-12-04)
+
+- New tables `map_place` (`providers.MapPlace`: kind, OpenStreetMap id, name, address, pin, phone, website, opening hours) and `place_tile`. No existing table changed; the hospital import is untouched.
+- `providers/places.py` works like the hospital directory: ~11 km squares, refreshed every 24 h, one background job per square, never twice (`scraper.tasks.sync_place_tile_task`, normal worker); Overpass query in `scraper/overpass.health_places_in_box`. `same_place()` tells an OpenStreetMap entry and a signed-up business apart (same distinctive name within 200 m).
+- Checked against the real OpenStreetMap: central Chennai (square 130_802) gave 137 places, 123 pharmacies and 14 labs; only 6 list a website and 11 a phone.
+- Tests: `providers/test_places.py` (OpenStreetMap faked).
+
 ### Hospital ↔ pharmacy / lab connections (started 2026-12-01, branch `feature_connections`)
 
 Owner request: a hospital connects with pharmacies (**Connect Pharmacy**) and labs (**Connect Labs**); once connected, each side sees the medicine purchases / lab tests of that hospital's patients (only those, never other hospitals' or walk-in customers). Owner decisions: either side may ask, the other accepts or declines; "from this hospital" = prescriptions the hospital or its doctors added and tests its doctors recommended (the hospital saved on each when it's made); profit stays private to the pharmacy or lab; lab money comes from its bills (billed, received, pending).

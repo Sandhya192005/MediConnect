@@ -220,3 +220,54 @@ class HospitalLink(models.Model):
 
     def __str__(self):
         return f"{self.hospital} ↔ {self.provider} ({self.get_status_display()})"
+
+
+class MapPlace(models.Model):
+    """
+    A pharmacy or lab from OpenStreetMap (owner request 2026-12-04): every one in the patient's area, also those
+    not on MediConnect. Patients see it on the map to call or visit; it has no login, no connection and no
+    online ordering. Its data comes from OpenStreetMap and is refreshed with its map square (PlaceTile).
+    """
+
+    class Kind(models.TextChoices):
+        PHARMACY = "pharmacy", "Pharmacy"
+        LAB = "lab", "Lab"
+
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    osm_id = models.CharField(max_length=40, unique=True, help_text='e.g. "node/123"')
+    name = models.CharField(max_length=200)
+    address = models.CharField(max_length=300, blank=True)
+    city = models.CharField(max_length=100, blank=True)
+    state = models.CharField(max_length=100, blank=True)
+    location = models.PointField(geography=True, srid=4326)
+    phone = models.CharField(max_length=30, blank=True)
+    website = models.URLField(max_length=200, blank=True)
+    opening_hours = models.CharField(max_length=200, blank=True, help_text="As OpenStreetMap writes it")
+    last_seen_at = models.DateTimeField(help_text="When its map square last listed it")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "map_place"
+        indexes = [models.Index(fields=["kind"])]
+
+    def __str__(self):
+        return f"{self.name} ({self.kind}, OpenStreetMap)"
+
+
+class PlaceTile(models.Model):
+    """A ~11 × 11 km map square whose pharmacies and labs were downloaded from OpenStreetMap (like scraper.OsmTile)."""
+
+    key = models.CharField(max_length=30, unique=True)
+    south = models.FloatField()
+    west = models.FloatField()
+    status = models.CharField(max_length=10, default="new")  # new, pending, running, done, failed
+    places_found = models.PositiveIntegerField(default=0)
+    synced_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "place_tile"
+
+    def __str__(self):
+        return f"Place tile {self.key} [{self.status}]"
