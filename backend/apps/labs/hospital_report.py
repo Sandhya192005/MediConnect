@@ -2,8 +2,9 @@
 A connected hospital's referred patients at a lab (owner request 2026-12-01, connections phase 4).
 
 "Referred by the hospital" = an order the patient booked from a test recommendation made by a doctor of that
-hospital (LabRecommendation.hospital, saved when it was made: phase 2). Walk-in orders, orders patients booked
-on their own, and other hospitals' referrals are never included.
+hospital (LabRecommendation.hospital, saved when it was made: phase 2), or a walk-in whose prescription names the
+hospital, as the lab recorded it at its counter (LabOrder.referred_by_hospital, 2026-12-02; `referral` keeps the
+two apart). Other walk-ins, orders patients booked on their own, and other hospitals' referrals are never included.
 
 Both sides see the test requests, patients, tests, test status (In Progress / Completed / Cancelled), payment
 status (from the order's live lab bill: Pending / Completed, or no bill yet), the reports and the total
@@ -13,7 +14,7 @@ revenue (what the bills add up to). The money detail is the lab's own: labs reco
 
 from decimal import Decimal
 
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 
 from apps.records.serializers import MedicalRecordSerializer
 
@@ -25,7 +26,7 @@ IN_PROGRESS = (S.ORDERED, S.SAMPLE_COLLECTED, S.PROCESSING)
 
 
 def hospital_orders(lab, hospital):
-    return (LabOrder.objects.filter(lab=lab, recommendations__hospital=hospital).distinct()
+    return (LabOrder.objects.filter(Q(recommendations__hospital=hospital) | Q(referred_by_hospital=hospital), lab=lab).distinct()
             .select_related("patient__patient_profile", "report__uploaded_by_provider", "report__issued_by_hospital")
             .prefetch_related(Prefetch("items", queryset=LabOrderItem.objects.order_by("id")),
                               Prefetch("bills", queryset=LabBill.objects.exclude(status=LabBill.Status.CANCELLED)),
@@ -61,6 +62,7 @@ def report(link, *, for_lab: bool, request) -> dict:
             "payment_status": bill.status if bill else "none",
             "payment_status_label": bill.get_status_display() if bill else "No bill yet",
             "bill": {"number": bill.number, "total": str(bill.total)} if bill else None,
+            "referral": "recommendation" if rec else "prescription",
             "recommended_by": f"Dr. {rec.doctor.get_full_name()}" if rec and rec.doctor else None,
             "recommended_on": rec.created_at if rec else None,
             "report": MedicalRecordSerializer(rep, context={"request": request}).data if visible else None,

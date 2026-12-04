@@ -192,6 +192,7 @@ Owner request: a hospital connects with pharmacies (**Connect Pharmacy**) and la
 - "Referred by the hospital" = orders booked from a recommendation by one of its doctors (`LabRecommendation.hospital`, phase 2). Walk-ins, patients' own bookings and other hospitals' referrals are never included. Only while connected, own links only.
 - **Money** (labs record no cost per test; owner decision): total revenue = the order's live bills, for both sides; **Received** (paid bills) and **Pending** (unpaid) only on the lab's view.
 - Code: `labs/hospital_report.py`, `components/LinkReport.tsx` (`LabLinkReportPage`). Tests: `labs/test_hospital_report.py`, e2e `lab-link-report.spec.ts`.
+- Walk-ins (2026-12-02): when a walk-in's prescription names a connected hospital, the lab picks it in **Prescription from** on the walk-in order form (`LabOrder.referred_by_hospital`, labs 0007; backup taken first). The order then counts in that hospital's report, marked "recorded by the lab"; the patient sees it on their order. Only hospitals the lab is connected with are accepted.
 
 #### Phase 3: the pharmacy report (2026-12-01)
 

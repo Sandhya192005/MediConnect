@@ -91,6 +91,11 @@ class LabOrder(models.Model):
     patient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="lab_orders")
     source = models.CharField(max_length=10, choices=Source.choices)
     ordered_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    # A walk-in whose prescription names a hospital the lab is connected with (owner request 2026-12-02): recorded
+    # by the lab at its counter, so the order is in that hospital's report. A doctor's recommendation on
+    # MediConnect is linked through LabRecommendation instead.
+    referred_by_hospital = models.ForeignKey("hospitals.Hospital", on_delete=models.SET_NULL, null=True, blank=True,
+                                             related_name="referred_lab_orders")
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.ORDERED)
     sample_id = models.CharField(max_length=30, blank=True, help_text="Given when the sample is collected")
     notes = models.CharField(max_length=500, blank=True, help_text="From whoever ordered (e.g. the doctor's reason)")

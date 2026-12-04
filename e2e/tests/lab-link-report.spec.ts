@@ -49,6 +49,20 @@ test("a connected lab and hospital see the hospital's referred tests", async ({ 
   await expect(page.getByRole("listitem", { name: `Test request ${own.id}` })).toHaveCount(0);
   await expect(page.getByText("Total revenue").locator("..")).toContainText("₹400");
   await expect(page.getByText("Received", { exact: true }).locator("..")).toContainText("₹400 pending");
+
+  // A walk-in whose prescription names the hospital (2026-12-02): the lab records it at its counter.
+  await page.goto("/lab/orders");
+  await page.getByRole("button", { name: /walk-in/i }).click();
+  const walkIn = page.getByRole("form", { name: "New walk-in order" });
+  await walkIn.getByLabel("Patient ID").fill(e2e().patient.patient_id);
+  await walkIn.getByRole("checkbox", { name: /Complete blood count/ }).check();
+  await walkIn.getByLabel(/^Prescription from/).selectOption({ label: e2e().partner_hospital.name });
+  await walkIn.getByRole("button", { name: "Create order" }).click();
+  await expect(walkIn).toHaveCount(0);
+  await page.goto(`/lab/hospitals/${link.id}`);
+  const counter = page.getByRole("listitem", { name: /^Test request / }).filter({ hasText: "recorded by the lab" });
+  await expect(counter).toHaveCount(1);
+  await expect(counter).toContainText(e2e().patient.patient_id);
   await page.getByRole("button", { name: "Log out" }).click();
 
   // The hospital's view: the same request, the revenue, never the lab's Received / Pending.
@@ -56,6 +70,7 @@ test("a connected lab and hospital see the hospital's referred tests", async ({ 
   await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Connect Labs" }).click();
   await page.getByRole("link", { name: `View ${lab.name}` }).click();
   await expect(page.getByRole("listitem", { name: `Test request ${order.id}` })).toContainText("Complete blood count");
+  await expect(page.getByRole("listitem", { name: /^Test request / }).filter({ hasText: "recorded by the lab" })).toHaveCount(1);
   await expect(page.getByText("Received", { exact: true })).toHaveCount(0);
 
   // Leave the shared patient without open orders (the bill and orders go with the lab in e2e_cleanup).

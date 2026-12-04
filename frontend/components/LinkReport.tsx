@@ -191,6 +191,8 @@ type LabRow = {
   payment_status: "pending" | "completed" | "none";
   payment_status_label: string;
   bill: { number: string; total: string } | null;
+  /** A doctor's recommendation on MediConnect, or a walk-in's prescription as the lab recorded it. */
+  referral: "recommendation" | "prescription";
   recommended_by: string | null;
   recommended_on: string | null;
   report: MedicalRecord | null;
@@ -265,8 +267,8 @@ function LabReportView({ side }: { side: Side }) {
               </p>
               <p className="mt-1 text-xs text-slate-500">
                 {side === "hospital"
-                  ? "Your patients' tests here, recommended by your doctors. Nothing else is shown."
-                  : `Tests recommended by doctors of ${other.name}. Walk-ins and other patients aren't included.`}
+                  ? "Your patients' tests here: recommended by your doctors, or walk-ins with your prescription (recorded by the lab). Nothing else is shown."
+                  : `Tests recommended by doctors of ${other.name}, and walk-ins you recorded with its prescription. Other patients aren't included.`}
               </p>
             </div>
           </section>
@@ -316,6 +318,7 @@ function LabRowView({ o }: { o: LabRow }) {
           <p className="text-xs text-slate-500">
             {fmtDateTime(o.created_at)}{o.sample_id && <> · Sample <span className="font-mono">{o.sample_id}</span></>}
             {o.recommended_by && ` · recommended by ${o.recommended_by}`}
+            {o.referral === "prescription" && " · walk-in with this hospital's prescription (recorded by the lab)"}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

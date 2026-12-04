@@ -152,6 +152,7 @@ function OrderCard({ order, viewer, onChange }: { order: LabOrder; viewer: "pati
           </p>
           <p className="text-xs text-slate-400">
             {order.source_label}{order.ordered_by_name && viewer === "patient" && order.source === "doctor" && ` (${order.ordered_by_name})`} · {fmtDate(order.created_at)}
+            {order.referred_by_hospital_name && ` · prescription from ${order.referred_by_hospital_name} (shared with them)`}
           </p>
         </div>
         <LabStatusPill order={order} />

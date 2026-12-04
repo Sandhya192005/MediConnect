@@ -53,7 +53,24 @@ def test_names(order: LabOrder) -> str:
 
 # ---- Placing an order ----
 
-def create_order(*, lab: Provider, patient, source: str, by, test_ids, notes: str = "") -> LabOrder:
+def connected_hospital(lab: Provider, hospital_id):
+    """The hospital a walk-in's prescription names: only one the lab is connected with (None when not given)."""
+    from apps.providers.models import HospitalLink
+
+    if hospital_id in (None, ""):
+        return None
+    try:
+        hospital_id = int(hospital_id)
+    except (TypeError, ValueError):
+        raise ValidationError({"hospital": "Choose one of your connected hospitals."})
+    link = (HospitalLink.objects.select_related("hospital")
+            .filter(provider=lab, hospital_id=hospital_id, status=HospitalLink.Status.CONNECTED).first())
+    if link is None:
+        raise ValidationError({"hospital": "Choose one of your connected hospitals."})
+    return link.hospital
+
+
+def create_order(*, lab: Provider, patient, source: str, by, test_ids, notes: str = "", referred_by=None) -> LabOrder:
     if lab.kind != Provider.Kind.LAB:
         raise ValidationError({"lab": "That isn't a lab."})
     if source != LabOrder.Source.LAB and not lab.is_approved:
@@ -75,7 +92,8 @@ def create_order(*, lab: Provider, patient, source: str, by, test_ids, notes: st
         raise ValidationError({"notes": "Keep the note under 500 characters."})
 
     with transaction.atomic():
-        order = LabOrder.objects.create(lab=lab, patient=patient, source=source, ordered_by=by, notes=notes)
+        order = LabOrder.objects.create(lab=lab, patient=patient, source=source, ordered_by=by, notes=notes,
+                                        referred_by_hospital=referred_by)
         LabOrderItem.objects.bulk_create([LabOrderItem(order=order, test=tests[i], name=tests[i].name,
                                                        price=tests[i].price) for i in ids])
 

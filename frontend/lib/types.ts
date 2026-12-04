@@ -822,6 +822,8 @@ export type LabOrder = {
   patient: { patient_id: string | null; name: string };
   source: "lab" | "doctor" | "patient";
   source_label: string;
+  /** A walk-in whose prescription names a connected hospital (recorded by the lab, 2026-12-02). */
+  referred_by_hospital_name: string | null;
   ordered_by_name: string | null;
   status: LabOrderStatus;
   status_label: string;
