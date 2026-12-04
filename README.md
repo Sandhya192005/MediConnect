@@ -177,8 +177,16 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase A — OpenStreetMap import (below)
 - [x] Phase B — Patient map page (below)
 - [x] Phase C — Reading their websites (below)
-- [ ] Phase D — Profit share
+- [x] Phase D — Profit share (below)
 - [ ] Phase E — Chatbot, README, full runs
+
+#### Phase D: profit share (2026-12-04)
+
+- On a connection's details page (both sides), **Profit share**: either side proposes the hospital's percentage, the other accepts or declines (a note to decline), the proposer may withdraw it. An accepted one applies to bills made from then on and replaces the one before; older bills keep their percentage (`providers.ShareAgreement`, one waiting and one agreed per link, 0–100 %, database rules).
+- The "automation agent" is Celery: a save signal on every pharmacy sale and lab bill (made, edited, paid, reopened, cancelled) queues a job once the change is committed, which works the bill's share out again (`providers/shares.py`, `signals.py`, `tasks.py`; `providers.ShareEntry`, one per bill). Accepting an agreement queues the same for the link's bills since then. Pharmacy: a % of the sale's profit (price − batch cost, less discounts; units without a purchase price left out). Lab: a % of the bill, counted once paid (a pending bill shows what it will be; cancelled: not counted).
+- Both sides see each bill's two shares and the totals; the pharmacy's profit (the base) only itself. A share can't be deleted on its own agreement (RESTRICT), but deleting the business removes them together.
+- Note: from the hospital's share and the percentage, the profit can be worked out (share ÷ %).
+- Tests: `providers/test_shares.py` (3); providers, pharmacy, labs, billing 102 pass; e2e `profit-share.spec.ts` (with the real Celery worker).
 
 #### Phase C: reading their websites (2026-12-04)
 

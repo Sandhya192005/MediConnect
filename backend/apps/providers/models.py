@@ -308,3 +308,79 @@ class PlaceWebsite(models.Model):
 
     def __str__(self):
         return f"{self.place.name}: {self.get_status_display()}"
+
+
+class ShareAgreement(models.Model):
+    """
+    The agreed profit share between a connected hospital and a pharmacy or lab (owner request 2026-12-04, map
+    phase D): one side proposes the hospital's percentage, the other accepts or declines. An accepted one applies
+    to bills made from then on; a newer accepted one replaces it, and older bills keep the percentage they were
+    made under.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Waiting for an answer"
+        ACTIVE = "active", "Agreed"
+        DECLINED = "declined", "Declined"
+        WITHDRAWN = "withdrawn", "Withdrawn"
+        REPLACED = "replaced", "Replaced by a newer one"
+
+    link = models.ForeignKey(HospitalLink, on_delete=models.CASCADE, related_name="share_agreements")
+    hospital_percent = models.DecimalField(max_digits=5, decimal_places=2, help_text="The hospital's share, 0-100 %")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    proposed_by = models.CharField(max_length=10, choices=HospitalLink.Side.choices)
+    note = models.CharField(max_length=300, blank=True)
+    decision_note = models.CharField(max_length=300, blank=True)
+    proposed_by_user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    decided_by_user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    decided_at = models.DateTimeField(null=True, blank=True, help_text="When agreed: bills from then on use it")
+
+    class Meta:
+        db_table = "share_agreement"
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.CheckConstraint(condition=Q(hospital_percent__gte=0) & Q(hospital_percent__lte=100),
+                                   name="share_percent_0_to_100"),
+            models.UniqueConstraint(fields=["link"], condition=Q(status="pending"), name="one_pending_share_per_link"),
+            models.UniqueConstraint(fields=["link"], condition=Q(status="active"), name="one_active_share_per_link"),
+        ]
+
+    def __str__(self):
+        return f"{self.link}: hospital {self.hospital_percent}% ({self.get_status_display()})"
+
+
+class ShareEntry(models.Model):
+    """
+    One bill's share, worked out by the background job whenever the bill is made or changes (phase D). Pharmacy:
+    a share of the sale's profit; lab: a share of the bill once it is paid. Both sides see the two shares; the
+    base (the pharmacy's profit) only the business.
+    """
+
+    class Status(models.TextChoices):
+        COUNTED = "counted", "Counted"
+        WAITING = "waiting", "Waiting for payment"
+        NOT_COUNTED = "not_counted", "Not counted (cancelled)"
+
+    link = models.ForeignKey(HospitalLink, on_delete=models.CASCADE, related_name="share_entries")
+    # RESTRICT (not PROTECT): an agreement with shares can't be deleted on its own, but deleting the business
+    # or the link removes its agreements and shares together.
+    agreement = models.ForeignKey(ShareAgreement, on_delete=models.RESTRICT, related_name="entries")
+    sale = models.OneToOneField("pharmacy.Sale", on_delete=models.CASCADE, null=True, blank=True, related_name="share")
+    lab_bill = models.OneToOneField("labs.LabBill", on_delete=models.CASCADE, null=True, blank=True, related_name="share")
+    percent = models.DecimalField(max_digits=5, decimal_places=2, help_text="Copied from the agreement")
+    base_amount = models.DecimalField(max_digits=12, decimal_places=2, help_text="Pharmacy: profit; lab: amount paid")
+    hospital_share = models.DecimalField(max_digits=12, decimal_places=2)
+    business_share = models.DecimalField(max_digits=12, decimal_places=2)
+    status = models.CharField(max_length=12, choices=Status.choices)
+    computed_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "share_entry"
+        constraints = [
+            models.CheckConstraint(condition=Q(sale__isnull=False) ^ Q(lab_bill__isnull=False), name="share_entry_one_bill"),
+            models.CheckConstraint(condition=Q(hospital_share__gte=0), name="share_entry_hospital_not_negative"),
+        ]
+
+    def __str__(self):
+        return f"Share of {'sale ' + str(self.sale_id) if self.sale_id else 'lab bill ' + str(self.lab_bill_id)}: {self.hospital_share}"

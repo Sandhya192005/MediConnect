@@ -21,6 +21,10 @@ Lab or pharmacy account (IsProvider, its own business only):
 The details of one connected link (phases 3-4), only while connected, each side its own link only:
   GET   /api/hospital-admin/provider-links/<id>/report/     the hospital's view (no profit)
   GET   /api/provider/hospital-links/<id>/report/           the pharmacy's or lab's view (with its profit)
+
+The profit share (map phase D, shares.py), on both link APIs, connected links only:
+  POST  .../<id>/share/ {hospital_percent, note?}            propose the hospital's percentage
+  POST  .../<id>/share/accept/ | share/decline/ {note} | share/withdraw/   with {agreement: <id>}
 """
 
 from django.db import IntegrityError, transaction
@@ -197,7 +201,62 @@ class _LinkViewSet(viewsets.ViewSet):
             from apps.labs.hospital_report import report
 
             data = report(link, for_lab=business_side, request=request)
+        data["share"] = self._shares(link, data["orders"], business_side)
         return Response({"link": link_data(link, self.side), "kind": link.provider.kind, **data})
+
+    def _shares(self, link, rows, business_side):
+        """Each bill's share (worked out in the background, shares.py) and the link's agreement (phase D)."""
+        from .models import ShareEntry
+        from .shares import agreement_data, entry_data, totals
+
+        ids = [r["id"] for r in rows]
+        if link.provider.kind == Provider.Kind.PHARMACY:
+            entries = {e.sale_id: e for e in ShareEntry.objects.filter(sale_id__in=ids, link__provider=link.provider)}
+        else:
+            entries = {e.lab_bill.order_id: e for e in ShareEntry.objects.filter(lab_bill__order_id__in=ids, link__provider=link.provider)
+                       .exclude(lab_bill__status="cancelled").select_related("lab_bill")}
+        for r in rows:
+            r["share"] = entry_data(entries.get(r["id"]), business_side)
+        return {**agreement_data(link, self.side), "totals": totals(entries.values(), business_side)}
+
+    def _connected(self, request, pk):
+        link = self.links(request).filter(pk=pk).first()
+        if link is None:
+            raise NotFound()
+        return link
+
+    @action(detail=True, methods=["post"])
+    def share(self, request, pk=None):
+        from .shares import agreement_data, propose
+
+        link = self._connected(request, pk)
+        propose(link, side=self.side, user=request.user, hospital_percent=request.data.get("hospital_percent"),
+                note=request.data.get("note", ""))
+        return Response(agreement_data(link, self.side), status=status.HTTP_201_CREATED)
+
+    def _answer(self, request, pk, how):
+        from . import shares
+
+        link = self._connected(request, pk)
+        scope = HospitalLink.objects.filter(self.scope(request))
+        if how == "withdraw":
+            shares.withdraw(request.data.get("agreement"), scope_links=scope, side=self.side)
+        else:
+            shares.answer(request.data.get("agreement"), scope_links=scope, side=self.side, user=request.user,
+                          accept=how == "accept", note=request.data.get("note", ""))
+        return Response(shares.agreement_data(link, self.side))
+
+    @action(detail=True, methods=["post"], url_path="share/accept")
+    def share_accept(self, request, pk=None):
+        return self._answer(request, pk, "accept")
+
+    @action(detail=True, methods=["post"], url_path="share/decline")
+    def share_decline(self, request, pk=None):
+        return self._answer(request, pk, "decline")
+
+    @action(detail=True, methods=["post"], url_path="share/withdraw")
+    def share_withdraw(self, request, pk=None):
+        return self._answer(request, pk, "withdraw")
 
     @action(detail=True, methods=["post"])
     def accept(self, request, pk=None):
