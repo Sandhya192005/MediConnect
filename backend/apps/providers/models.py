@@ -83,6 +83,7 @@ class ProviderConnectionRequest(models.Model):
         APPROVED = "approved", "Connected"
         DECLINED = "declined", "Declined"
         DISCONNECTED = "disconnected", "Disconnected"
+        CHANGES = "changes", "Changes requested"  # documents to fix, then sent again (2026-12-04)
 
     provider = models.ForeignKey(Provider, on_delete=models.CASCADE, related_name="connection_requests")
     requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")

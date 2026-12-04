@@ -134,15 +134,28 @@ class ProviderConnectionView(APIView):
             errors["detail"] = "That's too long."
         if errors:
             raise ValidationError(errors)
+        from apps.verification.services import require_documents
+
+        require_documents(p)  # owner request 2026-12-04: the licence and registrations come with the request
         try:
             with transaction.atomic():
                 p.address, p.phone = address, phone
                 p.save(update_fields=["address", "phone", "updated_at"])
-                req = ProviderConnectionRequest.objects.create(provider=p, requested_by=request.user, message=message)
+                again = p.connection_requests.select_for_update().filter(status=ProviderConnectionRequest.Status.CHANGES).first()
+                if again:  # MediConnect asked for changes: the same request goes back, fixed
+                    again.status, again.message, again.requested_by = ProviderConnectionRequest.Status.PENDING, message, request.user
+                    again.decided_by, again.decided_at = None, None
+                    again.save()
+                    req = again
+                else:
+                    req = ProviderConnectionRequest.objects.create(provider=p, requested_by=request.user, message=message)
         except IntegrityError:  # the database allows one pending request per business
             raise ValidationError({"detail": "Your request is already waiting for MediConnect."})
-        notify(superusers(), "provider_connect_request", f"{p.get_kind_display()} wants to connect",
-               f"{p.name}, {p.city} asked to connect with MediConnect.", "/admin/connections")
+        word = p.get_kind_display()
+        notify(superusers(), "provider_connect_request",
+               f"{word} sent its request again" if again else f"{word} wants to connect",
+               f"{p.name}, {p.city} " + ("fixed its documents and sent its request again." if again
+                                        else "asked to connect with MediConnect."), "/admin/connections")
         return Response(ProviderConnectionRequestSerializer(req).data, status=201)
 
 

@@ -8,6 +8,8 @@ Platform side (superuser):   GET /api/platform/connection-requests/?status=pendi
                              POST /api/platform/connected-hospitals/<id>/disconnect/ {note}
                              POST /api/platform/connection-requests/<id>/approve/ {note}
                              POST /api/platform/connection-requests/<id>/decline/ {note}
+                             POST /api/platform/connection-requests/<id>/ask-changes/ {note}  (2026-12-04)
+Documents (licence, registrations) are uploaded first: apps/verification.
 """
 
 from django.contrib.auth import get_user_model
@@ -45,18 +47,30 @@ class ConnectionRequestSerializer(serializers.ModelSerializer):
     requested_by_email = serializers.EmailField(source="requested_by.email", read_only=True, default=None)
     staff_count = serializers.SerializerMethodField()
     doctor_count = serializers.SerializerMethodField()
+    documents = serializers.SerializerMethodField()
+    missing_documents = serializers.SerializerMethodField()
 
     class Meta:
         model = ConnectionRequest
         fields = ["id", "hospital", "hospital_name", "hospital_city", "hospital_address", "hospital_phone",
                   "hospital_source", "requested_by_email", "message", "status", "status_label", "admin_note",
-                  "decided_at", "created_at", "staff_count", "doctor_count"]
+                  "decided_at", "created_at", "staff_count", "doctor_count", "documents", "missing_documents"]
 
     def get_staff_count(self, r):
         return r.hospital.staff.active().count()
 
     def get_doctor_count(self, r):
         return r.hospital.staff.active().filter(kind="doctor").count()
+
+    def get_documents(self, r):
+        from apps.verification.services import documents_data
+
+        return documents_data(r.hospital)
+
+    def get_missing_documents(self, r):
+        from apps.verification.services import missing_required
+
+        return missing_required(r.hospital)
 
 
 class HospitalConnectionView(APIView):
@@ -93,17 +107,29 @@ class HospitalConnectionView(APIView):
             errors["detail"] = "That's too long."
         if errors:
             raise ValidationError(errors)
+        from apps.verification.services import require_documents
+
+        require_documents(h)  # owner request 2026-12-04: the licence and registrations come with the request
 
         try:
             with transaction.atomic():
                 h.address, h.phone = address, phone
                 h.save(update_fields=["address", "phone"])
-                req = ConnectionRequest.objects.create(hospital=h, requested_by=request.user, message=message)
+                again = h.connection_requests.select_for_update().filter(status=ConnectionRequest.Status.CHANGES).first()
+                if again:  # MediConnect asked for changes: the same request goes back, fixed
+                    again.status, again.message, again.requested_by = ConnectionRequest.Status.PENDING, message, request.user
+                    again.decided_by, again.decided_at = None, None
+                    again.save()
+                    req = again
+                else:
+                    req = ConnectionRequest.objects.create(hospital=h, requested_by=request.user, message=message)
         except IntegrityError:  # the database allows one pending request per hospital
             raise ValidationError({"detail": "Your request is already waiting for MediConnect."})
 
         _notify(User.objects.filter(is_superuser=True, is_active=True), "connection_requested",
-                "Hospital wants to connect", f"{h.name}, {h.city} asked to connect with MediConnect.",
+                "Hospital sent its request again" if again else "Hospital wants to connect",
+                f"{h.name}, {h.city} " + ("fixed its documents and sent its request again." if again
+                                         else "asked to connect with MediConnect."),
                 "/admin/connections")
         return Response(ConnectionRequestSerializer(req).data, status=201)
 
@@ -120,15 +146,21 @@ class ConnectionRequestViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
             qs = qs.filter(status=status)
         return qs
 
-    def _decide(self, request, pk, approve: bool):
+    def _decide(self, request, pk, approve: bool, changes: bool = False):
+        from apps.verification.services import require_documents
+
         with transaction.atomic():
             req = get_object_or_404(ConnectionRequest.objects.select_for_update().select_related("hospital"), pk=pk)
             if req.status != ConnectionRequest.Status.PENDING:
                 raise ValidationError({"detail": f"This request is already {req.get_status_display().lower()}."})
             note = str(request.data.get("note", "")).strip()[:500]
             if not approve and not note:
-                raise ValidationError({"note": "Tell the hospital why, so they can fix it and ask again."})
-            req.status = ConnectionRequest.Status.APPROVED if approve else ConnectionRequest.Status.DECLINED
+                raise ValidationError({"note": "Tell the hospital what to fix." if changes
+                                       else "Tell the hospital why, so they can fix it and ask again."})
+            if approve:
+                require_documents(req.hospital)  # never approved without its licence and registrations
+            req.status = (ConnectionRequest.Status.APPROVED if approve
+                          else ConnectionRequest.Status.CHANGES if changes else ConnectionRequest.Status.DECLINED)
             req.admin_note, req.decided_by, req.decided_at = note, request.user, timezone.now()
             req.save()
             if approve:
@@ -136,9 +168,11 @@ class ConnectionRequestViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
                 req.hospital.save()  # also records approved_at (analytics: "connected hospitals")
 
         h = req.hospital
-        title = "Your hospital is connected" if approve else "Connection request declined"
+        title = ("Your hospital is connected" if approve
+                 else "MediConnect asked for changes" if changes else "Connection request declined")
         msg = (f"{h.name} is now on MediConnect: patients can find it, and your doctors can take bookings."
-               if approve else f"MediConnect declined the request for {h.name}: {note}")
+               if approve else f"Please fix your documents and send the request again: {note}" if changes
+               else f"MediConnect declined the request for {h.name}: {note}")
         _notify(User.objects.filter(hospital_admin__hospital=h, is_active=True),  # the hospital's admins
                 f"connection_{req.status}", title, msg, "/admin")
         return Response(ConnectionRequestSerializer(req).data)
@@ -150,6 +184,11 @@ class ConnectionRequestViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     @action(detail=True, methods=["post"])
     def decline(self, request, pk=None):
         return self._decide(request, pk, approve=False)
+
+    @action(detail=True, methods=["post"], url_path="ask-changes")
+    def ask_changes(self, request, pk=None):
+        """The documents need fixing (2026-12-04): the request goes back to the hospital with the note."""
+        return self._decide(request, pk, approve=False, changes=True)
 
 
 class ConnectedHospitalSerializer(serializers.ModelSerializer):

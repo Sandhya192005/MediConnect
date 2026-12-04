@@ -100,7 +100,10 @@ def test_only_lab_and_pharmacy_accounts_reach_the_provider_pages():
 
 @pytest.mark.django_db
 def test_connection_request_approve_and_disconnect(django_capture_on_commit_callbacks):
+    from apps.verification.testing import give_documents
+
     lab, lab_user = make("lab")
+    give_documents(lab)  # the documents a request needs (2026-12-04)
     boss = User.objects.create_superuser("boss@example.com", "pw")
     c, admin = client_for(lab_user), client_for(boss)
 

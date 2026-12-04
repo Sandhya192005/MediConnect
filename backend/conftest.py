@@ -4,8 +4,9 @@ from config.celery import app as celery_app
 
 
 @pytest.fixture(autouse=True)
-def _test_settings(settings):
-    """Tests run without Redis or a mail server."""
+def _test_settings(settings, tmp_path):
+    """Tests run without Redis or a mail server, and never write files to the real private volume."""
+    settings.PRIVATE_MEDIA_ROOT = str(tmp_path / "private")
     settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
     settings.CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
     settings.CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}

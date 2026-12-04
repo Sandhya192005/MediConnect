@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, test } from "@playwright/test";
-import { API, e2e, login } from "./helpers";
+import { API, e2e, login, uploadDocuments } from "./helpers";
 
 /**
  * Hospital ↔ pharmacy / lab connections (owner request 2026-12-01, phase 1). The E2E Partner Hospital invites
@@ -12,6 +12,7 @@ async function connectedBusiness(request: APIRequestContext, kind: "pharmacy" | 
     data: { kind, email: biz.email, password: biz.password, name: biz.name, city: "Chennai", phone: "044 2000" },
   })).status()).toBe(201);
   const T = { Authorization: `Bearer ${(await (await request.post(`${API}/api/auth/login/`, { data: { email: biz.email, password: biz.password } })).json()).access}` };
+  await uploadDocuments(request, T);
   const req = await (await request.post(`${API}/api/provider/connection/`, { headers: T, data: { address: "1 Test Street", phone: "044 2000" } })).json();
   const B = { Authorization: `Bearer ${(await (await request.post(`${API}/api/auth/login/`, { data: { email: e2e().platform.email, password: e2e().password } })).json()).access}` };
   expect((await request.post(`${API}/api/platform/provider-requests/${req.id}/approve/`, { headers: B, data: {} })).status()).toBe(200);
