@@ -119,6 +119,8 @@ class LabOrderSerializer(serializers.ModelSerializer):
     verified_by_name = serializers.CharField(source="verified_by.full_name", read_only=True, default=None)
     report_id = serializers.IntegerField(source="report.id", read_only=True, default=None)
     can_cancel = serializers.SerializerMethodField()
+    # A walk-in whose prescription names a connected hospital (2026-12-02); the patient sees it too.
+    referred_by_hospital_name = serializers.CharField(source="referred_by_hospital.name", read_only=True, default=None)
     # Step 4: the latest home visit (booked, done or cancelled), and whether the patient may book one now.
     home_visit = serializers.SerializerMethodField()
     home_possible = serializers.SerializerMethodField()
@@ -129,7 +131,7 @@ class LabOrderSerializer(serializers.ModelSerializer):
         fields = ["id", "lab", "patient", "source", "source_label", "ordered_by_name", "status", "status_label",
                   "sample_id", "notes", "items", "total", "collected_by_name", "verified_by_name", "report_id",
                   "cancel_reason", "can_cancel", "created_at", "sample_collected_at", "processing_at",
-                  "report_ready_at", "cancelled_at", "home_visit", "home_possible", "bill"]
+                  "report_ready_at", "cancelled_at", "home_visit", "home_possible", "bill", "referred_by_hospital_name"]
 
     def get_bill(self, o):
         request = self.context.get("request")
