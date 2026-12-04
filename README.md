@@ -178,7 +178,13 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase B — Patient map page (below)
 - [x] Phase C — Reading their websites (below)
 - [x] Phase D — Profit share (below)
-- [ ] Phase E — Chatbot, README, full runs
+- [x] Phase E — Chatbot, README, full runs (below)
+
+#### Phase E: wrap-up (2026-12-04)
+
+- Chatbot guides cover Pharmacies & Labs, Read their website and the profit share (added in phases B-D).
+- Full backend suite: 446 passed, 1 skipped. Whole e2e suite (10 s wait): 46 of 59 passed; the 13 others timed out while `next dev` was slow to send a page (traces: 5-13 s, or not finished; every API call under 0.5 s; no server errors). With a 60 s wait 18 of the 19 tests in those 10 files passed.
+- The one left, `hospital-profile.spec.ts`, failed even with 60 s: the profile was saved with the old name and address (the server keeps them: checked through the API). The edit form updated with `setF({ ...f, … })`, a copy of the form from an earlier render; on a busy page that can put back what was typed. Now `setF(cur => …)` (`app/admin/hospital/page.tsx`); the test passed 3 times in a row after the fix (it also passed twice before it, so the race isn't proven, only made impossible). Nine other forms use the old pattern and are unchanged.
 
 #### Phase D: profit share (2026-12-04)
 
