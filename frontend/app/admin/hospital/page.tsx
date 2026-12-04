@@ -207,17 +207,24 @@ function ProfileEditor({ initial, onCancel, onSaved }: { initial: HospitalProfil
     && !departments.some((d) => d.name.toLowerCase() === typed.trim().toLowerCase())
     && !newDepts.some((n) => n.toLowerCase() === typed.trim().toLowerCase());
 
-  const set = (k: (typeof TEXT)[number]) => (e: React.ChangeEvent<HTMLInputElement>) => { setF({ ...f, [k]: e.target.value }); setSaved(""); };
-  const setPin = (pin: PinPoint | null) => { setF({ ...f, pin }); setSaved(""); };
+  // Every change starts from the latest form (setF(cur => …)), never a copy from an earlier render: on a busy
+  // page an update working from an old copy put back the name and address typed just before (2026-12-04).
+  const set = (k: (typeof TEXT)[number]) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setF((cur) => ({ ...cur, [k]: value }));
+    setSaved("");
+  };
+  const setPin = (pin: PinPoint | null) => { setF((cur) => ({ ...cur, pin })); setSaved(""); };
+  const tick = (id: number) => setF((cur) => (cur.department_ids.includes(id) ? cur : { ...cur, department_ids: [...cur.department_ids, id] }));
   const toggleDept = (id: number) => {
-    setF({ ...f, department_ids: f.department_ids.includes(id) ? f.department_ids.filter((x) => x !== id) : [...f.department_ids, id] });
+    setF((cur) => ({ ...cur, department_ids: cur.department_ids.includes(id) ? cur.department_ids.filter((x) => x !== id) : [...cur.department_ids, id] }));
     setSaved("");
   };
 
   /** Add a typed department: tick it when it's already listed (any case), else keep it as new. */
   /** Click a suggestion: tick that listed department. */
   function pickSuggestion(d: Department) {
-    if (!f.department_ids.includes(d.id)) setF({ ...f, department_ids: [...f.department_ids, d.id] });
+    tick(d.id);
     setTyped("");
     setHint(-1);
     setSaved("");
@@ -229,7 +236,7 @@ function ProfileEditor({ initial, onCancel, onSaved }: { initial: HospitalProfil
     if (name.length < 2) return;
     const listed = departments.find((d) => d.name.toLowerCase() === name.toLowerCase());
     if (listed) {
-      if (!f.department_ids.includes(listed.id)) setF({ ...f, department_ids: [...f.department_ids, listed.id] });
+      tick(listed.id);
     } else if (!newDepts.some((n) => n.toLowerCase() === name.toLowerCase())) {
       setNewDepts([...newDepts, name]);
     }
