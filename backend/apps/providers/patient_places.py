@@ -9,6 +9,7 @@ as the business. Never a business's email, staff or patients; results are capped
 
   GET /api/places/nearby/?lat=&lng=&radius_km=&kind=pharmacy|lab&q=&limit=
   GET /api/places/city/?name=Chennai&radius_km=&kind=&q=&limit=
+  GET /api/places/search/?q=pqr&kind=&limit=     by name only, no location needed (2026-12-04)
   POST /api/places/<place_id>/read-website/      "Read their website" (phase C, place_sites.py)
 """
 
@@ -40,6 +41,10 @@ class NearbyPlacesQuery(_Filters):
     radius_km = serializers.FloatField(min_value=0.5, max_value=20, default=5)
 
 
+class NamePlacesQuery(_Filters):
+    q = serializers.CharField(min_length=2, max_length=80)
+
+
 class CityPlacesQuery(_Filters):
     name = serializers.CharField(min_length=2, max_length=80)
     radius_km = serializers.FloatField(min_value=1, max_value=20, default=6)
@@ -47,6 +52,43 @@ class CityPlacesQuery(_Filters):
 
 def _km(d) -> float:
     return round(d.km, 2)
+
+
+def _business_row(b, d=None) -> dict:
+    pinned = b.location is not None
+    return {"key": f"mc-{b.id}", "source": "mediconnect", "kind": b.kind, "name": b.name,
+            "address": b.address, "city": b.city, "latitude": b.location.y if pinned else None,
+            "longitude": b.location.x if pinned else None, "location_verified": b.location_verified if pinned else False,
+            "distance_km": _km(d) if d is not None else None, "phone": b.phone, "website": "", "opening_hours": "",
+            "approved": b.is_approved, "can_order": b.is_approved}
+
+
+def _osm_row(m, d=None) -> dict:
+    return {"key": f"osm-{m.id}", "place_id": m.id, "source": "openstreetmap", "kind": m.kind, "name": m.name,
+            "address": m.address, "city": m.city, "latitude": m.location.y, "longitude": m.location.x,
+            # A community map pin, not checked by MediConnect or the business (like hospitals from OpenStreetMap).
+            "location_verified": False, "distance_km": _km(d) if d is not None else None,
+            "phone": m.phone, "website": m.website, "opening_hours": m.opening_hours,
+            "approved": False, "can_order": False,
+            "site": site_data(getattr(m, "site", None))}  # what its own website says, once read (phase C)
+
+
+def places_by_name(p: dict) -> dict:
+    """
+    By name only, no location (owner report 2026-12-04: searching "PQR" showed nothing): every signed-up business
+    with that name, pinned or not, and the OpenStreetMap places already loaded. No new map squares are loaded:
+    without a place there's no square to load.
+    """
+    kinds = [p["kind"]] if p.get("kind") else list(KINDS)
+    named = Q(name__icontains=p["q"].strip())
+    businesses = list(Provider.objects.filter(named, kind__in=kinds).order_by("name")[:50])
+    osm = list(MapPlace.objects.filter(named, kind__in=kinds).select_related("site").order_by("name")[:200])
+    rows = [_business_row(b) for b in businesses]
+    rows += [_osm_row(m) for m in osm
+             if not any(b.kind == m.kind and same_place(b.name, b.location, m.name, m.location) for b in businesses)]
+    rows.sort(key=lambda r: (r["source"] != "mediconnect", r["name"].lower()))  # MediConnect ones first
+    rows = rows[: p["limit"]]
+    return {"center": None, "radius_km": None, "count": len(rows), "loading_more": False, "results": rows}
 
 
 def places_near(lat: float, lng: float, p: dict, city: str = "") -> dict:
@@ -62,40 +104,18 @@ def places_near(lat: float, lng: float, p: dict, city: str = "") -> dict:
     osm = list(MapPlace.objects.filter(named, kind__in=kinds, **near).select_related("site")
                .annotate(d=Distance("location", here)).order_by("d")[:400])
 
-    rows = []
-    for b in businesses:
-        rows.append({
-            "key": f"mc-{b.id}", "source": "mediconnect", "kind": b.kind, "name": b.name,
-            "address": b.address, "city": b.city, "latitude": b.location.y, "longitude": b.location.x,
-            "location_verified": b.location_verified, "distance_km": _km(b.d),
-            "phone": b.phone, "website": "", "opening_hours": "",
-            "approved": b.is_approved, "can_order": b.is_approved,
-        })
+    rows = [_business_row(b, b.d) for b in businesses]
     for m in osm:
         if any(b.kind == m.kind and same_place(b.name, b.location, m.name, m.location) for b in businesses):
             continue  # the same shop, signed up on MediConnect: shown once, as the business
-        rows.append({
-            "key": f"osm-{m.id}", "place_id": m.id, "source": "openstreetmap", "kind": m.kind, "name": m.name,
-            "address": m.address, "city": m.city, "latitude": m.location.y, "longitude": m.location.x,
-            # A community map pin, not checked by MediConnect or the business (like hospitals from OpenStreetMap).
-            "location_verified": False, "distance_km": _km(m.d),
-            "phone": m.phone, "website": m.website, "opening_hours": m.opening_hours,
-            "approved": False, "can_order": False,
-            "site": site_data(getattr(m, "site", None)),  # what its own website says, once read (phase C)
-        })
+        rows.append(_osm_row(m, m.d))
     # A signed-up business that hasn't placed its map pin can't be measured or drawn, but patients still find it
     # by its name, or by its city (owner request 2026-12-04: every pharmacy and lab visible when searched).
     rows.sort(key=lambda r: (r["distance_km"], r["name"]))
     rows = rows[: p["limit"]]  # the map's 50; the unpinned ones below come on top, so they're never cut off
     unpinned = Q(name__icontains=q) if q else (Q(city__icontains=city.strip()) if city.strip() else None)
     if unpinned is not None:
-        for b in Provider.objects.filter(unpinned, kind__in=kinds, location__isnull=True).order_by("name")[:20]:
-            rows.append({
-                "key": f"mc-{b.id}", "source": "mediconnect", "kind": b.kind, "name": b.name,
-                "address": b.address, "city": b.city, "latitude": None, "longitude": None,
-                "location_verified": False, "distance_km": None, "phone": b.phone, "website": "", "opening_hours": "",
-                "approved": b.is_approved, "can_order": b.is_approved,
-            })
+        rows += [_business_row(b) for b in Provider.objects.filter(unpinned, kind__in=kinds, location__isnull=True).order_by("name")[:20]]
 
     return {"center": {"lat": lat, "lng": lng}, "radius_km": p["radius_km"], "count": len(rows),
             "loading_more": loading, "results": rows}
@@ -109,6 +129,17 @@ class NearbyPlacesView(APIView):
         s.is_valid(raise_exception=True)
         p = s.validated_data
         return Response(places_near(p["lat"], p["lng"], p))
+
+
+class NamePlacesView(APIView):
+    """By name only: no location needed."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        s = NamePlacesQuery(data=request.query_params)
+        s.is_valid(raise_exception=True)
+        return Response(places_by_name(s.validated_data))
 
 
 class CityPlacesView(APIView):

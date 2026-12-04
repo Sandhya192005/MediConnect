@@ -53,12 +53,22 @@ test("a patient sees every pharmacy and lab near them, and which ones take order
   await expect(page.locator("path.leaflet-interactive").first()).toBeVisible(); // pins on the map
 
   await expect(page.getByRole("listitem", { name: nopin })).toHaveCount(0); // Near me alone can't measure it
-  await page.getByLabel("Name").fill("Nopin");
+  await page.getByLabel("Pharmacy or lab name").fill("Nopin");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   const found = page.getByRole("listitem", { name: nopin });
   await expect(found).toContainText("No map pin yet");
   await expect(found.getByRole("link", { name: "Call 044 3000" })).toBeVisible();
   await expect(found.getByRole("button", { name: "Show on map" })).toHaveCount(0);
-  await page.getByLabel("Name").fill("");
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
+
+  // By name alone, without Near me or a city (owner report 2026-12-04: "where is the search button?").
+  await page.goto("/patient/places");
+  await page.getByLabel("Pharmacy or lab name").fill("Nopin");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByRole("listitem", { name: nopin })).toContainText("No map pin yet");
+  await page.getByRole("button", { name: "Clear", exact: true }).click(); // a searched name also filters Near me
+  await page.getByLabel("Distance").selectOption("1");
+  await page.getByRole("button", { name: "Near me" }).click();
 
   // Labs only: the pharmacy goes, the lab stays.
   await page.getByRole("group", { name: "Kind" }).getByRole("button", { name: "Labs" }).click();
