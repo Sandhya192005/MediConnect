@@ -180,6 +180,10 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase D — Profit share (below)
 - [x] Phase E — Chatbot, README, full runs (below)
 
+#### Signed-up businesses without a map pin (2026-12-04)
+
+- Owner report: "PQR Pharmacy" (signed up, no map pin, not approved) didn't show for patients: the map search measures distance, so a business without a pin was never found. Now it is found when a patient searches its **name**, or its **city** ("No map pin yet", its phone; not on the map, no directions). Near me alone still can't place it. These rows come after the 50 nearest map places, never cut off by that limit (`providers/patient_places.py`). Tests: `providers/test_patient_places.py`, e2e `places.spec.ts`.
+
 #### Phase E: wrap-up (2026-12-04)
 
 - Chatbot guides cover Pharmacies & Labs, Read their website and the profit share (added in phases B-D).

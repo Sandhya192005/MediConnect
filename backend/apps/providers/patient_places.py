@@ -49,7 +49,7 @@ def _km(d) -> float:
     return round(d.km, 2)
 
 
-def places_near(lat: float, lng: float, p: dict) -> dict:
+def places_near(lat: float, lng: float, p: dict, city: str = "") -> dict:
     here = Point(lng, lat, srid=4326)
     near = {"location__distance_lte": (here, D(km=p["radius_km"]))}
     kinds = [p["kind"]] if p.get("kind") else list(KINDS)
@@ -83,8 +83,20 @@ def places_near(lat: float, lng: float, p: dict) -> dict:
             "approved": False, "can_order": False,
             "site": site_data(getattr(m, "site", None)),  # what its own website says, once read (phase C)
         })
+    # A signed-up business that hasn't placed its map pin can't be measured or drawn, but patients still find it
+    # by its name, or by its city (owner request 2026-12-04: every pharmacy and lab visible when searched).
     rows.sort(key=lambda r: (r["distance_km"], r["name"]))
-    rows = rows[: p["limit"]]
+    rows = rows[: p["limit"]]  # the map's 50; the unpinned ones below come on top, so they're never cut off
+    unpinned = Q(name__icontains=q) if q else (Q(city__icontains=city.strip()) if city.strip() else None)
+    if unpinned is not None:
+        for b in Provider.objects.filter(unpinned, kind__in=kinds, location__isnull=True).order_by("name")[:20]:
+            rows.append({
+                "key": f"mc-{b.id}", "source": "mediconnect", "kind": b.kind, "name": b.name,
+                "address": b.address, "city": b.city, "latitude": None, "longitude": None,
+                "location_verified": False, "distance_km": None, "phone": b.phone, "website": "", "opening_hours": "",
+                "approved": b.is_approved, "can_order": b.is_approved,
+            })
+
     return {"center": {"lat": lat, "lng": lng}, "radius_km": p["radius_km"], "count": len(rows),
             "loading_more": loading, "results": rows}
 
@@ -116,7 +128,7 @@ class CityPlacesView(APIView):
             return Response({"detail": "Map search is busy. Please try again in a minute."}, status=503)
         if not place:
             return Response({"detail": f"We couldn't find a place called “{p['name']}”. Check the spelling."}, status=404)
-        data = places_near(place["lat"], place["lng"], p)
+        data = places_near(place["lat"], place["lng"], p, city=p["name"])
         data["place"] = place
         return Response(data)
 

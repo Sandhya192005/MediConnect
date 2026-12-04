@@ -29,10 +29,11 @@ type Place = {
   name: string;
   address: string;
   city: string;
-  latitude: number;
-  longitude: number;
+  /** Null: a signed-up business that hasn't placed its map pin (found by name or city, 2026-12-04). */
+  latitude: number | null;
+  longitude: number | null;
   location_verified: boolean;
-  distance_km: number;
+  distance_km: number | null;
   phone: string;
   website: string;
   opening_hours: string;
@@ -190,7 +191,7 @@ export default function PlacesMapPage() {
                           <div className="min-w-0 flex-1">
                             <p className="font-[650] text-[#00295c]">{p.name}</p>
                             <p className="text-xs text-slate-500">
-                              {p.kind === "lab" ? "Lab" : "Pharmacy"} · {p.distance_km} km away{(p.address || p.city) && ` · ${[p.address, p.city].filter(Boolean).join(", ")}`}
+                              {p.kind === "lab" ? "Lab" : "Pharmacy"} · {p.distance_km === null ? "No map pin yet" : `${p.distance_km} km away`}{(p.address || p.city) && ` · ${[p.address, p.city].filter(Boolean).join(", ")}`}
                             </p>
                             {p.opening_hours && <p className="text-xs text-slate-500">Hours: {p.opening_hours}</p>}
                             <SiteDetails p={p} onAsked={() => { polls.current = 0; load(true); }} />
@@ -208,8 +209,12 @@ export default function PlacesMapPage() {
                             <a href={`tel:${phone.replace(/\s+/g, "")}`} className="btn-outline px-3 py-1.5 text-xs">Call {phone}</a>
                           ) : !p.can_order && <span className="px-1 py-1.5 text-xs text-slate-400">No phone listed: visit, or look them up</span>}
                           {p.website && <a href={p.website} target="_blank" rel="noopener noreferrer" className="btn-ghost px-3 py-1.5 text-xs">Website ↗</a>}
-                          <a href={directionsUrl(p.name, p)} target="_blank" rel="noopener noreferrer" className="btn-ghost px-3 py-1.5 text-xs">Get directions ↗</a>
-                          <button onClick={() => setSelected(i + 1)} className="btn-ghost px-3 py-1.5 text-xs">Show on map</button>
+                          {p.latitude !== null && p.longitude !== null && (
+                            <>
+                              <a href={directionsUrl(p.name, p)} target="_blank" rel="noopener noreferrer" className="btn-ghost px-3 py-1.5 text-xs">Get directions ↗</a>
+                              <button onClick={() => setSelected(i + 1)} className="btn-ghost px-3 py-1.5 text-xs">Show on map</button>
+                            </>
+                          )}
                         </div>
                       </li>
                     );
