@@ -154,7 +154,7 @@ export default function PlacesMapPage() {
       <div className="mt-6 space-y-6">
         <div className="dash-card space-y-4 p-5">
         <form onSubmit={searchName} role="search" aria-label="Search by name" className="flex flex-col gap-2 sm:flex-row">
-          <input className="input flex-1 rounded-xl py-2.5" placeholder="Search a pharmacy or lab by name (e.g. PQR Pharmacy)" aria-label="Pharmacy or lab name"
+          <input className="input flex-1 rounded-xl py-2.5" placeholder="Search a pharmacy or lab by name" aria-label="Pharmacy or lab name"
                  value={q} onChange={(e) => setQ(e.target.value)} />
           <button className="btn-solid rounded-xl px-5 py-2.5"><Icon name="search" className="h-4 w-4" /> Search</button>
           {sq && <button type="button" onClick={clearName} className="btn-ghost px-4 py-2.5 text-sm">Clear</button>}
