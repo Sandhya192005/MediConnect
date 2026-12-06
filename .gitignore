@@ -19,3 +19,8 @@ CLAUDE.local.md
 
 # Demo logins written by manage.py demo_setup (contains the demo password)
 backend/.demo-logins.json
+
+# AI assistant config (local only)
+CLAUDE.md
+.claude/
+.taste-skill/
