@@ -188,3 +188,20 @@ def test_the_patients_prescriptions_page_lists_what_pharmacies_see(world):
     body = {"items": [{"medicine": w["azi"].id, "quantity": 1}], "method": "cash", "patient_id": w["pid"],
             "prescription": w["own"].id}
     assert "prescription" in w["c"].post("/api/pharmacy/sales/", body, format="json").json()
+
+
+@pytest.mark.django_db
+def test_patients_cannot_add_prescriptions_themselves(world):
+    """Owner rule 2026-12-07: only doctors add prescriptions; other record types are fine."""
+    me = client_for(world["patient"])
+    up = lambda kind: me.post("/api/records/", {"title": "Mine", "record_type": kind, "file": SimpleUploadedFile("a.pdf", PDF)},  # noqa: E731
+                              format="multipart")
+    r = up("prescription")
+    assert r.status_code == 400 and "added by your doctor" in str(r.json())
+    assert up("lab_report").status_code == 201
+    # Nor turn another file into one; an old one of their own keeps its type when edited.
+    scan = world["scan"]
+    MedicalRecord.objects.filter(pk=scan.pk).update(uploaded_by=world["patient"])
+    assert me.patch(f"/api/records/{scan.id}/", {"record_type": "prescription"}, format="json").status_code == 400
+    assert me.patch(f"/api/records/{world['own'].id}/", {"record_type": "prescription", "title": "Renamed"},
+                    format="json").status_code == 200

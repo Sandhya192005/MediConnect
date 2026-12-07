@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { API, e2e, login, patientToken } from "./helpers";
+import { API, e2e, login, patientToken, tokenFor } from "./helpers";
 
 /**
- * Prescription fill (owner request 2026-11-30, lab & pharmacy Step 8). The E2E patient uploads a prescription; a
+ * Prescription fill (owner request 2026-11-30, lab & pharmacy Step 8). The E2E doctor adds a prescription (only
+ * doctors may, 2026-12-07); a
  * fresh pharmacy finds it by patient ID (and nothing else), fills it at the counter (the Rx medicine needs no note
  * when the prescription is linked), and the prescription shows "Filled here". The patient sees the pharmacy's look
  * under "Pharmacies" in their access history. `e2e_cleanup` removes the pharmacy.
@@ -13,11 +14,11 @@ const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(
 test("a pharmacy fills a patient's prescription by patient ID", async ({ page, request }) => {
   test.setTimeout(150_000);
   const stamp = Date.now();
-  // The patient's prescription.
+  // The doctor adds the patient's prescription (Patient Prescription & Tests).
   const title = `Dr. Asha – antibiotics ${stamp}`;
-  const up = await request.post(`${API}/api/records/`, {
-    headers: { Authorization: `Bearer ${await patientToken(request)}` },
-    multipart: { title, record_type: "prescription", file: { name: "rx.pdf", mimeType: "application/pdf", buffer: PDF } },
+  const up = await request.post(`${API}/api/records/prescriptions/`, {
+    headers: { Authorization: `Bearer ${await tokenFor(request, e2e().doctor.email)}` },
+    multipart: { title, patient_id: e2e().patient.patient_id, file: { name: "rx.pdf", mimeType: "application/pdf", buffer: PDF } },
   });
   expect(up.status()).toBe(201);
 

@@ -47,6 +47,15 @@ class MedicalRecordSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Give the record a title.")
         return value
 
+    def validate_record_type(self, value):
+        # Owner rule 2026-12-07: only doctors add prescriptions (Patient Prescription & Tests). A patient can't
+        # upload one or turn another file into one; prescriptions they uploaded before stay as they are.
+        request = self.context.get("request")
+        unchanged = self.instance is not None and self.instance.record_type == value
+        if value == MedicalRecord.Type.PRESCRIPTION and request and request.user.role == "patient" and not unchanged:
+            raise serializers.ValidationError("Prescriptions are added by your doctor. Choose another type.")
+        return value
+
     def validate_record_date(self, value):
         if value and value > timezone.localdate():
             raise serializers.ValidationError("The date can't be in the future.")

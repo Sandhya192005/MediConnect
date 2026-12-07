@@ -9,7 +9,10 @@ import RecordUploadForm from "@/components/RecordUploadForm";
 import RoleGuard from "@/components/RoleGuard";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { timeAgo, type MedicalRecord, type RecordAccess } from "@/lib/types";
+import { RECORD_TYPES, timeAgo, type MedicalRecord, type RecordAccess } from "@/lib/types";
+
+// Only doctors add prescriptions (owner rule 2026-12-07): they reach the patient's Prescriptions page and pharmacies.
+const PATIENT_TYPES = RECORD_TYPES.filter((t) => t.value !== "prescription");
 
 export default function PatientRecordsPage() {
   const [records, setRecords] = useState<MedicalRecord[] | null>(null);
@@ -82,7 +85,7 @@ export default function PatientRecordsPage() {
         {/* On phones the ID and upload form come first; on wide screens they sit on the right. */}
         <div className="order-first space-y-6 lg:order-none">
           <PatientIdCard />
-          <RecordUploadForm onUploaded={load} />
+          <RecordUploadForm onUploaded={load} types={PATIENT_TYPES} />
         </div>
       </div>
     </RoleGuard>
