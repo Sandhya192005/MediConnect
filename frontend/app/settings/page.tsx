@@ -9,7 +9,6 @@ import { Row, Section } from "@/components/PatientProfile";
 import RoleGuard from "@/components/RoleGuard";
 import { api, errorMessage, type User } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import ProfilePhotoCard from "@/components/ProfilePhotoCard";
 
 /**
  * Account Settings, the same for every role (owner decision 2026-11-30, "one place for each fact"):
@@ -57,7 +56,6 @@ function AccountSettings() {
           How you sign in to MediConnect.{link && ` Your details are on ${link.profile}.`}
         </p>
       </div>
-      {!link && <ProfilePhotoCard />}{/* the platform admin has no profile page: their photo is here */}
 
       <section aria-label="Account" className="dash-card flex flex-wrap items-center gap-4 p-5">
         <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#00295c] text-white">

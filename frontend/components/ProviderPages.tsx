@@ -25,7 +25,6 @@ import { LabDashboardBlocks } from "./LabBills";
 import { PharmacyDashboardBlocks } from "./Pharmacy";
 import PageHeader from "./PageHeader";
 import RoleGuard from "./RoleGuard";
-import ProfilePhotoCard from "./ProfilePhotoCard";
 
 /**
  * Lab and pharmacy accounts (owner request 2026-11-30, Step 1): dashboard, connection with MediConnect,
@@ -289,7 +288,6 @@ function ProfileView({ kind, p, flash, onEdit }: { kind: ProviderKind; p: Provid
         <h1 className="page-title">{cap(w.one)} Profile</h1>
         <p className="page-subtitle text-sm">What patients see about your {w.one} on MediConnect.</p>
       </div>
-      <ProfilePhotoCard />
       {flash && <p role="status" className="rounded-xl bg-green-50 px-4 py-2 text-sm text-green-800">{flash}</p>}
 
       {/* ---- Header card ---- */}
