@@ -28,7 +28,7 @@ test("a doctor uploads a photo; patients see it and the doctor sees the patient'
   // The doctor uploads a photo on My Profile.
   await login(page, d.doctor.email);
   await page.goto("/doctor/profile");
-  const card = page.getByRole("region", { name: "Profile photo" });
+  const card = page.getByRole("region", { name: "Your photo" });
   await expect(card.getByTestId("avatar-photo")).toHaveCount(0);
 
   // Not a picture: refused with a plain message.
@@ -70,7 +70,7 @@ test("removing the photo brings the initials back", async ({ page, request }) =>
   });
   await login(page, d.doctor.email);
   await page.goto("/doctor/profile");
-  const card = page.getByRole("region", { name: "Profile photo" });
+  const card = page.getByRole("region", { name: "Your photo" });
   await expect(card.getByTestId("avatar-photo")).toBeVisible();
   page.once("dialog", (dialog) => dialog.accept());
   await card.getByRole("button", { name: "Remove" }).click();

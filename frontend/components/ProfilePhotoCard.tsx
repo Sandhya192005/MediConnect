@@ -69,7 +69,7 @@ export default function ProfilePhotoCard() {
   }
 
   return (
-    <section aria-label={business ? "Logo" : "Profile photo"} className="dash-card flex flex-wrap items-center gap-5 p-5">
+    <section aria-label={business ? "Your logo" : "Your photo"} className="dash-card flex flex-wrap items-center gap-5 p-5">
       <Avatar name={name} size="xl" src={user.photo_version ? own : null} />
       <div className="min-w-0 flex-1">
         <h2 className="font-[650] text-[#00295c]">{business ? "Logo" : "Profile photo"}</h2>
