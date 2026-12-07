@@ -154,3 +154,20 @@ def test_a_place_page_like_a_hospitals(world):
     for bad in ("mc-999999", "osm-999999", "x-1", "mc-abc"):
         assert c.get(f"/api/places/item/{bad}/").status_code == 404
 
+
+
+@pytest.mark.django_db
+def test_a_signed_up_business_shows_its_logo(world):
+    from io import BytesIO
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from PIL import Image
+
+    from apps.accounts.photos import save_photo
+
+    raw = BytesIO()
+    Image.new("RGB", (50, 50), (0, 90, 160)).save(raw, "PNG")
+    save_photo(world["lab"].accounts.get().user, SimpleUploadedFile("logo.png", raw.getvalue()))
+    rows = {r["name"]: r for r in world["c"].get("/api/places/nearby/", {**HERE, "radius_km": 5}).json()["results"]}
+    assert rows["City Diagnostics"]["logo_url"].startswith("/api/photos/")
+    assert rows["Quiet Pharmacy"]["logo_url"] is None and rows["Lake Medicals"]["logo_url"] is None  # no logo / map place

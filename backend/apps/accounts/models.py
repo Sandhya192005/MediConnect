@@ -3,6 +3,8 @@ import secrets
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import IntegrityError, models, transaction
 
+from apps.records.storage import private_storage
+
 
 class UserManager(BaseUserManager):
     """Users log in with email instead of a username."""
@@ -179,3 +181,33 @@ class PatientProfile(models.Model):
                 if existing:
                     return existing
         raise RuntimeError("Could not generate a unique patient ID")
+
+
+def photo_upload_to(instance, filename):
+    """A random name in the user's folder: always a JPEG we made ourselves (photos.process_photo)."""
+    import uuid
+
+    return f"photos/{instance.user_id}/{uuid.uuid4().hex}.jpg"
+
+
+class ProfilePhoto(models.Model):
+    """
+    The account's profile photo (owner request 2026-12-07): a person's photo, or a hospital's, lab's or pharmacy's
+    logo. Stored privately (records.storage), already checked, square-cropped, 400×400 and without hidden data
+    (EXIF: phone photos can hold the GPS spot where they were taken). Who may see it: accounts/photos.py.
+    """
+
+    user = models.OneToOneField("accounts.User", on_delete=models.CASCADE, related_name="profile_photo")
+    file = models.FileField(upload_to=photo_upload_to, storage=private_storage, max_length=255)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "profile_photo"
+
+    def __str__(self):
+        return f"Photo of {self.user}"
+
+    @property
+    def version(self) -> int:
+        """Changes with every new photo, so browsers can keep a photo cached and still see a new one at once."""
+        return int(self.updated_at.timestamp())

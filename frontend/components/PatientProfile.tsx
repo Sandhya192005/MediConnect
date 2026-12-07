@@ -7,6 +7,7 @@ import { bloodGroupLabel, bmiBand, CONDITIONS, fmtDate, type PatientDetails } fr
 import HealthDetailsForm from "./HealthDetailsForm";
 import Icon from "./Icons";
 import RoleGuard from "./RoleGuard";
+import ProfilePhotoCard from "./ProfilePhotoCard";
 
 const label = "block text-sm font-medium text-slate-700";
 
@@ -46,6 +47,7 @@ export default function PatientProfilePage() {
             {mode === "edit" ? "Change your details, then save." : "Your details and health details. Doctors see the health details when they open your records."}
           </p>
         </div>
+        <div className="mb-6"><ProfilePhotoCard /></div>
         {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
         {mode === "view" ? (
           <ProfileView details={details} flash={flash} onEdit={() => { setFlash(""); setMode("edit"); }} />

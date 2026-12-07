@@ -13,6 +13,7 @@ import RecordUploadForm from "@/components/RecordUploadForm";
 import RoleGuard from "@/components/RoleGuard";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { fmtDate, fmtDateTime, VISIT_STATUS, type HospitalPatientPage, type PatientDetails } from "@/lib/types";
+import PatientPhoto from "@/components/PatientPhoto";
 
 /**
  * One patient in the hospital's Patient Management (owner request 2026-11-21): their details (both the
@@ -78,7 +79,7 @@ export default function HospitalPatientPageView() {
         <div className="space-y-6">
           {/* ---- Who ---- */}
           <section aria-label="Patient" className="dash-card flex flex-wrap items-center gap-4 p-5">
-            <IconTile icon="user" tone="teal" />
+            <PatientPhoto patientId={p.patient_id} name={p.name} />
             <div className="min-w-0 flex-1">
               <h1 className="text-xl font-bold text-[#00295c]">{p.name}</h1>
               <p className="text-sm text-slate-500">

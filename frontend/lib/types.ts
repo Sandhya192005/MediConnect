@@ -15,6 +15,8 @@ export type Hospital = {
   departments: Department[];
   source: "manual" | "scraped";
   is_approved: boolean;
+  /** The hospital account's logo (profile photos, 2026-12-07); null without one. */
+  logo_url?: string | null;
 };
 
 export type NearbyHospital = Hospital & {
@@ -182,6 +184,8 @@ export type Doctor = {
   slot_minutes: number;
   is_bookable: boolean;
   availability: Availability[];
+  /** The doctor's profile photo (2026-12-07); null = initials. */
+  photo_url: string | null;
 };
 
 export type Slot = { start: string; end: string; available: boolean };
@@ -193,6 +197,7 @@ export type Appointment = {
   id: number;
   doctor: number;
   doctor_name: string;
+  doctor_photo_url: string | null;
   specialization: string;
   hospital_name: string | null;
   /** Where to go: the hospital's address and map pin. */

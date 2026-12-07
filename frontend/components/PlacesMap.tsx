@@ -10,6 +10,7 @@ import { EmptyState, IconTile, Panel, SkeletonRows } from "./DashboardShell";
 import Icon from "./Icons";
 import PageHeader from "./PageHeader";
 import RoleGuard from "./RoleGuard";
+import { Logo } from "./PageHeader";
 
 const HospitalMap = dynamic(() => import("./HospitalMap"), {
   ssr: false,
@@ -39,6 +40,8 @@ export type Place = {
   opening_hours: string;
   approved: boolean;
   can_order: boolean;
+  /** The business's own logo (2026-12-07); null for map places and businesses without one. */
+  logo_url?: string | null;
   /** From OpenStreetMap: its id, to ask for a website read (phase C). */
   place_id?: number;
   /** What its own website says (phase C): null until someone asks. */
@@ -243,7 +246,11 @@ export default function PlacesMapPage() {
                     return (
                       <li key={p.key} aria-label={p.name} className={`rounded-xl border p-4 ${selected === i + 1 ? "border-amber-400 bg-amber-50/40" : "border-slate-100"}`}>
                         <div className="flex flex-wrap items-start gap-3">
-                          <IconTile icon={p.kind === "lab" ? "flask" : "pill"} size="sm" />
+                          {p.logo_url ? (
+                            <span className="h-9 w-9 shrink-0 overflow-hidden rounded-xl border border-slate-100"><Logo src={p.logo_url} /></span>
+                          ) : (
+                            <IconTile icon={p.kind === "lab" ? "flask" : "pill"} size="sm" />
+                          )}
                           <div className="min-w-0 flex-1">
                             {/* Opens its own page, like a hospital's (2026-12-04). */}
                             <Link href={`/patient/places/${p.key}`} className="font-[650] text-[#00295c] hover:underline">{p.name}</Link>

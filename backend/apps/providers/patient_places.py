@@ -23,6 +23,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.photos import provider_logo_url
+
 from .models import MapPlace, Provider
 from .place_sites import request_read, site_data
 from .places import ensure_place_tiles, same_place
@@ -61,7 +63,8 @@ def _business_row(b, d=None) -> dict:
             "address": b.address, "city": b.city, "latitude": b.location.y if pinned else None,
             "longitude": b.location.x if pinned else None, "location_verified": b.location_verified if pinned else False,
             "distance_km": _km(d) if d is not None else None, "phone": b.phone, "website": "", "opening_hours": "",
-            "approved": b.is_approved, "can_order": b.is_approved}
+            "approved": b.is_approved, "can_order": b.is_approved,
+            "logo_url": provider_logo_url(b)}  # the business's logo (profile photos, 2026-12-07)
 
 
 def _osm_row(m, d=None) -> dict:
@@ -70,7 +73,7 @@ def _osm_row(m, d=None) -> dict:
             # A community map pin, not checked by MediConnect or the business (like hospitals from OpenStreetMap).
             "location_verified": False, "distance_km": _km(d) if d is not None else None,
             "phone": m.phone, "website": m.website, "opening_hours": m.opening_hours,
-            "approved": False, "can_order": False,
+            "approved": False, "can_order": False, "logo_url": None,
             "site": site_data(getattr(m, "site", None))}  # what its own website says, once read (phase C)
 
 

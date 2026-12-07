@@ -81,7 +81,7 @@ export default function DoctorDetailPage() {
           <div className="card overflow-hidden">
             <div className="bg-brand-gradient h-20" />
             <div className="px-5 pb-5">
-              <div className="-mt-8 w-fit rounded-full border-4 border-white"><Avatar name={doctor.name} size="lg" /></div>
+              <div className="-mt-8 w-fit rounded-full border-4 border-white"><Avatar name={doctor.name} size="lg" src={doctor.photo_url} /></div>
               <h1 className="mt-3 text-xl font-bold text-navy-800">Dr. {doctor.name}</h1>
               <p className="font-medium text-teal-700">{doctor.specialization}</p>
               {doctor.qualification && <p className="mt-0.5 text-sm text-slate-500">{doctor.qualification}</p>}

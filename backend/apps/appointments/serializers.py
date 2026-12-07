@@ -25,6 +25,7 @@ class AppointmentSerializer(serializers.ModelSerializer):
     doctor_name = serializers.SerializerMethodField()
     specialization = serializers.CharField(source="doctor.specialization", read_only=True)
     hospital_name = serializers.CharField(source="doctor.hospital.name", read_only=True, default=None)
+    doctor_photo_url = serializers.SerializerMethodField()  # the doctor's profile photo (2026-12-07)
     # Where to go (owner request 2026-11-18): directions and a small map on the patient's appointments.
     hospital = serializers.SerializerMethodField()
     patient_name = serializers.SerializerMethodField()
@@ -42,7 +43,7 @@ class AppointmentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Appointment
         fields = [
-            "id", "doctor", "doctor_name", "specialization", "hospital_name", "hospital",
+            "id", "doctor", "doctor_name", "doctor_photo_url", "specialization", "hospital_name", "hospital",
             "patient_name", "patient_email", "patient_id", "start", "end", "status", "reason",
             "cancelled_by", "cancel_reason", "awaiting_hospital", "created_at",
             "queue_status", "token", "checked_in_at", "consultation_started_at", "people_ahead",
@@ -57,6 +58,11 @@ class AppointmentSerializer(serializers.ModelSerializer):
     def get_hospital(self, obj):
         """The hospital's place: id, address, city, phone and its map pin (None if it has none yet)."""
         return hospital_place(obj.doctor.hospital)
+
+    def get_doctor_photo_url(self, obj):
+        from apps.accounts.photos import public_photo_url
+
+        return public_photo_url(obj.doctor.user)
 
     def get_doctor_name(self, obj):
         return str(obj.doctor)

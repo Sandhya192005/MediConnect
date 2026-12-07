@@ -27,15 +27,21 @@ class DoctorSerializer(serializers.ModelSerializer):
     hospital = serializers.PrimaryKeyRelatedField(queryset=Hospital.objects.filter(is_approved=True), allow_null=True)
     department = serializers.PrimaryKeyRelatedField(queryset=Department.objects.all(), allow_null=True)
     availability = AvailabilitySerializer(many=True, read_only=True)
+    photo_url = serializers.SerializerMethodField()  # the doctor's profile photo, for patients (2026-12-07)
 
     class Meta:
         model = DoctorProfile
         fields = [
             "id", "name", "email", "hospital", "hospital_name", "hospital_city",
             "department", "department_name", "specialization", "qualification",
-            "experience_years", "fee", "bio", "slot_minutes", "is_bookable", "availability",
+            "experience_years", "fee", "bio", "slot_minutes", "is_bookable", "availability", "photo_url",
         ]
         read_only_fields = ["is_bookable"]
 
     def get_name(self, obj):
         return obj.user.get_full_name() or obj.user.email
+
+    def get_photo_url(self, obj):
+        from apps.accounts.photos import public_photo_url
+
+        return public_photo_url(obj.user)

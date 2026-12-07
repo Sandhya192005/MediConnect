@@ -17,6 +17,7 @@ import { useAuth } from "@/lib/auth";
 import { NOTIFICATION_EVENT } from "@/lib/notifications";
 import { timeAgo, type Doctor, type HospitalDetail, type ScrapeJob } from "@/lib/types";
 import { useScrapeJob } from "@/lib/useScrapeJob";
+import { Logo } from "@/components/PageHeader";
 
 // Shown next to a website we found ourselves, so patients know it isn't confirmed by the hospital.
 const WEBSITE_SOURCE: Record<string, string> = {
@@ -109,8 +110,8 @@ export default function HospitalDetailPage() {
           <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/10" />
         </div>
         <div className="px-5 pb-5 sm:px-6">
-          <span className="relative z-10 -mt-8 flex h-16 w-16 items-center justify-center rounded-2xl border-4 border-white bg-white text-teal-700 shadow-md">
-            <Icon name="hospital" className="h-8 w-8" />
+          <span className="relative z-10 -mt-8 flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white text-teal-700 shadow-md">
+            {hospital.logo_url ? <Logo src={hospital.logo_url} /> : <Icon name="hospital" className="h-8 w-8" />}
           </span>
           <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">

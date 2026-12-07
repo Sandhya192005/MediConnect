@@ -90,7 +90,7 @@ export default function AppointmentList({ viewer, extraQuery = "" }: { viewer: V
                   <span className="text-[10px] text-teal-700">{d.toLocaleDateString(undefined, { weekday: "short" })}</span>
                 </div>
                 <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <Avatar name={who} />
+                  <Avatar name={who} src={viewer === "patient" ? a.doctor_photo_url : null} />
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-2 font-semibold text-navy-800">
                       {who} <StatusBadge status={a.status} awaiting={a.awaiting_hospital} awaitingDoctor={a.awaiting_doctor} />

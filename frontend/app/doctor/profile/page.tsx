@@ -8,6 +8,7 @@ import RoleGuard from "@/components/RoleGuard";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { Department, Doctor, Hospital } from "@/lib/types";
+import ProfilePhotoCard from "@/components/ProfilePhotoCard";
 
 /**
  * The doctor's "My Profile" (owner requests 2026-11-21 and 2026-11-30): everything about the doctor in one place,
@@ -36,6 +37,7 @@ export default function DoctorProfilePage() {
         <h1 className="page-title">My Profile</h1>
         <p className="page-subtitle text-sm">{editing ? "Change your details, then save." : "What patients see on your page."}</p>
       </div>
+      <div className="mb-6"><ProfilePhotoCard /></div>
       {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
       {!doctor ? (
         !error && <div className="dash-card h-64 animate-pulse bg-slate-100/60" />

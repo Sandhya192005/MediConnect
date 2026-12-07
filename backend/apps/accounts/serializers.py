@@ -18,11 +18,15 @@ class UserSerializer(serializers.ModelSerializer):
     is_platform_admin = serializers.BooleanField(source="is_superuser", read_only=True)
     # Lab and pharmacy accounts (2026-11-30): their business ({id, kind, name, is_approved} or null).
     provider = serializers.SerializerMethodField()
+    # Profile photo (2026-12-07): its version (null = no photo; the page fetches /api/auth/me/photo/), and the plain
+    # image link patients see for a doctor or a business (null for patients and the platform admin).
+    photo_version = serializers.SerializerMethodField()
+    photo_url = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = ["id", "email", "first_name", "last_name", "phone", "role", "patient_id",
-                  "admin_hospital", "is_platform_admin", "provider"]
+                  "admin_hospital", "is_platform_admin", "provider", "photo_version", "photo_url"]
         read_only_fields = ["id", "role"]
 
     # Hospital, lab and pharmacy accounts (owner decision 2026-11-30, "one place for each fact"): the business IS the
@@ -38,6 +42,17 @@ class UserSerializer(serializers.ModelSerializer):
             if changed:
                 raise serializers.ValidationError({"detail": f"Change your name and phone on {page}."})
         return attrs
+
+    def get_photo_version(self, user):
+        from .photos import photo_of
+
+        photo = photo_of(user)
+        return photo.version if photo else None
+
+    def get_photo_url(self, user):
+        from .photos import public_photo_url
+
+        return public_photo_url(user)
 
     def get_provider(self, user):
         from .permissions import account_provider

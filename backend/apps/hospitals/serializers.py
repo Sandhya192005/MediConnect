@@ -29,7 +29,10 @@ class HospitalSerializer(serializers.ModelSerializer):
         read_only_fields = ["source"]
 
     def to_representation(self, instance):
+        from apps.accounts.photos import hospital_logo_url
+
         data = super().to_representation(instance)
+        data["logo_url"] = hospital_logo_url(instance)  # the hospital account's logo (2026-12-07), or None
         data["latitude"] = instance.location.y if instance.location else None
         data["longitude"] = instance.location.x if instance.location else None
         return data

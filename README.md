@@ -180,6 +180,15 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase D — Profit share (below)
 - [x] Phase E — Chatbot, README, full runs (below)
 
+#### Profile photos for every role (2026-12-07)
+
+- Owner request: every role can add a photo (hospitals, labs and pharmacies: their logo). Upload, change or remove it on **My Profile** (hospital / lab / pharmacy: their Profile page; the platform admin: **Settings**). It shows in the top bar at once.
+- Backend (`apps/accounts/photos.py`, table `profile_photo`): the upload is never stored as sent. Pillow (new dependency, `Pillow==11.0.0`) opens it, refuses anything that isn't a real JPG/PNG/WEBP up to 5 MB (and "decompression bombs" over 40 million pixels), turns phone photos upright, crops the middle square, shrinks it to 400×400 and saves a **new JPEG**, so hidden data such as the GPS spot where a phone photo was taken is gone. Files live in the private storage; replacing, removing or deleting the account deletes the old file.
+- Who sees it (owner decisions): a doctor's photo and a business's logo are public (`GET /api/photos/<user_id>/<version>/`, cached for a year because a new photo gets a new link) and appear on Book Appointment, doctor and hospital pages, the patient's appointments, and Pharmacies & Labs. A patient's photo is only for the patient and the doctors / hospital accounts who look them up by patient ID (`GET /api/records/patients/<id>/photo/`, same speed limit as the lookup); never other patients, labs or pharmacies. The platform admin's photo is only theirs.
+- API: `GET/POST/DELETE /api/auth/me/photo/`; `/api/auth/me/` gives `photo_version` and `photo_url`; doctors carry `photo_url`, hospitals and partner search results `logo_url`, appointments `doctor_photo_url`, pharmacy/lab places `logo_url`.
+- `backend/requirements.txt` now also pins the packages our packages need (kombu, httpx, pydantic, …): a rebuild had pulled kombu 5.7.0, which refuses redis 5.2.1, and Celery stopped sending tasks.
+- Tests: `accounts/test_photos.py` (hidden GPS removed, formats, refusals, replace/remove, public vs private, care team), `providers/test_patient_places.py` (logo), e2e `photos.spec.ts`.
+
 #### Documents with a connection request (2026-12-04)
 
 - Owner request: a hospital, pharmacy or lab sends its licence and registrations with its connection request, and the platform admin checks them before approving. New app `apps/verification`: `BusinessDocument` (table `business_document`, one file per document type per business, in the private storage like medical records; opened only through `GET /api/business-documents/<id>/file/` by the business's own account or the platform admin; never patients).

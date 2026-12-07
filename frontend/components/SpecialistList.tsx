@@ -57,7 +57,7 @@ export default function SpecialistList({ doctors, searching }: { doctors: Doctor
               {groups.get(n)!.map((d) => (
                 // Booking flow (2026-11-21): picked from the hospital's page → a hospital request (the hospital assigns).
                 <Link key={d.id} href={`/doctors/${d.id}?via=hospital`} className="card-hover flex gap-3 p-4">
-                  <Avatar name={d.name} />
+                  <Avatar name={d.name} src={d.photo_url} />
                   <div className="min-w-0 flex-1">
                   <p className="font-semibold text-navy-800">Dr. {d.name}</p>
                   <p className="text-sm text-teal-700">{d.specialization}</p>

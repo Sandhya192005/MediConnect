@@ -10,6 +10,7 @@ import { useAuth } from "@/lib/auth";
 import { activeHref, matches, navFor, type NavItem } from "@/lib/nav";
 import Icon from "./Icons";
 import NotificationBell from "./NotificationBell";
+import { useOwnPhoto } from "@/lib/photos";
 
 /** Pages without the top-bar search (owner requests 2026-11-21): My Appointments, My Medical Records, My Profile, Settings. */
 const NO_SEARCH_PAGES = ["/patient/appointments", "/patient/records", "/patient/payments", "/patient/profile", "/settings"];
@@ -216,6 +217,7 @@ function SupportInboxLink() {
 /** The avatar in the top bar (reference design): My Profile, Settings, Contact support and Log out. */
 function UserMenu({ initials, name, email }: { initials: string; name: string; email: string }) {
   const { logout, user } = useAuth();
+  const photo = useOwnPhoto(user?.photo_version); // your profile photo (2026-12-07), else initials
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -243,9 +245,14 @@ function UserMenu({ initials, name, email }: { initials: string; name: string; e
         aria-label={`Account menu for ${name}`}
         className="flex items-center gap-2.5 rounded-full py-1 pl-1 pr-2 hover:bg-slate-100"
       >
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-teal-600 text-sm font-[650] text-white" aria-hidden="true">
-          {initials}
-        </span>
+        {photo ? (
+          // eslint-disable-next-line @next/next/no-img-element -- your private photo, from memory
+          <img src={photo} alt="" aria-hidden="true" data-testid="topbar-photo" className="h-9 w-9 rounded-full bg-slate-100 object-cover" />
+        ) : (
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-teal-600 text-sm font-[650] text-white" aria-hidden="true">
+            {initials}
+          </span>
+        )}
         <span className="hidden min-w-0 text-left leading-tight sm:block">
           <span className="block max-w-44 truncate text-sm font-[650] text-slate-900">{name}</span>
           {email && <span className="block max-w-44 truncate text-xs text-slate-500">{email}</span>}

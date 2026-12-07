@@ -19,6 +19,10 @@ export type User = {
   is_platform_admin: boolean;
   /** Lab and pharmacy accounts (2026-11-30): their business (null for everyone else). */
   provider: { id: number; kind: "lab" | "pharmacy"; name: string; is_approved: boolean } | null;
+  /** Profile photo (2026-12-07): changes with each new photo; null = none (initials are shown). */
+  photo_version: number | null;
+  /** The plain image link patients see (doctors and businesses only; null for patients and the platform admin). */
+  photo_url: string | null;
 };
 
 const ACCESS = "mc_access";

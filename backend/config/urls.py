@@ -3,6 +3,7 @@ from django.http import JsonResponse
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
+from apps.accounts.photos import PublicPhotoView
 from apps.appointments.external_api import ExternalAppointmentViewSet
 from apps.appointments.requests_api import AppointmentRequestViewSet
 from apps.appointments.views import AppointmentViewSet
@@ -33,6 +34,7 @@ urlpatterns = [
     path("api/chat/", include("apps.chatbot.urls")),
     path("api/scraper/", include("apps.scraper.urls")),
     path("api/records/", include("apps.records.urls")),
+    path("api/photos/<int:user_id>/<int:version>/", PublicPhotoView.as_view(), name="public-photo"),  # 2026-12-07
     # Payment slips (2026-11-21): before the other hospital-admin URLs.
     path("api/hospital-admin/payments/", include(billing_urls.hospital_urlpatterns)),
     # Connect Pharmacy / Connect Labs (2026-12-01): before the other hospital-admin URLs too.

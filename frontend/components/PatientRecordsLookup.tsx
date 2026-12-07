@@ -4,9 +4,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { bloodGroupLabel, bmiBand, CONDITIONS, fmtDate, timeAgo, type PatientDetails, type PatientLookup } from "@/lib/types";
-import { EmptyState, IconTile, Panel, SkeletonRows } from "./DashboardShell";
+import { EmptyState, Panel, SkeletonRows } from "./DashboardShell";
 import Icon from "./Icons";
 import RecordList from "./RecordList";
+import PatientPhoto from "./PatientPhoto";
 
 /**
  * Open a patient's records by patient ID (doctors and admins). The patient ID is a general ID:
@@ -83,7 +84,7 @@ export default function PatientRecordsLookup({ basePath }: { basePath: string })
       {state === "done" && result && (
         <>
           <section className="dash-card flex flex-wrap items-center gap-4 p-5" aria-label="Patient">
-            <IconTile icon="user" tone="teal" />
+            <PatientPhoto patientId={result.patient.patient_id} name={result.patient.name} />
             <div className="min-w-0 flex-1">
               <p className="text-lg font-bold text-[#00295c]">{result.patient.name}</p>
               <p className="text-sm text-slate-500">

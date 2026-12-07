@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { directionsUrl } from "@/lib/directions";
 import HospitalRow, { type HospitalRowData } from "@/components/HospitalRow";
 import Icon from "@/components/Icons";
-import PageHeader, { Avatar } from "@/components/PageHeader";
+import PageHeader, { Avatar, Logo } from "@/components/PageHeader";
 import SearchBox from "@/components/SearchBox";
 import { api, errorMessage } from "@/lib/api";
 import type { HospitalListedDoctor, LatLng, NearbyResponse } from "@/lib/types";
@@ -33,7 +33,8 @@ type PartnerHospital = {
   /** Doctors with free slots online; the rest were added by the hospital and can't be booked online. */
   bookable_count: number;
   specialties: { name: string; count: number }[];
-  matching_doctors: { id: number; name: string; specialization: string; department: string; fee: number }[];
+  matching_doctors: { id: number; name: string; specialization: string; department: string; fee: number; photo_url: string | null }[];
+  logo_url: string | null;
   matching_listed_doctors: HospitalListedDoctor[];
 };
 
@@ -115,8 +116,8 @@ function PartnerCard({ h, department, selected, onShowOnMap }: { h: PartnerHospi
       <div className="bg-brand-gradient h-1.5" />
       <div className="flex flex-1 flex-col p-5">
         <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
-            <Icon name="hospital" />
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-teal-50 text-teal-700">
+            {h.logo_url ? <Logo src={h.logo_url} /> : <Icon name="hospital" />}
           </span>
           <div className="min-w-0 flex-1">
             <Link href={href} className="font-semibold text-navy-800 hover:text-teal-700">{h.name}</Link>
@@ -154,7 +155,7 @@ function PartnerCard({ h, department, selected, onShowOnMap }: { h: PartnerHospi
             <ul className="mt-2 space-y-2 text-sm">
               {h.matching_doctors.slice(0, 3).map((d) => (
                 <li key={`b${d.id}`} className="flex items-center gap-2">
-                  <Avatar name={d.name} size="sm" />
+                  <Avatar name={d.name} size="sm" src={d.photo_url} />
                   <span className="min-w-0">
                     <Link href={`/doctors/${d.id}`} className="font-medium text-navy-800 hover:text-teal-700">Dr. {d.name}</Link>
                     <span className="block truncate text-xs text-slate-500">{d.specialization} · ₹{d.fee.toFixed(0)}</span>

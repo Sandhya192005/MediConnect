@@ -14,6 +14,7 @@ from collections import Counter, defaultdict
 from django.db.models import Q
 from elasticsearch import ApiError, ConnectionError as ESConnectionError
 
+from apps.accounts.photos import hospital_logo_url, public_photo_url
 from apps.doctors.models import DoctorProfile
 from apps.staff import listed
 
@@ -121,6 +122,7 @@ def partner_hospitals(q: str = "", department: str | None = None, city: str | No
         results.append({
             "id": h.id, "name": h.name, "address": h.address, "city": h.city,
             "location_verified": h.location_verified,
+            "logo_url": hospital_logo_url(h),  # profile photos (2026-12-07)
             # For the map on Book Appointment (None when the hospital has no pin yet).
             "latitude": h.location.y if h.location else None,
             "longitude": h.location.x if h.location else None,
@@ -129,7 +131,8 @@ def partner_hospitals(q: str = "", department: str | None = None, city: str | No
             "specialties": [{"name": n, "count": c} for n, c in sorted(specialties.items())],
             "matching_doctors": [
                 {"id": d.id, "name": d.user.get_full_name() or d.user.email, "specialization": d.specialization,
-                 "department": _specialty(d), "fee": float(d.fee), "bookable": True}
+                 "department": _specialty(d), "fee": float(d.fee), "bookable": True,
+                 "photo_url": public_photo_url(d.user)}
                 for d in matching
             ],
             # Listed by the hospital, not bookable online: shown after the bookable ones, clearly labelled.

@@ -11,6 +11,7 @@ import { useAuth } from "@/lib/auth";
 import { matchDepartments } from "@/lib/departmentMatch";
 import { directionsUrl } from "@/lib/directions";
 import type { Department, HospitalProfile } from "@/lib/types";
+import ProfilePhotoCard from "@/components/ProfilePhotoCard";
 
 const HospitalMap = dynamic(() => import("@/components/HospitalMap"), {
   ssr: false,
@@ -79,6 +80,7 @@ function ProfileView({ h, flash, onEdit }: { h: HospitalProfile; flash: string; 
         <h1 className="page-title">Hospital Profile</h1>
         <p className="page-subtitle text-sm">What patients see about your hospital on MediConnect.</p>
       </div>
+      <ProfilePhotoCard />
       {flash && <p role="status" className="rounded-xl bg-green-50 px-4 py-2 text-sm text-green-800">{flash}</p>}
 
       {/* ---- Header card ---- */}
