@@ -8,6 +8,8 @@ files, owner rule). So without anything new:
   - a pharmacy that enters the patient ID sees it with the patient's other prescriptions, to fill it.
 
   GET   /api/records/prescriptions/       the prescriptions this doctor added (the ones the patient keeps)
+  GET   /api/records/my-prescriptions/    the patient's Prescriptions page (2026-12-07): the prescriptions doctors
+                                          added that the patient keeps, exactly what a pharmacy sees by patient ID
   POST  /api/records/prescriptions/       multipart: patient_id, file, title?, notes?, record_date?
 """
 
@@ -19,10 +21,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import PatientProfile
-from apps.accounts.permissions import IsDoctor
+from apps.accounts.permissions import IsDoctor, IsPatient
 
 from .models import MedicalRecord
 from .serializers import MedicalRecordSerializer
+from .services import doctor_prescriptions
 
 LIST_LIMIT = 100
 
@@ -76,3 +79,15 @@ class DoctorPrescriptionsView(APIView):
                 "see it when you give them your patient ID.", "/patient/records")
         record = MedicalRecord.objects.select_related("patient__patient_profile", "uploaded_by").get(pk=record.pk)
         return Response(row(record, request), status=status.HTTP_201_CREATED)
+
+
+class MyPrescriptionsView(APIView):
+    """The patient's own prescriptions from doctors, newest first (the files also stay in My Medical Records)."""
+
+    permission_classes = [IsPatient]
+
+    def get(self, request):
+        qs = (doctor_prescriptions().filter(patient=request.user)
+              .select_related("uploaded_by", "uploaded_by_hospital", "uploaded_by_provider")
+              .order_by("-record_date", "-created_at"))
+        return Response(MedicalRecordSerializer(qs, many=True, context={"request": request}).data)

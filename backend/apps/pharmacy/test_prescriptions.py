@@ -36,10 +36,14 @@ def make_pharmacy(name="Lake Pharmacy"):
     return p, user
 
 
-def record(patient, title, kind="prescription", **extra):
+def record(patient, title, kind="prescription", by=None, **extra):
+    """A record; by = who uploaded it (a doctor's prescription unless said otherwise, 2026-12-07)."""
+    if by is None:
+        by = User.objects.filter(email="rx.doctor@x.com").first() or User.objects.create_user(
+            "rx.doctor@x.com", "pw", role="doctor", first_name="Ravi")
     return MedicalRecord.objects.create(patient=patient, title=title, record_type=kind, file=SimpleUploadedFile("p.pdf", PDF),
                                         original_name="p.pdf", content_type="application/pdf", size=len(PDF),
-                                        uploaded_by=patient, record_date=timezone.localdate(), **extra)
+                                        uploaded_by=by, record_date=timezone.localdate(), **extra)
 
 
 @pytest.fixture
@@ -52,11 +56,12 @@ def world():
     rx = record(patient, "Dr. Asha – antibiotics")
     hidden = record(patient, "Old prescription", hidden_for_patient=True)  # the patient deleted their copy
     scan = record(patient, "MRI brain", kind="scan")
+    own = record(patient, "My own prescription photo", by=patient)  # the patient's upload: not for pharmacies
     azi = Medicine.objects.create(pharmacy=p, brand_name="Azithral", strength="500 mg", sale_price="25.00", prescription_required=True)
     StockBatch.objects.create(medicine=azi, batch_no="AZ1", expiry_date=timezone.localdate() + timedelta(days=200),
                               quantity=10, received_quantity=10, received_on=timezone.localdate())
     return {"p": p, "user": user, "c": client_for(user), "patient": patient, "pid": profile.patient_id, "rx": rx,
-            "hidden": hidden, "scan": scan, "azi": azi}
+            "hidden": hidden, "scan": scan, "own": own, "azi": azi}
 
 
 @pytest.mark.django_db
@@ -64,12 +69,14 @@ def test_a_pharmacy_sees_only_the_patients_prescriptions_and_every_look_is_logge
     w = world
     data = w["c"].get(f"/api/pharmacy/patients/{w['pid'].lower()}/prescriptions/").json()
     assert data["patient"] == {"patient_id": w["pid"], "name": "Nila R", "age": None, "gender": ""}
-    assert [x["title"] for x in data["prescriptions"]] == ["Dr. Asha – antibiotics"]  # not the scan, not the hidden one
+    # Not the scan, not the hidden one, and not a "prescription" the patient uploaded themselves (2026-12-07).
+    assert [x["title"] for x in data["prescriptions"]] == ["Dr. Asha – antibiotics"]
     assert "Penicillin" not in str(data)  # never health details
     # Files: the prescription opens; the scan and the hidden prescription don't.
     assert w["c"].get(f"/api/records/{w['rx'].id}/file/").status_code == 200
     assert w["c"].get(f"/api/records/{w['scan'].id}/file/").status_code == 404
     assert w["c"].get(f"/api/records/{w['hidden'].id}/file/").status_code == 404
+    assert w["c"].get(f"/api/records/{w['own'].id}/file/").status_code == 404
     log = client_for(w["patient"]).get("/api/records/access-log/").json()
     assert [(e["viewer_role"], e["hospital_name"], e["action"]) for e in log] == [
         ("pharmacy", "Lake Pharmacy", "download"), ("pharmacy", "Lake Pharmacy", "view_list")]
@@ -166,3 +173,18 @@ def test_a_doctors_prescription_reaches_the_patient_and_the_pharmacy(world, djan
     # The patient deletes it: it's gone from the doctor's list and the pharmacy's view.
     assert client_for(w["patient"]).delete(f"/api/records/{rx['id']}/").status_code == 204
     assert doc.get("/api/records/prescriptions/").json() == []
+
+
+@pytest.mark.django_db
+def test_the_patients_prescriptions_page_lists_what_pharmacies_see(world):
+    """Prescriptions page (2026-12-07): doctors' prescriptions the patient keeps; every file stays in My Medical Records."""
+    w = world
+    me = client_for(w["patient"])
+    assert [x["title"] for x in me.get("/api/records/my-prescriptions/").json()] == ["Dr. Asha – antibiotics"]
+    every = {x["title"] for x in me.get("/api/records/").json()}
+    assert {"Dr. Asha – antibiotics", "MRI brain", "My own prescription photo"} <= every
+    assert w["c"].get("/api/records/my-prescriptions/").status_code == 403  # patients only
+    # A sale can't be linked to the patient's own upload either.
+    body = {"items": [{"medicine": w["azi"].id, "quantity": 1}], "method": "cash", "patient_id": w["pid"],
+            "prescription": w["own"].id}
+    assert "prescription" in w["c"].post("/api/pharmacy/sales/", body, format="json").json()

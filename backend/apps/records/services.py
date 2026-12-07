@@ -107,6 +107,16 @@ def log_access(*, viewer, patient, hospital: Hospital | None, action: str, recor
 # hospital's upload from the patient, the hospital's Delete hides it from the hospital; the row (and file)
 # is deleted once neither side keeps it. A record the patient uploaded is the patient's alone.
 
+def doctor_prescriptions():
+    """
+    Prescriptions a doctor added (Patient Prescription & Tests) that the patient keeps. Owner decision 2026-12-07:
+    only these reach pharmacies and the patient's Prescriptions page, so a file a patient (or anyone else) uploads
+    as "prescription" can't be used to buy prescription medicines. They stay in My Medical Records like any file.
+    """
+    return MedicalRecord.objects.filter(record_type=MedicalRecord.Type.PRESCRIPTION, uploaded_by__role="doctor",
+                                        hidden_for_patient=False)
+
+
 def records_visible_to(viewer, patient):
     """The patient's records as this viewer sees them."""
     from django.db.models import Q
@@ -118,14 +128,15 @@ def records_visible_to(viewer, patient):
         return qs.filter(hidden_for_patient=False)
     if viewer.role in ("lab", "pharmacy"):
         # Limited access (owner decision 2026-11-30): a lab sees only the reports it uploaded itself;
-        # a pharmacy sees only the patient's prescriptions (the ones the patient keeps), to fill them (Step 8).
+        # a pharmacy sees only the prescriptions doctors added that the patient keeps, to fill them (Step 8;
+        # doctor-added only since 2026-12-07).
         from apps.accounts.permissions import account_provider
 
         provider = account_provider(viewer)
         if provider is None:
             return qs.none()
         if provider.kind == "pharmacy":
-            return qs.filter(record_type=MedicalRecord.Type.PRESCRIPTION, hidden_for_patient=False)
+            return doctor_prescriptions().filter(patient=patient)
         return qs.filter(uploaded_by_provider=provider, hidden_for_provider=False)
     hospital = admin_hospital(viewer) if viewer.role == "hospital" else None
     if hospital is not None:

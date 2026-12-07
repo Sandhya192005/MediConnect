@@ -283,11 +283,10 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
                 raise ValidationError({"patient_id": "No patient with this ID."})
             data["_patient"] = profile.user
         if rx := request.data.get("prescription"):
-            from apps.records.models import MedicalRecord
+            from apps.records.services import doctor_prescriptions
 
-            # Only a prescription the patient keeps (what records_visible_to gives a pharmacy).
-            found = MedicalRecord.objects.filter(pk=rx, record_type=MedicalRecord.Type.PRESCRIPTION,
-                                                 hidden_for_patient=False).select_related("patient").first()
+            # Only a doctor's prescription the patient keeps (what records_visible_to gives a pharmacy).
+            found = doctor_prescriptions().filter(pk=rx).select_related("patient").first()
             if found is None:
                 raise ValidationError({"prescription": "That prescription isn't available."})
             data["_prescription"] = found
