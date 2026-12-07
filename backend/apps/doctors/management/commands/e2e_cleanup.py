@@ -43,6 +43,9 @@ class Command(BaseCommand):
             LabBill.objects.filter(lab__in=providers).delete()  # bills keep their order: they go first
             LabOrder.objects.filter(lab__in=providers).delete()
             providers.delete()  # their employees, tests and connection requests go too
+            from apps.providers.models import MapPlace
+
+            MapPlace.objects.filter(osm_id__startswith="e2e/").delete()  # the test map lab and its website reading
             users.delete()  # cascades: profiles, admin links, appointments, records, notifications, chats
             hospitals = Hospital.objects.filter(name__startswith="E2E ")
             n_hospitals = hospitals.count()
@@ -53,6 +56,7 @@ class Command(BaseCommand):
             # hospital changing its name or city (hospital profile, 2026-11-20), and for test support messages.
             n_notes, _ = Notification.objects.filter(
                 Q(kind__startswith="connection_") | Q(kind__startswith="provider_")
+                | Q(kind__startswith="hospital_link_")  # hospital ↔ pharmacy / lab connections (2026-12-01)
                 | Q(kind__in=["hospital_updated", "support_request"]),
                 message__contains="E2E ").delete()
         self.stdout.write(f"Removed {n_users} e2e accounts, {n_hospitals} E2E hospitals, {n_providers} E2E labs/pharmacies "

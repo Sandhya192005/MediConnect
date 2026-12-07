@@ -6,6 +6,7 @@ import type { PinPoint } from "./PinPicker";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { directionsUrl } from "@/lib/directions";
+import { greetingFor } from "@/lib/greeting";
 import {
   fmtDate,
   fmtRupees,
@@ -17,6 +18,7 @@ import {
   type ProviderOverview,
   type ProviderStaffMember,
 } from "@/lib/types";
+import { DocumentUploads } from "./BusinessDocuments";
 import DashboardShell, { EmptyState, IconTile, Panel, SkeletonRows, StatCard } from "./DashboardShell";
 import Icon from "./Icons";
 import { LabDashboardBlocks } from "./LabBills";
@@ -59,6 +61,7 @@ const PinPicker = dynamic(() => import("./PinPicker"), {
 
 export function ProviderDashboard({ kind }: { kind: ProviderKind }) {
   const w = WORDS[kind];
+  const { user } = useAuth();
   const [data, setData] = useState<ProviderOverview | null>(null);
   const [error, setError] = useState("");
 
@@ -68,7 +71,8 @@ export function ProviderDashboard({ kind }: { kind: ProviderKind }) {
   useEffect(load, [load]);
 
   return (
-    <DashboardShell role={kind} heading={`${cap(w.one)} Dashboard`} subtitle={`Run your ${w.one} on MediConnect.`} wave={false}>
+    // The same greeting and 👋 as every other role (owner request 2026-12-01): "Good morning, City Diagnostics! 👋".
+    <DashboardShell role={kind} heading={`${cap(w.one)} Dashboard`} greeting={greetingFor(user)} subtitle={`Run your ${w.one} on MediConnect.`}>
       {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
       <ConnectProvider kind={kind} onChange={load} />
       {data === null ? (
@@ -119,6 +123,7 @@ function ConnectProvider({ kind, onChange }: { kind: ProviderKind; onChange: () 
   const [f, setF] = useState({ address: "", phone: "", message: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [missing, setMissing] = useState<string[]>([]); // required documents not uploaded yet (2026-12-04)
 
   useEffect(() => {
     let stale = false;
@@ -138,6 +143,7 @@ function ConnectProvider({ kind, onChange }: { kind: ProviderKind; onChange: () 
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
+    if (missing.length) return setError(`Upload these documents first: ${missing.join(", ")}.`);
     setBusy(true);
     setError("");
     try {
@@ -155,6 +161,7 @@ function ConnectProvider({ kind, onChange }: { kind: ProviderKind; onChange: () 
   const req = c.request;
   const pending = req?.status === "pending";
   const declined = req?.status === "declined";
+  const changes = req?.status === "changes"; // MediConnect asked for changes to the documents (2026-12-04)
   const disconnected = req?.status === "disconnected";
   const label = "block text-sm font-medium text-slate-700";
 
@@ -174,15 +181,17 @@ function ConnectProvider({ kind, onChange }: { kind: ProviderKind; onChange: () 
                 ? "You can manage employees and upload patients' reports now. Connect your lab so patients can find it."
                 : "You can manage medicines, stock, sales and employees now. Connect your pharmacy so patients can find it."}
           </p>
-          {(declined || disconnected) && (
+          {(declined || disconnected || changes) && (
             <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
-              <span className="font-[650]">{disconnected ? "Disconnected" : "Declined"} on {fmtDate(req!.decided_at ?? req!.created_at)}:</span> {req!.admin_note}
+              <span className="font-[650]">
+                {changes ? "MediConnect asked for changes" : disconnected ? "Disconnected" : "Declined"} on {fmtDate(req!.decided_at ?? req!.created_at)}:
+              </span>{" "}{req!.admin_note}
             </p>
           )}
         </div>
         {!pending && !open && (
           <button onClick={() => setOpen(true)} className="btn-solid rounded-xl px-4 py-2.5">
-            <Icon name="arrow" className="h-4 w-4" /> {declined || disconnected ? "Ask again" : "Request connection"}
+            <Icon name="arrow" className="h-4 w-4" /> {changes ? "Fix and send again" : declined || disconnected ? "Ask again" : "Request connection"}
           </button>
         )}
       </div>
@@ -190,7 +199,7 @@ function ConnectProvider({ kind, onChange }: { kind: ProviderKind; onChange: () 
       {open && (
         <form onSubmit={send} className="mt-5 grid gap-3 border-t border-slate-100 pt-5 sm:grid-cols-2">
           <p className="text-sm text-slate-600 sm:col-span-2">
-            Patients will see this address and phone once your {w.one} is connected. MediConnect checks them first.
+            Patients will see this address and phone once your {w.one} is connected. MediConnect checks them, and your documents, first.
           </p>
           <label className={`${label} sm:col-span-2`}>
             {cap(w.one)} address
@@ -207,9 +216,12 @@ function ConnectProvider({ kind, onChange }: { kind: ProviderKind; onChange: () 
                    placeholder={kind === "lab" ? "e.g. NABL accredited, open 7 days" : "e.g. Drug licence no. and opening hours"}
                    value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} />
           </label>
+          <div className="sm:col-span-2">
+            <DocumentUploads onMissing={setMissing} />
+          </div>
           {error && <p role="alert" className="text-sm text-red-600 sm:col-span-2">{error}</p>}
-          <div className="flex gap-2 sm:col-span-2">
-            <button className="btn-solid rounded-xl px-5 py-2.5" disabled={busy}>{busy ? "Sending…" : "Send request"}</button>
+          <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+            <button className="btn-solid rounded-xl px-5 py-2.5" disabled={busy}>{busy ? "Sending…" : changes ? "Send again" : "Send request"}</button>
             <button type="button" onClick={() => setOpen(false)} className="btn-ghost px-4 py-2.5">Cancel</button>
           </div>
         </form>

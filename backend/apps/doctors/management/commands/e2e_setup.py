@@ -107,6 +107,17 @@ class Command(BaseCommand):
         mock.scraped_doctors.all().delete()
         mock.scrape_jobs.all().delete()
 
+        # A lab on the patient's map whose "website" is the mock site's lab page (2026-12-04, map phase C).
+        from apps.providers.models import MapPlace, PlaceWebsite
+
+        mock_place, _ = MapPlace.objects.update_or_create(
+            osm_id="e2e/mock-lab",
+            defaults=dict(kind="lab", name="E2E Mock City Labs", address="12 Test Street", city="Chennai",
+                          website="http://mockhospital/lab/", phone="", opening_hours="",
+                          location=Point(LNG + 0.003, LAT, srid=4326), last_seen_at=timezone.now()),
+        )
+        PlaceWebsite.objects.filter(place=mock_place).delete()  # unread again
+
         for user in (patient, doctor_user):
             user.notifications.all().delete()
             user.chat_sessions.all().delete()
@@ -129,6 +140,7 @@ class Command(BaseCommand):
             "platform": {"email": PLATFORM_EMAIL},
             "partner_hospital": {"id": partner.id, "name": partner.name},
             "mock_hospital": {"id": mock.id, "name": mock.name},
+            "mock_place": {"id": mock_place.id, "name": mock_place.name},
             "location": {"lat": LAT, "lng": LNG},
             "no_show": {"email": NO_SHOW_PATIENT_EMAIL, "name": "Mani Noshow", "appointment": missed.id},
         }))

@@ -6,3 +6,6 @@ class ProvidersConfig(AppConfig):
 
     default_auto_field = "django.db.models.BigAutoField"
     name = "apps.providers"
+
+    def ready(self):
+        from . import signals  # noqa: F401  (the profit share's trigger, 2026-12-04)

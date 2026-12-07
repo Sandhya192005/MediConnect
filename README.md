@@ -19,7 +19,7 @@ cd frontend; npm install; npm run dev                          # the frontend, o
 - API: http://localhost:8000/api/
 - Django admin: http://localhost:8000/admin/
 - Mailpit (all emails the app sends): http://localhost:8025
-- PostgreSQL from your PC (pgAdmin etc.): `localhost:5433`, db/user/password `mediconnect`
+- PostgreSQL from your PC (pgAdmin etc.): `localhost:5434`, db/user/password `mediconnect`
 
 ### Background jobs (Celery)
 
@@ -169,6 +169,112 @@ Real hospital websites and OpenAI are never called by these tests.
 - [x] Phase 7 — OpenAI chatbot (the key now works; a live chat with it hasn't been checked by hand yet)
 - [x] Phase 7.5 — Hospital lookup from its own website (Playwright) + appointment requests
 - [x] Phase 8 — Playwright end-to-end tests (`e2e/`)
+
+### Pharmacies and labs on the patient's map (started 2026-12-04, branch `feature_connections`)
+
+Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also those not on MediConnect. Only MediConnect-approved ones take orders online; the others are "call or visit", like hospitals. The scraper reads their own websites (phone, timings, address, lab tests and prices, services). Profit share with connected hospitals: a background job works out each side's share from every bill (pharmacy profit, lab paid amount); both see the share amounts only.
+
+- [x] Phase A — OpenStreetMap import (below)
+- [x] Phase B — Patient map page (below)
+- [x] Phase C — Reading their websites (below)
+- [x] Phase D — Profit share (below)
+- [x] Phase E — Chatbot, README, full runs (below)
+
+#### Documents with a connection request (2026-12-04)
+
+- Owner request: a hospital, pharmacy or lab sends its licence and registrations with its connection request, and the platform admin checks them before approving. New app `apps/verification`: `BusinessDocument` (table `business_document`, one file per document type per business, in the private storage like medical records; opened only through `GET /api/business-documents/<id>/file/` by the business's own account or the platform admin; never patients).
+- Documents (owner chose, Tamil Nadu rules). **Hospital:** Clinical Establishment registration certificate and Biomedical waste authorisation (required); Fire NOC, NABH accreditation, GST certificate (optional). **Pharmacy:** Drug licence (Form 20 / 21) and Registered pharmacist's certificate (required); GST certificate, Shop & Establishment registration (optional). **Lab:** Clinical Establishment registration certificate and Pathologist's medical council registration (required); NABL accreditation, Biomedical waste authorisation, GST certificate (optional).
+- Rules (`verification/services.py`): a request can't be sent while a required document is missing; documents are locked while the request waits and once connected; the admin can't approve while one is missing; **Ask for changes** (`POST .../ask-changes/ {note}`, new status "Changes requested") sends the request back, the business replaces documents and sends the same request again. Businesses connected before this (ABC Hospital) stay connected; if disconnected, asking again needs the documents.
+- Pages (phase 2): the business's **Request connection** form has a Documents list (Required / Optional, Upload, Open, Replace, Remove; locked while waiting), and the note plus **Fix and send again** when MediConnect asks for changes. The platform admin's **Connection Requests** shows each request's documents (opened in the page, `BusinessDocuments.FileViewer`, shared with Medical Records), missing required ones in red, and **Approve** (off while one is missing) / **Ask for changes** / **Decline**. Tests: `verification/tests.py`, e2e `platform.spec.ts` (documents, ask for changes, send again, decline, approve).
+
+#### A page for each pharmacy and lab (2026-12-04)
+
+- Owner request "build like hospital page": the name of each pharmacy or lab on **Pharmacies & Labs** opens its page (`/patient/places/<key>`, `components/PlacePage.tsx`; API `GET /api/places/item/mc-<id>/` or `osm-<id>/`). Header: name, Lab/Pharmacy, the label, address, Get directions, call, website. Left: the map and, for OpenStreetMap places, hours and **Read their website**. Right: an **approved lab**'s tests with prices and **Book a test**; an **approved pharmacy**'s medicines in stock ("In stock" and the price, never how many) and **Find a Medicine**; otherwise "not verified by MediConnect / not on MediConnect: call them" (owner rule A: online only when approved).
+- The search lives in the page address (`?near=`, `?city=`, `&q=`, `&kind=`, `&r=`), so Back from a place's page and a refresh keep the results.
+- Tests: `providers/test_patient_places.py`, e2e `places.spec.ts`.
+
+#### Signed-up businesses without a map pin (2026-12-04)
+
+- Owner report: "PQR Pharmacy" (signed up, no map pin, not approved) didn't show for patients: the map search measures distance, so a business without a pin was never found. Now it is found when a patient searches its **name**, or its **city** ("No map pin yet", its phone; not on the map, no directions). Near me alone still can't place it. These rows come after the 50 nearest map places, never cut off by that limit (`providers/patient_places.py`). A **Search** box with a button at the top of the page finds pharmacies and labs **by name alone**, without Near me or a city (`GET /api/places/search/`: every signed-up business with that name, pinned or not, and the OpenStreetMap places already loaded); with Near me or a city chosen, the searched name filters those results. Tests: `providers/test_patient_places.py`, e2e `places.spec.ts`.
+
+#### Phase E: wrap-up (2026-12-04)
+
+- Chatbot guides cover Pharmacies & Labs, Read their website and the profit share (added in phases B-D).
+- Full backend suite: 446 passed, 1 skipped. Whole e2e suite (10 s wait): 46 of 59 passed; the 13 others timed out while `next dev` was slow to send a page (traces: 5-13 s, or not finished; every API call under 0.5 s; no server errors). With a 60 s wait 18 of the 19 tests in those 10 files passed.
+- The one left, `hospital-profile.spec.ts`, failed even with 60 s: the profile was saved with the old name and address (the server keeps them: checked through the API). The edit form updated with `setF({ ...f, … })`, a copy of the form from an earlier render; on a busy page that can put back what was typed. Now `setF(cur => …)` (`app/admin/hospital/page.tsx`); the test passed 3 times in a row after the fix (it also passed twice before it, so the race isn't proven, only made impossible). Nine other forms use the old pattern and are unchanged.
+
+#### Phase D: profit share (2026-12-04)
+
+- On a connection's details page (both sides), **Profit share**: either side proposes the hospital's percentage, the other accepts or declines (a note to decline), the proposer may withdraw it. An accepted one applies to bills made from then on and replaces the one before; older bills keep their percentage (`providers.ShareAgreement`, one waiting and one agreed per link, 0–100 %, database rules).
+- The "automation agent" is Celery: a save signal on every pharmacy sale and lab bill (made, edited, paid, reopened, cancelled) queues a job once the change is committed, which works the bill's share out again (`providers/shares.py`, `signals.py`, `tasks.py`; `providers.ShareEntry`, one per bill). Accepting an agreement queues the same for the link's bills since then. Pharmacy: a % of the sale's profit (price − batch cost, less discounts; units without a purchase price left out). Lab: a % of the bill, counted once paid (a pending bill shows what it will be; cancelled: not counted).
+- Both sides see each bill's two shares and the totals; the pharmacy's profit (the base) only itself. A share can't be deleted on its own agreement (RESTRICT), but deleting the business removes them together.
+- Note: from the hospital's share and the percentage, the profit can be worked out (share ÷ %).
+- Tests: `providers/test_shares.py` (3); providers, pharmacy, labs, billing 102 pass; e2e `profit-share.spec.ts` (with the real Celery worker).
+
+#### Phase C: reading their websites (2026-12-04)
+
+- A place from OpenStreetMap with a website gets **Read their website** on the map. One read per place at a time, a read copy is kept 24 h (failed or blocked: 1 h), 10 presses per patient per hour (`providers/place_sites.py`). It is never automatic, so browsing the map never reads real websites.
+- The job (`scraper.tasks.read_place_site_task`, `scraper` queue) reuses the hospital scraper's safety: no private addresses, robots.txt, same site only, at most 4 pages (contact, timings, tests, prices, services), no logins. `browser.fetch_pages` takes `useful` and `use_sitemap` (hospitals unchanged). Rules only, never AI: phones, hours, address, services (home collection, home delivery, 24 hours, online reports, NABL, health packages, online orders, insurance), and for labs tests with prices. Saved in `place_website` with the source page and read time; shown as information only, never bookable; its phone fills the Call button when the map has none.
+- Test target: mock pages `backend/scraper_mock/site/lab/` and `pharmacy/`; `e2e_setup` adds the map lab "E2E Mock City Labs" whose website is the mock lab page (`e2e_cleanup` removes it). Tests: `providers/test_place_sites.py` (address lookups faked, the real safety check runs), e2e `place-website.spec.ts`.
+
+#### Phase B: patient map page (2026-12-04)
+
+- Patient menu **Pharmacies & Labs** (`/patient/places`, `components/PlacesMap.tsx`): Near me or a city, within 1–20 km, All / Pharmacies / Labs, a name filter; a list nearest first beside an OpenStreetMap map. While new squares load it looks again every 5 s (8 times at most).
+- Each place: kind, distance, address, hours, and a label: **On MediConnect** (approved: Book a test / Check medicine stock), **Not verified by MediConnect** (signed up, not approved: call or visit), **From OpenStreetMap** (call or visit). Call (the first number when several are listed), Website, Get directions, Show on map.
+- API `GET /api/places/nearby/` and `/api/places/city/` (`providers/patient_places.py`; signed-in users): signed-up businesses with a pin (approved or not) and OpenStreetMap places, an OpenStreetMap copy of a signed-up business shown once; never a business's email; inputs checked, at most 50 results.
+- Tests: `providers/test_patient_places.py`; e2e `places.spec.ts` (stays inside one loaded square, so it never calls OpenStreetMap).
+
+#### Phase A: OpenStreetMap import (2026-12-04)
+
+- New tables `map_place` (`providers.MapPlace`: kind, OpenStreetMap id, name, address, pin, phone, website, opening hours) and `place_tile`. No existing table changed; the hospital import is untouched.
+- `providers/places.py` works like the hospital directory: ~11 km squares, refreshed every 24 h, one background job per square, never twice (`scraper.tasks.sync_place_tile_task`, normal worker); Overpass query in `scraper/overpass.health_places_in_box`. `same_place()` tells an OpenStreetMap entry and a signed-up business apart (same distinctive name within 200 m).
+- Checked against the real OpenStreetMap: central Chennai (square 130_802) gave 137 places, 123 pharmacies and 14 labs; only 6 list a website and 11 a phone.
+- Tests: `providers/test_places.py` (OpenStreetMap faked).
+
+### Hospital ↔ pharmacy / lab connections (started 2026-12-01, branch `feature_connections`)
+
+Owner request: a hospital connects with pharmacies (**Connect Pharmacy**) and labs (**Connect Labs**); once connected, each side sees the medicine purchases / lab tests of that hospital's patients (only those, never other hospitals' or walk-in customers). Owner decisions: either side may ask, the other accepts or declines; "from this hospital" = prescriptions the hospital or its doctors added and tests its doctors recommended (the hospital saved on each when it's made); profit stays private to the pharmacy or lab; lab money comes from its bills (billed, received, pending).
+
+- [x] Phase 1 — Connections (below)
+- [x] Phase 2 — The hospital saved on prescriptions and test recommendations (below)
+- [x] Phase 3 — Pharmacy report (pharmacy and hospital views) (below)
+- [x] Phase 4 — Lab report (lab and hospital views) (below)
+- [x] Phase 5 — Chatbot, README, e2e and full runs (below)
+
+#### Phase 5: wrap-up (2026-12-02)
+
+- The chatbot's hospital, lab and pharmacy guides explain the **View details** pages (read-only; no new tools).
+- Full backend suite (2026-12-01): 430 passed, 1 skipped. Whole e2e suite (2026-12-02): 57 of 59 passed. The other two, `payments.spec.ts` and `staff-pages.spec.ts`, timed out while `next dev` compiled a page (traces: about 10 s for the page). On reruns `staff-pages` passed; `payments` failed twice more at the 10 s limit, then passed twice with a 60 s limit.
+- Pharmacy report fix (2026-12-02): each sale keeps its own hospital (`Sale.rx_hospital`, pharmacy 0004/0005; backup taken first), so it stays in the report if the patient deletes the prescription; a prescription shows only to a side that may still see it (`records_visible_to`). Backend after the fix: 433 passed, 1 skipped. Known limit: labs have no profit figure (no cost per test): Received / Pending instead.
+
+#### Phase 4: the lab report (2026-12-01)
+
+- Clicking a connected lab (hospital, **Connect Labs → View details**, `/admin/connect-labs/<id>`) or a connected hospital (lab, **Connected Hospitals → View details**, `/lab/hospitals/<id>`) opens the details: test requests, in progress / completed, patients, total revenue, and each request with the patient (name, ID), tests and prices, the recommending doctor, the **test status** (In Progress / Completed / Cancelled), the **payment status** from its lab bill (Pending / Completed, or no bill yet) and the **lab report** (open / download).
+- "Referred by the hospital" = orders booked from a recommendation by one of its doctors (`LabRecommendation.hospital`, phase 2). Walk-ins, patients' own bookings and other hospitals' referrals are never included. Only while connected, own links only.
+- **Money** (labs record no cost per test; owner decision): total revenue = the order's live bills, for both sides; **Received** (paid bills) and **Pending** (unpaid) only on the lab's view.
+- Code: `labs/hospital_report.py`, `components/LinkReport.tsx` (`LabLinkReportPage`). Tests: `labs/test_hospital_report.py`, e2e `lab-link-report.spec.ts`.
+- Walk-ins (2026-12-02): when a walk-in's prescription names a connected hospital, the lab picks it in **Prescription from** on the walk-in order form (`LabOrder.referred_by_hospital`, labs 0007; backup taken first). The order then counts in that hospital's report, marked "recorded by the lab"; the patient sees it on their order. Only hospitals the lab is connected with are accepted.
+
+#### Phase 3: the pharmacy report (2026-12-01)
+
+- Clicking a connected pharmacy (hospital, **Connect Pharmacy → View details**, `/admin/connect-pharmacy/<id>`) or a connected hospital (pharmacy, **Connected Hospitals → View details**, `/pharmacy/hospitals/<id>`) opens the details: medicine orders, patients, medicines sold, total sales, and each order with the patient (name, ID), medicines, the prescription (open / download) and the payment status (**Completed**, or Cancelled: pharmacy sales are paid at the counter).
+- Only sales filled against a prescription from that hospital or its doctors (`issued_by_hospital`, phase 2); sales without a prescription and other hospitals' prescriptions are never included. Only while connected (403 otherwise), each side its own links only (404).
+- **Profit only on the pharmacy's view**: price − the purchase price of the batch each unit came from (first to expire first), less discounts; units whose batch has no purchase price are left out and counted.
+- Code: `pharmacy/hospital_report.py`, `report/` on both link APIs (`providers/links.py`), `components/LinkReport.tsx`. Tests: `pharmacy/test_hospital_report.py` (what counts, the profit sum, the hospital never sees profit, connected-only, own links only), e2e `pharmacy-link-report.spec.ts`.
+
+#### Phase 2: the hospital saved on prescriptions and test recommendations (2026-12-01)
+
+- `MedicalRecord.issued_by_hospital` and `LabRecommendation.hospital` (new nullable fields; database backup taken first). Set when the record or recommendation is made: the uploading hospital, or the hospital the doctor works at **then**, so a doctor moving later doesn't move history. Patients' and labs' own uploads come from no hospital.
+- Existing rows were filled in by data migrations (`records 0008`, `labs 0006`): a hospital's upload → that hospital; a doctor's → the doctor's current hospital (the best known).
+- Shown as `issued_by_hospital_name` on records and `hospital_name` on recommendations. Test: `staff/test_patients.py` (hospital upload, doctor prescription and recommendation, the doctor moving, a patient's own upload).
+
+#### Phase 1: connections (2026-12-01)
+
+- New table `hospital_provider_link` (`providers.HospitalLink`): status pending / connected / declined / withdrawn / disconnected, who asked, the message, the decline note, the disconnect reason. **One open link per hospital and business** (a partial unique constraint in PostgreSQL); a pharmacy or lab may connect with several hospitals. Separate from "Belongs to" (`Provider.hospital`) and from MediConnect's own approval, which are unchanged.
+- Rules (`providers/links.py`): the hospital must be connected with MediConnect; any signed-up pharmacy or lab may take part, approved by MediConnect or not (owner decision 2026-12-04); the side that didn't ask accepts or declines (a note is needed); the asker may withdraw while it waits; either side may disconnect (a reason is needed); rows are locked while they change. The other side is notified each time.
+- API: hospital `/api/hospital-admin/provider-links/` (`?kind=pharmacy|lab`, `directory/`, `<id>/accept|decline|cancel|disconnect/`); lab or pharmacy `/api/provider/hospital-links/` (the same actions).
+- Pages: hospital **Connect Pharmacy** (`/admin/connect-pharmacy`) and **Connect Labs** (`/admin/connect-labs`); lab and pharmacy **Connected Hospitals** (`/lab/hospitals`, `/pharmacy/hospitals`): Requests for you, Connected, Find, Sent requests, Past. Chatbot guides follow the menus.
+- Tests: `providers/test_links.py` (both directions, notes and reasons, only connected businesses, only your own links, the database rule), e2e `connections.spec.ts`.
 
 ### Lab and pharmacy plan (started 2026-11-30, branch `feature_lab_pharmacy`)
 

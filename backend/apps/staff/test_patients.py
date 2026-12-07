@@ -238,3 +238,43 @@ def test_the_list_shows_visited_date_hospital_records_and_payment(world):
     assert (row()["payment"], row()["pending_amount"]) == ("pending", 500)
     c.post(f"/api/hospital-admin/payments/{a['id']}/complete/", {"method": "cash"}, format="json")
     assert (row()["payment"], row()["pending_amount"]) == ("completed", 0)
+
+
+@pytest.mark.django_db
+def test_records_and_test_recommendations_keep_the_hospital_they_come_from(world):
+    """Connections phase 2 (2026-12-01): the hospital is saved when a record or recommendation is made."""
+    from apps.doctors.models import DoctorProfile
+    from apps.labs.models import LabRecommendation
+    from apps.records.models import MedicalRecord
+
+    w = world
+    desk = client_for(w["desk"])
+    assert desk.post(f"{BASE}add/", {"patient_id": w["asha_id"]}, format="json").status_code == 201  # joins the list
+    r = upload(desk, w["asha_id"], "Discharge summary")
+    assert r.status_code == 201, r.json()
+    assert MedicalRecord.objects.get(pk=r.json()["id"]).issued_by_hospital == w["city"]
+    assert r.json()["issued_by_hospital_name"] == "City Hospital"
+
+    # A doctor's prescription and recommendation carry the doctor's hospital at that moment.
+    doc = User.objects.create_user("doc@city.example", "pw", role="doctor", first_name="Ravi")
+    profile = DoctorProfile.objects.get(user=doc)
+    profile.hospital = w["city"]
+    profile.save()
+    rx = client_for(doc).post("/api/records/prescriptions/", {
+        "patient_id": w["asha_id"], "file": SimpleUploadedFile("rx.pdf", PDF, content_type="application/pdf")}, format="multipart")
+    assert rx.status_code == 201, rx.json()
+    rec = client_for(doc).post("/api/labs/recommendations/", {"patient_id": w["asha_id"], "tests": ["CBC"]}, format="json")
+    assert rec.json()["hospital_name"] == "City Hospital"
+    # The doctor moves to another hospital: history stays with City Hospital; new ones go with the new one.
+    profile.hospital = Hospital.objects.get(name="Other Hospital")
+    profile.save()
+    assert MedicalRecord.objects.get(pk=rx.json()["id"]).issued_by_hospital == w["city"]
+    assert LabRecommendation.objects.get(pk=rec.json()["id"]).hospital == w["city"]
+    later = client_for(doc).post("/api/labs/recommendations/", {"patient_id": w["asha_id"], "tests": ["ECG"]}, format="json")
+    assert later.json()["hospital_name"] == "Other Hospital"
+
+    # The patient's own uploads come from no hospital.
+    mine = client_for(w["asha"]).post("/api/records/", {
+        "title": "My scan", "record_type": "scan", "file": SimpleUploadedFile("s.pdf", PDF, content_type="application/pdf")},
+        format="multipart")
+    assert mine.status_code == 201 and MedicalRecord.objects.get(pk=mine.json()["id"]).issued_by_hospital is None

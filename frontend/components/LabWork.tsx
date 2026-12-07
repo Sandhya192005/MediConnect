@@ -16,6 +16,7 @@ import Link from "next/link";
 import { EmptyState, IconTile, Panel, SkeletonRows } from "./DashboardShell";
 import Icon from "./Icons";
 import { HomeVisitLine, LabStatusPill, LabSteps, num, ResultsTable } from "./LabOrders";
+import type { HospitalLink } from "./HospitalLinks";
 import PageHeader from "./PageHeader";
 import RoleGuard from "./RoleGuard";
 
@@ -270,10 +271,16 @@ function WalkInForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => 
   const [pid, setPid] = useState("");
   const [picked, setPicked] = useState<number[]>([]);
   const [notes, setNotes] = useState("");
+  // The connected hospital the patient's prescription names (owner request 2026-12-02): the order joins its report.
+  const [hospitals, setHospitals] = useState<{ id: number; name: string }[]>([]);
+  const [hospital, setHospital] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
     api<LabTest[]>("/api/lab/tests/?active=1").then(setTests).catch((e) => setError(errorMessage(e)));
+    api<HospitalLink[]>("/api/provider/hospital-links/")
+      .then((links) => setHospitals(links.filter((l) => l.status === "connected").map((l) => l.hospital)))
+      .catch((e) => setError(errorMessage(e)));
   }, []);
 
   async function save(e: React.FormEvent) {
@@ -281,7 +288,7 @@ function WalkInForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => 
     setBusy(true);
     setError("");
     try {
-      await api("/api/lab/orders/", { method: "POST", body: JSON.stringify({ patient_id: pid, tests: picked, notes }) });
+      await api("/api/lab/orders/", { method: "POST", body: JSON.stringify({ patient_id: pid, tests: picked, notes, ...(hospital && { hospital: Number(hospital) }) }) });
       onSaved();
     } catch (err) {
       setError(errorMessage(err));
@@ -314,6 +321,14 @@ function WalkInForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => 
           </div>
         )}
       </fieldset>
+      <label className="block text-sm font-medium text-slate-700">
+        Prescription from <span className="font-normal text-slate-400">(only if it names the hospital)</span>
+        <select className="input mt-1" value={hospital} onChange={(e) => setHospital(e.target.value)}>
+          <option value="">No connected hospital</option>
+          {hospitals.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
+        </select>
+      </label>
+      <p className="text-xs text-slate-400">That hospital will see this test, its report and payment status. Only your connected hospitals are listed.</p>
       <label className="block text-sm font-medium text-slate-700">
         Note <span className="font-normal text-slate-400">(optional)</span>
         <input className="input mt-1" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />

@@ -15,6 +15,8 @@ export type E2EData = {
   platform: { email: string };
   partner_hospital: { id: number; name: string };
   mock_hospital: { id: number; name: string };
+  /** A lab on the patient's map whose website is the mock site's lab page (2026-12-04). */
+  mock_place: { id: number; name: string };
   location: { lat: number; lng: number };
   /** A patient with one visit two days ago (auto-completed), for the no-show test. */
   no_show: { email: string; name: string; appointment: number };
@@ -137,3 +139,19 @@ export async function firstFreeSlot(request: APIRequestContext, day = tomorrow()
   if (!free) throw new Error(`No free slot for the E2E doctor on ${day}`);
   return free.start;
 }
+
+/**
+ * Uploads the documents a connection request needs (owner request 2026-12-04): a tiny made-up PDF for each
+ * required type, read from the business's own document list. `headers` = the business account's token.
+ */
+export async function uploadDocuments(request: APIRequestContext, headers: Record<string, string>) {
+  const list = await (await request.get(`${API}/api/business-documents/`, { headers })).json();
+  for (const d of list.documents.filter((x: { required: boolean }) => x.required)) {
+    const r = await request.post(`${API}/api/business-documents/`, {
+      headers,
+      multipart: { doc_type: d.type, file: { name: `${d.type}.pdf`, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% e2e test document\n%%EOF\n") } },
+    });
+    expect(r.status()).toBe(201);
+  }
+}
+

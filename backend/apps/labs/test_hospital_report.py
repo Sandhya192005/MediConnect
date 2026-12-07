@@ -1,0 +1,119 @@
+"""A connected hospital's referred patients at a lab (owner request 2026-12-01, connections phase 4)."""
+
+from decimal import Decimal
+
+import pytest
+
+from apps.doctors.models import DoctorProfile
+from apps.hospitals.models import Hospital
+from apps.providers.models import HospitalLink
+from apps.staff.models import HospitalAdmin
+
+from . import billing
+from .models import LabBill, LabOrder
+from .tests import User, client_for, private_media, run_to_ready, world  # noqa: F401  (fixtures)
+
+
+@pytest.fixture
+def linked(world):
+    w = world
+    abc = Hospital.objects.create(name="ABC Hospital", city="Chennai", is_approved=True)
+    xyz = Hospital.objects.create(name="XYZ Hospital", city="Chennai", is_approved=True)
+    desk = User.objects.create_user("desk@abc.com", "pw", role="hospital")
+    HospitalAdmin.objects.create(user=desk, hospital=abc)
+    link = HospitalLink.objects.create(hospital=abc, provider=w["lab"], requested_by="provider", status="connected")
+    DoctorProfile.objects.filter(user=w["doctor"]).update(hospital=abc)
+    other_doc = User.objects.create_user("xyzdoc@x.com", "pw", role="doctor", first_name="Ravi")
+    DoctorProfile.objects.filter(user=other_doc).update(hospital=xyz)
+    doc, pat, lab = client_for(w["doctor"]), client_for(w["patient"]), client_for(w["lab_user"])
+
+    def referred(test, by=doc):
+        rec = by.post("/api/labs/recommendations/", {"patient_id": w["pid"], "tests": [test.name]}, format="json").json()
+        r = pat.post("/api/labs/orders/", {"lab": w["lab"].id, "tests": [test.id], "recommendation": rec["id"]}, format="json")
+        assert r.status_code == 201, r.json()
+        return LabOrder.objects.get(pk=r.json()["id"])
+
+    done = referred(w["glucose"])  # ABC: report ready, bill paid (₹150)
+    item = lab.get(f"/api/lab/orders/{done.id}/").json()["items"][0]
+    run_to_ready(lab, done.id, w, [{"item": item["id"], "parameter": item["parameters"][0]["id"], "value": "92"}])
+    billing.complete(billing.create(w["lab"], done.id, w["lab_user"], {}), {"method": "cash"})
+    waiting = referred(w["cbc"])  # ABC: in progress, bill pending (₹400)
+    billing.create(w["lab"], waiting.id, w["lab_user"], {})
+    gone = referred(w["glucose"])  # ABC: cancelled by the patient
+    assert pat.post(f"/api/labs/orders/{gone.id}/cancel/").status_code == 200
+    # Not ABC's: another hospital's referral, the patient's own booking, and a walk-in at the lab.
+    referred(w["cbc"], by=client_for(other_doc))
+    pat.post("/api/labs/orders/", {"lab": w["lab"].id, "tests": [w["glucose"].id]}, format="json")
+    lab.post("/api/lab/orders/", {"patient_id": w["pid"], "tests": [w["cbc"].id]}, format="json")
+    return {**w, "xyz": xyz, "abc": abc, "desk": desk, "link": link, "done": done, "waiting": waiting, "gone": gone}
+
+
+@pytest.mark.django_db
+def test_the_lab_sees_only_this_hospitals_referrals_with_its_money(linked):
+    w = linked
+    data = client_for(w["lab_user"]).get(f"/api/provider/hospital-links/{w['link'].id}/report/").json()
+    assert data["kind"] == "lab" and data["link"]["hospital"]["name"] == "ABC Hospital"
+    t = data["totals"]
+    assert (t["requests"], t["in_progress"], t["completed"], t["cancelled"], t["patients"], t["tests"]) == (2, 1, 1, 1, 1, 2)
+    assert (Decimal(t["revenue"]), Decimal(t["received"]), Decimal(t["pending"])) == (Decimal("550"), Decimal("150"), Decimal("400"))
+    rows = {r["id"]: r for r in data["orders"]}
+    assert set(rows) == {w["done"].id, w["waiting"].id, w["gone"].id}  # never XYZ's, the patient's own, or walk-ins
+    done = rows[w["done"].id]
+    assert (done["test_status_label"], done["payment_status_label"]) == ("Completed", "Completed")
+    assert done["patient"] == {"name": "Nila R", "patient_id": w["pid"]} and done["recommended_by"] == "Dr. Asha K"
+    assert done["tests"] == [{"name": "Fasting blood sugar", "price": "150.00"}] and done["report"]["record_type"] == "lab_report"
+    waiting = rows[w["waiting"].id]
+    assert (waiting["test_status_label"], waiting["payment_status_label"], waiting["report"]) == ("In Progress", "Pending", None)
+    assert (rows[w["gone"].id]["test_status_label"], rows[w["gone"].id]["payment_status_label"]) == ("Cancelled", "No bill yet")
+
+
+@pytest.mark.django_db
+def test_the_hospital_sees_its_patients_tests_and_reports_but_not_the_labs_money_detail(linked):
+    w = linked
+    data = client_for(w["desk"]).get(f"/api/hospital-admin/provider-links/{w['link'].id}/report/").json()
+    assert data["link"]["provider"]["name"] == "City Diagnostics"
+    assert Decimal(data["totals"]["revenue"]) == Decimal("550") and data["totals"]["requests"] == 2
+    assert "received" not in data["totals"] and "pending" not in data["totals"]
+    done = next(r for r in data["orders"] if r["id"] == w["done"].id)
+    assert done["report"] is not None  # the hospital can open the report the patient keeps
+    assert client_for(w["desk"]).get(f"/api/records/{done['report']['id']}/file/").status_code == 200
+    # Disconnected: closed for both sides.
+    HospitalLink.objects.filter(pk=w["link"].pk).update(status="disconnected")
+    assert client_for(w["desk"]).get(f"/api/hospital-admin/provider-links/{w['link'].id}/report/").status_code == 403
+    assert client_for(w["lab_user"]).get(f"/api/provider/hospital-links/{w['link'].id}/report/").status_code == 403
+    assert LabBill.objects.count() == 2  # nothing changed by looking
+
+
+@pytest.mark.django_db
+def test_a_walk_in_whose_prescription_names_a_connected_hospital_is_in_its_report(linked):
+    """Owner request 2026-12-02: the lab records the hospital at its counter."""
+    w = linked
+    lab, desk = client_for(w["lab_user"]), client_for(w["desk"])
+    body = {"patient_id": w["pid"], "tests": [w["cbc"].id]}
+    r = lab.post("/api/lab/orders/", {**body, "hospital": w["abc"].id}, format="json")
+    assert r.status_code == 201, r.json()
+    oid = r.json()["id"]
+    assert r.json()["referred_by_hospital_name"] == "ABC Hospital"
+    billing.create(w["lab"], oid, w["lab_user"], {})
+    for data in (lab.get(f"/api/provider/hospital-links/{w['link'].id}/report/").json(),
+                 desk.get(f"/api/hospital-admin/provider-links/{w['link'].id}/report/").json()):
+        rows = {x["id"]: x for x in data["orders"]}
+        assert (rows[oid]["referral"], rows[oid]["recommended_by"]) == ("prescription", None)
+        assert rows[oid]["payment_status_label"] == "Pending" and rows[w["done"].id]["referral"] == "recommendation"
+        assert data["totals"]["requests"] == 3 and Decimal(data["totals"]["revenue"]) == Decimal("950")
+        assert len(data["orders"]) == 4  # the plain walk-in and the other orders still aren't there
+    # The patient sees which hospital the lab recorded.
+    mine = {x["id"]: x for x in client_for(w["patient"]).get("/api/labs/orders/").json()}
+    assert mine[oid]["referred_by_hospital_name"] == "ABC Hospital"
+
+    # Only a hospital the lab is connected with; nothing is saved otherwise.
+    before = LabOrder.objects.count()
+    for bad in (w["xyz"].id, 999999, "abc"):
+        assert lab.post("/api/lab/orders/", {**body, "hospital": bad}, format="json").status_code == 400
+    HospitalLink.objects.filter(pk=w["link"].pk).update(status="disconnected")
+    assert lab.post("/api/lab/orders/", {**body, "hospital": w["abc"].id}, format="json").status_code == 400
+    assert LabOrder.objects.count() == before
+    # A patient can't set it on their own booking.
+    own = client_for(w["patient"]).post("/api/labs/orders/", {"lab": w["lab"].id, "tests": [w["cbc"].id],
+                                                              "hospital": w["abc"].id}, format="json")
+    assert own.status_code == 201 and LabOrder.objects.get(pk=own.json()["id"]).referred_by_hospital is None

@@ -43,6 +43,11 @@ class MedicalRecord(models.Model):
     # upload. Any signed-up lab may upload by patient ID (owner decision: labs keep their own records here).
     uploaded_by_provider = models.ForeignKey("providers.Provider", on_delete=models.SET_NULL, null=True, blank=True,
                                              related_name="uploaded_records")
+    # The hospital a record comes from, saved when it's made (owner decision 2026-12-01, connections phase 2):
+    # the hospital that uploaded it, or the hospital the uploading doctor worked at then. A doctor moving
+    # later doesn't move history. Null for the patient's and labs' own uploads.
+    issued_by_hospital = models.ForeignKey("hospitals.Hospital", on_delete=models.SET_NULL, null=True, blank=True,
+                                           related_name="issued_records")
     hidden_for_patient = models.BooleanField(default=False)
     hidden_for_hospital = models.BooleanField(default=False)
     hidden_for_provider = models.BooleanField(default=False)

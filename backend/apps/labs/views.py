@@ -3,7 +3,7 @@ Lab Tests and orders (owner request 2026-11-30, lab & pharmacy Step 3).
 
 The lab's own side (IsLab, everything limited to request.provider):
   CRUD  /api/lab/tests/                           its catalog, with the values each test measures
-  GET   /api/lab/orders/?status=&q=               its orders;  POST {patient_id, tests: [ids], notes}
+  GET   /api/lab/orders/?status=&q=               its orders;  POST {patient_id, tests: [ids], notes, hospital?}
   POST  /api/lab/orders/<id>/collect/ {collected_by?}   ordered → sample collected (gives the sample ID)
   POST  /api/lab/orders/<id>/process/                    → processing
   PUT   /api/lab/orders/<id>/results/ {results: [...]}   enter / correct the values
@@ -51,7 +51,7 @@ def _patient_by_id(patient_id):
 
 
 def _orders():
-    return (LabOrder.objects.select_related("lab", "patient__patient_profile", "ordered_by", "collected_by",
+    return (LabOrder.objects.select_related("lab", "referred_by_hospital", "patient__patient_profile", "ordered_by", "collected_by",
                                             "verified_by", "report")
             .prefetch_related(Prefetch("items", queryset=LabOrderItem.objects.select_related("test")
                                        .prefetch_related("results", "test__parameters")),
@@ -111,11 +111,12 @@ class LabOrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets
                          status=code)
 
     def create(self, request):
-        """A walk-in patient: the lab enters the patient ID and the tests."""
+        """A walk-in patient: the patient ID, the tests, and the connected hospital their prescription names (if any)."""
         lab = request.provider
         patient = _patient_by_id(request.data.get("patient_id"))
         order = services.create_order(lab=lab, patient=patient, source=LabOrder.Source.LAB, by=request.user,
-                                      test_ids=request.data.get("tests"), notes=request.data.get("notes", ""))
+                                      test_ids=request.data.get("tests"), notes=request.data.get("notes", ""),
+                                      referred_by=services.connected_hospital(lab, request.data.get("hospital")))
         # The lab learned who the patient is from their ID: in the patient's access history, as in Step 2.
         log_access(viewer=request.user, patient=patient, hospital=None, action=RecordAccess.Action.VIEW_LIST,
                    place=lab.name)

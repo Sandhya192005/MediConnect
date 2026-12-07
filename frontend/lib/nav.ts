@@ -17,6 +17,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { label: "My Medical Records", icon: "folder", href: "/patient/records" },
     { label: "Lab Tests", icon: "flask", href: "/patient/lab-tests" }, // lab orders and results (2026-11-30)
     { label: "Find a Medicine", icon: "pill", href: "/patient/medicines" }, // pharmacies with it in stock (Step 9)
+    { label: "Pharmacies & Labs", icon: "pin", href: "/patient/places" }, // every one on the map (2026-12-04)
     { label: "My Payments", icon: "rupee", href: "/patient/payments" }, // payment slips from hospitals (2026-11-21)
     // Profile = who you are; Settings = the account (owner request 2026-11-30: no detail shown in two places).
     { label: "My Profile", icon: "user", href: "/patient/profile" },
@@ -45,6 +46,9 @@ export const NAV: Record<Role, NavItem[]> = {
     { label: "Appointments", icon: "calendar", href: "/admin/appointments" },
     { label: "Staff & Salary", icon: "rupee", href: "/admin/salary" },
     { label: "Reports", icon: "chart", href: "/admin/reports" },
+    // Connections with pharmacies and labs (owner request 2026-12-01).
+    { label: "Connect Pharmacy", icon: "pill", href: "/admin/connect-pharmacy" },
+    { label: "Connect Labs", icon: "flask", href: "/admin/connect-labs" },
     // The profile sits just above Settings, as on the lab and pharmacy menus (owner request 2026-11-30).
     { label: "Hospital Profile", icon: "hospital", href: "/admin/hospital" },
     { label: "Settings", icon: "settings", href: "/settings" },
@@ -58,6 +62,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { label: "Patient Reports", icon: "file", href: "/lab/reports" },
     { label: "Home Collection", icon: "pin", href: "/lab/home" },
     { label: "Bills", icon: "rupee", href: "/lab/bills" },
+    { label: "Connected Hospitals", icon: "hospital", href: "/lab/hospitals" }, // 2026-12-01
     { label: "Employees", icon: "users", href: "/lab/staff" },
     { label: "Lab Profile", icon: "flask", href: "/lab/profile" },
     { label: "Settings", icon: "settings", href: "/settings" },
@@ -68,6 +73,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { label: "Shelves", icon: "grid", href: "/pharmacy/shelves" },
     { label: "Sales & Bills", icon: "rupee", href: "/pharmacy/sales" },
     { label: "Prescriptions", icon: "file", href: "/pharmacy/prescriptions" },
+    { label: "Connected Hospitals", icon: "hospital", href: "/pharmacy/hospitals" }, // 2026-12-01
     { label: "Employees", icon: "users", href: "/pharmacy/staff" },
     { label: "Pharmacy Profile", icon: "pill", href: "/pharmacy/profile" },
     { label: "Settings", icon: "settings", href: "/settings" },

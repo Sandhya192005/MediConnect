@@ -35,15 +35,20 @@ class ProviderConnectionRequestViewSet(mixins.ListModelMixin, viewsets.GenericVi
             qs = qs.filter(provider__kind=kind)
         return qs
 
-    def _decide(self, request, pk, approve: bool):
+    def _decide(self, request, pk, approve: bool, changes: bool = False):
+        from apps.verification.services import require_documents
+
         with transaction.atomic():
             req = get_object_or_404(ProviderConnectionRequest.objects.select_for_update().select_related("provider"), pk=pk)
             if req.status != ProviderConnectionRequest.Status.PENDING:
                 raise ValidationError({"detail": f"This request is already {req.get_status_display().lower()}."})
             note = str(request.data.get("note", "")).strip()[:500]
             if not approve and not note:
-                raise ValidationError({"note": "Tell them why, so they can fix it and ask again."})
-            req.status = ProviderConnectionRequest.Status.APPROVED if approve else ProviderConnectionRequest.Status.DECLINED
+                raise ValidationError({"note": "Tell them what to fix." if changes else "Tell them why, so they can fix it and ask again."})
+            if approve:
+                require_documents(req.provider)  # never approved without its licence and registrations (2026-12-04)
+            req.status = (ProviderConnectionRequest.Status.APPROVED if approve
+                          else ProviderConnectionRequest.Status.CHANGES if changes else ProviderConnectionRequest.Status.DECLINED)
             req.admin_note, req.decided_by, req.decided_at = note, request.user, timezone.now()
             req.save()
             if approve:
@@ -52,8 +57,10 @@ class ProviderConnectionRequestViewSet(mixins.ListModelMixin, viewsets.GenericVi
 
         p = req.provider
         word = p.get_kind_display().lower()
-        title = f"Your {word} is connected" if approve else "Connection request declined"
+        title = (f"Your {word} is connected" if approve
+                 else "MediConnect asked for changes" if changes else "Connection request declined")
         msg = (f"{p.name} is now on MediConnect." if approve
+               else f"Please fix your documents and send the request again: {note}" if changes
                else f"MediConnect declined the request for {p.name}: {note}")
         notify(_accounts(p), f"provider_{req.status}", title, msg, area_for(p.kind))
         return Response(ProviderConnectionRequestSerializer(req).data)
@@ -65,6 +72,11 @@ class ProviderConnectionRequestViewSet(mixins.ListModelMixin, viewsets.GenericVi
     @action(detail=True, methods=["post"])
     def decline(self, request, pk=None):
         return self._decide(request, pk, approve=False)
+
+    @action(detail=True, methods=["post"], url_path="ask-changes")
+    def ask_changes(self, request, pk=None):
+        """The documents need fixing (2026-12-04): the request goes back to the business with the note."""
+        return self._decide(request, pk, approve=False, changes=True)
 
 
 class ConnectedProviderSerializer(serializers.ModelSerializer):

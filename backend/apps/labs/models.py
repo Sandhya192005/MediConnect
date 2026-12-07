@@ -91,6 +91,11 @@ class LabOrder(models.Model):
     patient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="lab_orders")
     source = models.CharField(max_length=10, choices=Source.choices)
     ordered_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    # A walk-in whose prescription names a hospital the lab is connected with (owner request 2026-12-02): recorded
+    # by the lab at its counter, so the order is in that hospital's report. A doctor's recommendation on
+    # MediConnect is linked through LabRecommendation instead.
+    referred_by_hospital = models.ForeignKey("hospitals.Hospital", on_delete=models.SET_NULL, null=True, blank=True,
+                                             related_name="referred_lab_orders")
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.ORDERED)
     sample_id = models.CharField(max_length=30, blank=True, help_text="Given when the sample is collected")
     notes = models.CharField(max_length=500, blank=True, help_text="From whoever ordered (e.g. the doctor's reason)")
@@ -325,6 +330,10 @@ class LabRecommendation(models.Model):
     notes = models.CharField(max_length=500, blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
     order = models.ForeignKey(LabOrder, on_delete=models.SET_NULL, null=True, blank=True, related_name="recommendations")
+    # The hospital the doctor worked at when recommending (connections phase 2, 2026-12-01): the lab and the
+    # hospital see these tests as "referred by that hospital". A doctor moving later doesn't move history.
+    hospital = models.ForeignKey("hospitals.Hospital", on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name="lab_recommendations")
     closed_note = models.CharField(max_length=200, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

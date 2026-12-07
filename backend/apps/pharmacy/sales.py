@@ -87,6 +87,7 @@ def sell(pharmacy: Provider, user, data) -> Sale:
     with transaction.atomic():
         Provider.objects.select_for_update().get(pk=pharmacy.pk)
         sale = Sale(pharmacy=pharmacy, patient=patient, sold_by=user, method=method, rx_note=rx_note, prescription=prescription,
+                    rx_hospital_id=prescription.issued_by_hospital_id if prescription else None,
                     customer_name=" ".join(str(data.get("customer_name") or "").split())[:120],
                     notes=" ".join(str(data.get("notes") or "").split())[:300], subtotal=0, total=0)
         plan = []

@@ -54,7 +54,10 @@ def recommend(*, doctor, patient, tests, notes="") -> LabRecommendation:
     notes = str(notes or "").strip()
     if len(notes) > 500:
         raise ValidationError({"notes": "Keep the note under 500 characters."})
-    rec = LabRecommendation.objects.create(doctor=doctor, patient=patient, tests=names, notes=notes)
+    from apps.records.services import staff_hospital
+
+    rec = LabRecommendation.objects.create(doctor=doctor, patient=patient, tests=names, notes=notes,
+                                           hospital=staff_hospital(doctor))
     _notify([patient], "lab_recommended", "Tests recommended",
             f"{doctor_name(doctor)} recommends: {', '.join(names)}. Book them at any lab on Lab Tests.", "/patient/lab-tests")
     return rec
@@ -86,12 +89,13 @@ def doctors_to_tell(order: LabOrder):
 class LabRecommendationSerializer(serializers.ModelSerializer):
     status_label = serializers.CharField(source="get_status_display", read_only=True)
     doctor_name = serializers.SerializerMethodField()
+    hospital_name = serializers.CharField(source="hospital.name", read_only=True, default=None)
     patient = serializers.SerializerMethodField()
     order = serializers.SerializerMethodField()
 
     class Meta:
         model = LabRecommendation
-        fields = ["id", "tests", "notes", "status", "status_label", "doctor_name", "patient", "order",
+        fields = ["id", "tests", "notes", "status", "status_label", "doctor_name", "hospital_name", "patient", "order",
                   "closed_note", "created_at", "updated_at"]
 
     def get_doctor_name(self, r):
@@ -115,7 +119,7 @@ class LabRecommendationViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        qs = (LabRecommendation.objects.select_related("doctor", "patient__patient_profile", "order__lab")
+        qs = (LabRecommendation.objects.select_related("doctor", "hospital", "patient__patient_profile", "order__lab")
               .prefetch_related("order__items"))
         return qs.filter(patient=user) if user.role == "patient" else qs.filter(doctor=user)
 

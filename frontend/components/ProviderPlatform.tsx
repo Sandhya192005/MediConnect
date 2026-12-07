@@ -1,5 +1,6 @@
 "use client";
 
+import { DocumentList } from "./BusinessDocuments";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -38,7 +39,7 @@ export function ProviderRequests({ show }: { show: "pending" | "" }) {
   }, [show]);
   useEffect(load, [load]);
 
-  async function decide(r: ProviderConnectionRequest, action: "approve" | "decline") {
+  async function decide(r: ProviderConnectionRequest, action: "approve" | "decline" | "ask-changes") {
     setBusy(r.id);
     setError("");
     try {
@@ -70,7 +71,7 @@ export function ProviderRequests({ show }: { show: "pending" | "" }) {
             <li key={r.id} aria-label={r.provider_name} className="rounded-xl border border-slate-100 p-4">
               <div className="flex flex-wrap items-start gap-3">
                 <IconTile icon={ICON[r.provider_kind]} size="sm"
-                          tone={r.status === "approved" ? "teal" : r.status === "declined" || r.status === "disconnected" ? "rose" : "indigo"} />
+                          tone={r.status === "approved" ? "teal" : r.status === "declined" || r.status === "disconnected" ? "rose" : r.status === "changes" ? "orange" : "indigo"} />
                 <div className="min-w-0 flex-1">
                   <p className="font-[650] text-[#00295c]">
                     {r.provider_name} <span className="font-normal text-slate-500">· {r.provider_kind === "lab" ? "Lab" : "Pharmacy"} · {r.provider_city}</span>
@@ -88,14 +89,19 @@ export function ProviderRequests({ show }: { show: "pending" | "" }) {
                       {r.admin_note && `: ${r.admin_note}`}
                     </p>
                   )}
+                  <DocumentList docs={r.documents} name={r.provider_name} />
                 </div>
               </div>
               {r.status === "pending" && (
                 <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
                   <input className="input flex-1" maxLength={500} aria-label={`Note to ${r.provider_name}`}
-                         placeholder="Note to them (needed when declining)"
+                         placeholder="Note to them (needed to ask for changes or decline)"
                          value={notes[r.id] ?? ""} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })} />
-                  <button onClick={() => decide(r, "approve")} disabled={busy === r.id} className="btn-solid px-4 py-2">Approve</button>
+                  <button onClick={() => decide(r, "approve")} disabled={busy === r.id || r.missing_documents.length > 0}
+                          title={r.missing_documents.length ? "A required document is missing: ask for changes" : undefined}
+                          className="btn-solid px-4 py-2">Approve</button>
+                  <button onClick={() => decide(r, "ask-changes")} disabled={busy === r.id}
+                          className="btn border border-amber-200 bg-white px-4 py-2 text-amber-800 hover:bg-amber-50">Ask for changes</button>
                   <button onClick={() => decide(r, "decline")} disabled={busy === r.id}
                           className="btn border border-red-200 bg-white px-4 py-2 text-red-700 hover:bg-red-50">Decline</button>
                 </div>

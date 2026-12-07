@@ -1,0 +1,484 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { api, errorMessage } from "@/lib/api";
+import { fmtDateTime, fmtRupees, type MedicalRecord } from "@/lib/types";
+import { EmptyState, IconTile, Panel, SkeletonRows, StatCard } from "./DashboardShell";
+import type { HospitalLink } from "./HospitalLinks";
+import Icon from "./Icons";
+import RecordList from "./RecordList";
+import RoleGuard from "./RoleGuard";
+
+/**
+ * One connected link's details (owner request 2026-12-01, connections phases 3-4): that hospital's patients at
+ * that pharmacy (purchases on prescriptions from the hospital or its doctors) or lab (tests its doctors
+ * recommended), and only those.
+ * - the hospital opens it from Connect Pharmacy: orders, patients, medicines, prescriptions, payment status, sales;
+ * - the pharmacy opens it from Connected Hospitals: the same, plus its profit (never shown to the hospital).
+ */
+
+type Side = "hospital" | "provider";
+type PharmacyOrder = {
+  id: number;
+  number: string;
+  sold_at: string;
+  payment_status: "completed" | "cancelled";
+  payment_status_label: string;
+  method: string;
+  total: string;
+  discount: string;
+  patient: { name: string; patient_id: string | null };
+  medicines: { name: string; quantity: number; unit_price: string; amount: string }[];
+  /** Null when it was removed from the records (the sale itself stays in the report). */
+  prescription: MedicalRecord | null;
+  cancel_reason: string;
+  profit?: string;
+  units_without_cost?: number;
+  share: RowShare | null;
+};
+type PharmacyReport = {
+  link: HospitalLink;
+  kind: "pharmacy";
+  totals: { orders: number; cancelled: number; patients: number; medicines_sold: number; sales_total: string; profit?: string; units_without_cost?: number };
+  orders: PharmacyOrder[];
+  share: LinkShare;
+};
+
+export function PharmacyLinkReportPage({ side }: { side: Side }) {
+  return (
+    <RoleGuard role={side === "hospital" ? "hospital" : "pharmacy"}>
+      <Report side={side} />
+    </RoleGuard>
+  );
+}
+
+function Report({ side }: { side: Side }) {
+  const { id } = useParams<{ id: string }>();
+  const [data, setData] = useState<PharmacyReport | null>(null);
+  const [error, setError] = useState("");
+  const [show, setShow] = useState<"all" | "completed" | "cancelled">("all");
+  const [q, setQ] = useState("");
+  const back = side === "hospital" ? { href: "/admin/connect-pharmacy", label: "Connect Pharmacy" } : { href: "/pharmacy/hospitals", label: "Connected Hospitals" };
+
+  const [reloads, setReloads] = useState(0);
+  useEffect(() => {
+    const url = side === "hospital" ? `/api/hospital-admin/provider-links/${id}/report/` : `/api/provider/hospital-links/${id}/report/`;
+    api<PharmacyReport>(url).then(setData).catch((e) => setError(errorMessage(e)));
+  }, [id, side, reloads]);
+
+  const orders = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    return (data?.orders ?? []).filter((o) => (show === "all" || o.payment_status === show)
+      && (!term || o.patient.name.toLowerCase().includes(term) || (o.patient.patient_id ?? "").toLowerCase().includes(term)
+        || o.medicines.some((m) => m.name.toLowerCase().includes(term))));
+  }, [data, q, show]);
+
+  const other = data ? (side === "hospital" ? data.link.provider : data.link.hospital) : null;
+  const t = data?.totals;
+  return (
+    <div className="space-y-6">
+      <Link href={back.href} className="dash-link text-sm"><Icon name="arrow" className="h-4 w-4 rotate-180" /> {back.label}</Link>
+      {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
+      {!data || !other || !t ? (!error && <SkeletonRows rows={6} />) : (
+        <>
+          <section aria-label="Connected with" className="dash-card flex flex-wrap items-center gap-4 p-5">
+            <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#00295c] text-white">
+              <Icon name={side === "hospital" ? "pill" : "hospital"} className="h-7 w-7" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h1 className="text-xl font-bold text-[#00295c]">{other.name}</h1>
+              <p className="text-sm text-slate-500">
+                {[other.address, other.city].filter(Boolean).join(", ")}{other.phone && ` · ${other.phone}`}
+                {data.link.decided_at && ` · connected ${fmtDateTime(data.link.decided_at)}`}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                {side === "hospital"
+                  ? "Your patients' purchases here, on prescriptions from your hospital or your doctors. Nothing else is shown."
+                  : `Purchases on prescriptions from ${other.name} or its doctors. Other customers aren't included.`}
+              </p>
+            </div>
+          </section>
+
+          <SharePanel share={data.share} side={side} kind={data.kind} linkId={data.link.id} onChange={() => setReloads((n) => n + 1)} />
+
+          <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${side === "provider" ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
+            <StatCard icon="file" label="Medicine orders" value={t.orders} detail={t.cancelled ? `${t.cancelled} cancelled` : "None cancelled"} />
+            <StatCard icon="users" label="Patients" value={t.patients} />
+            <StatCard icon="pill" label="Medicines sold" value={t.medicines_sold} detail="Units" />
+            <StatCard icon="rupee" label="Total sales" value={fmtRupees(t.sales_total)} detail="Completed orders" />
+            {side === "provider" && t.profit !== undefined && (
+              <StatCard icon="chart" label="Profit" value={fmtRupees(t.profit)}
+                        detail={t.units_without_cost ? `${t.units_without_cost} unit${t.units_without_cost === 1 ? "" : "s"} without a purchase price not counted` : "Only you see this"} />
+            )}
+          </div>
+
+          <Panel title={`Orders (${orders.length})`}>
+            <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+              <input className="input rounded-xl py-2" placeholder="Search patient, patient ID or medicine" aria-label="Search orders"
+                     value={q} onChange={(e) => setQ(e.target.value)} />
+              <div className="flex gap-2" role="group" aria-label="Payment status">
+                {(["all", "completed", "cancelled"] as const).map((s) => (
+                  <button key={s} onClick={() => setShow(s)} aria-pressed={show === s} className={show === s ? "chip-active" : "chip"}>
+                    {s === "all" ? "All" : s === "completed" ? "Completed" : "Cancelled"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {orders.length === 0 ? (
+              <EmptyState icon="pill" title={data.orders.length ? "No orders match" : "No orders yet"}
+                          text="Orders appear here when a patient buys medicines on a prescription from this hospital." />
+            ) : (
+              <ul className="space-y-3">{orders.map((o) => <OrderRow key={o.id} o={o} side={side} />)}</ul>
+            )}
+          </Panel>
+        </>
+      )}
+    </div>
+  );
+}
+
+function OrderRow({ o, side }: { o: PharmacyOrder; side: Side }) {
+  const paid = o.payment_status === "completed";
+  return (
+    <li aria-label={`Order ${o.number}`} className="space-y-3 rounded-xl border border-slate-100 p-4">
+      <div className="flex flex-wrap items-start gap-3">
+        <IconTile icon="pill" size="sm" />
+        <div className="min-w-0 flex-1">
+          <p className="font-[650] text-[#00295c]">{o.patient.name} {o.patient.patient_id && <span className="font-mono text-xs text-slate-500">· {o.patient.patient_id}</span>}</p>
+          <p className="text-xs text-slate-500">Bill <span className="font-mono">{o.number}</span> · {fmtDateTime(o.sold_at)}{paid && ` · ${o.method.toUpperCase()}`}</p>
+        </div>
+        <span data-testid="payment-status" className={`rounded-full px-2.5 py-0.5 text-[11px] font-[650] ring-1 ${paid ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-slate-100 text-slate-500 ring-slate-200"}`}>
+          {o.payment_status_label}
+        </span>
+      </div>
+      <table className="w-full text-left text-sm">
+        <thead><tr className="text-xs text-slate-400"><th className="py-1 font-medium">Medicine</th><th className="py-1 text-right font-medium">Qty</th><th className="py-1 text-right font-medium">Amount</th></tr></thead>
+        <tbody className="divide-y divide-slate-100">
+          {o.medicines.map((m, i) => (
+            <tr key={i}><td className="py-1.5 text-[#00295c]">{m.name}</td><td className="py-1.5 text-right">{m.quantity}</td><td className="py-1.5 text-right">{fmtRupees(m.amount)}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="text-sm text-[#00295c]">
+        Total <span className="font-[650]">{fmtRupees(o.total)}</span>
+        {Number(o.discount) > 0 && <span className="text-slate-500"> (after {fmtRupees(o.discount)} off)</span>}
+        {side === "provider" && o.profit !== undefined && <span className="text-slate-500"> · profit {fmtRupees(o.profit)}{o.units_without_cost ? ` (${o.units_without_cost} unit${o.units_without_cost === 1 ? "" : "s"} without cost)` : ""}</span>}
+      </p>
+      {!paid && o.cancel_reason && <p className="text-xs text-slate-500">Cancelled: {o.cancel_reason}</p>}
+      <ShareLine share={o.share} business="Pharmacy" />
+      <div className="rounded-xl bg-slate-50 p-3">
+        <p className="mb-1 text-xs font-[650] uppercase tracking-wide text-slate-500">Prescription</p>
+        {o.prescription ? (
+          <RecordList records={[o.prescription]} viewer="hospital" empty={{ title: "" }} />
+        ) : (
+          <p className="text-sm text-slate-500">This prescription was removed from the records.</p>
+        )}
+      </div>
+    </li>
+  );
+}
+
+
+/* ---------- Labs (phase 4) ---------- */
+
+type LabRow = {
+  id: number;
+  created_at: string;
+  sample_id: string;
+  patient: { name: string; patient_id: string | null };
+  tests: { name: string; price: string }[];
+  test_status: "in_progress" | "completed" | "cancelled";
+  test_status_label: string;
+  step_label: string;
+  report_ready_at: string | null;
+  cancel_reason: string;
+  payment_status: "pending" | "completed" | "none";
+  payment_status_label: string;
+  bill: { number: string; total: string } | null;
+  /** A doctor's recommendation on MediConnect, or a walk-in's prescription as the lab recorded it. */
+  referral: "recommendation" | "prescription";
+  recommended_by: string | null;
+  recommended_on: string | null;
+  report: MedicalRecord | null;
+  share: RowShare | null;
+};
+type LabReport = {
+  link: HospitalLink;
+  kind: "lab";
+  totals: { requests: number; in_progress: number; completed: number; cancelled: number; patients: number; tests: number; revenue: string; received?: string; pending?: string };
+  orders: LabRow[];
+  share: LinkShare;
+};
+
+/**
+ * The lab side of a connection: the tests that hospital's doctors recommended and the patients booked here.
+ * The lab also sees its Received / Pending money (from its bills); the hospital sees the total revenue only.
+ */
+export function LabLinkReportPage({ side }: { side: Side }) {
+  return (
+    <RoleGuard role={side === "hospital" ? "hospital" : "lab"}>
+      <LabReportView side={side} />
+    </RoleGuard>
+  );
+}
+
+const TEST_PILL: Record<LabRow["test_status"], string> = {
+  in_progress: "bg-amber-50 text-amber-800 ring-amber-200",
+  completed: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  cancelled: "bg-slate-100 text-slate-500 ring-slate-200",
+};
+const PAY_PILL: Record<LabRow["payment_status"], string> = {
+  pending: "bg-amber-50 text-amber-800 ring-amber-200",
+  completed: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  none: "bg-slate-100 text-slate-500 ring-slate-200",
+};
+
+function LabReportView({ side }: { side: Side }) {
+  const { id } = useParams<{ id: string }>();
+  const [data, setData] = useState<LabReport | null>(null);
+  const [error, setError] = useState("");
+  const [show, setShow] = useState<"all" | LabRow["test_status"]>("all");
+  const [q, setQ] = useState("");
+  const back = side === "hospital" ? { href: "/admin/connect-labs", label: "Connect Labs" } : { href: "/lab/hospitals", label: "Connected Hospitals" };
+
+  const [reloads, setReloads] = useState(0);
+  useEffect(() => {
+    const url = side === "hospital" ? `/api/hospital-admin/provider-links/${id}/report/` : `/api/provider/hospital-links/${id}/report/`;
+    api<LabReport>(url).then(setData).catch((e) => setError(errorMessage(e)));
+  }, [id, side, reloads]);
+
+  const rows = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    return (data?.orders ?? []).filter((o) => (show === "all" || o.test_status === show)
+      && (!term || o.patient.name.toLowerCase().includes(term) || (o.patient.patient_id ?? "").toLowerCase().includes(term)
+        || o.tests.some((x) => x.name.toLowerCase().includes(term))));
+  }, [data, q, show]);
+
+  const other = data ? (side === "hospital" ? data.link.provider : data.link.hospital) : null;
+  const t = data?.totals;
+  return (
+    <div className="space-y-6">
+      <Link href={back.href} className="dash-link text-sm"><Icon name="arrow" className="h-4 w-4 rotate-180" /> {back.label}</Link>
+      {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
+      {!data || !other || !t ? (!error && <SkeletonRows rows={6} />) : (
+        <>
+          <section aria-label="Connected with" className="dash-card flex flex-wrap items-center gap-4 p-5">
+            <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#00295c] text-white">
+              <Icon name={side === "hospital" ? "flask" : "hospital"} className="h-7 w-7" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h1 className="text-xl font-bold text-[#00295c]">{other.name}</h1>
+              <p className="text-sm text-slate-500">
+                {[other.address, other.city].filter(Boolean).join(", ")}{other.phone && ` · ${other.phone}`}
+                {data.link.decided_at && ` · connected ${fmtDateTime(data.link.decided_at)}`}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                {side === "hospital"
+                  ? "Your patients' tests here: recommended by your doctors, or walk-ins with your prescription (recorded by the lab). Nothing else is shown."
+                  : `Tests recommended by doctors of ${other.name}, and walk-ins you recorded with its prescription. Other patients aren't included.`}
+              </p>
+            </div>
+          </section>
+
+          <SharePanel share={data.share} side={side} kind={data.kind} linkId={data.link.id} onChange={() => setReloads((n) => n + 1)} />
+
+          <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${side === "provider" ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
+            <StatCard icon="flask" label="Test requests" value={t.requests} detail={t.cancelled ? `${t.cancelled} cancelled` : "None cancelled"} />
+            <StatCard icon="clock" label="In progress" value={t.in_progress} detail={`${t.completed} completed`} />
+            <StatCard icon="users" label="Patients" value={t.patients} detail={`${t.tests} test${t.tests === 1 ? "" : "s"}`} />
+            <StatCard icon="rupee" label="Total revenue" value={fmtRupees(t.revenue)} detail="From the lab's bills" />
+            {side === "provider" && t.received !== undefined && (
+              <StatCard icon="chart" label="Received" value={fmtRupees(t.received)} detail={`${fmtRupees(t.pending ?? "0")} pending · only you see this`} />
+            )}
+          </div>
+
+          <Panel title={`Test requests (${rows.length})`}>
+            <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+              <input className="input rounded-xl py-2" placeholder="Search patient, patient ID or test" aria-label="Search test requests"
+                     value={q} onChange={(e) => setQ(e.target.value)} />
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Test status">
+                {(["all", "in_progress", "completed", "cancelled"] as const).map((s) => (
+                  <button key={s} onClick={() => setShow(s)} aria-pressed={show === s} className={show === s ? "chip-active" : "chip"}>
+                    {s === "all" ? "All" : s === "in_progress" ? "In Progress" : s === "completed" ? "Completed" : "Cancelled"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {rows.length === 0 ? (
+              <EmptyState icon="flask" title={data.orders.length ? "No test requests match" : "No test requests yet"}
+                          text="They appear here when a patient books tests recommended by this hospital's doctors." />
+            ) : (
+              <ul className="space-y-3">{rows.map((o) => <LabRowView key={o.id} o={o} />)}</ul>
+            )}
+          </Panel>
+        </>
+      )}
+    </div>
+  );
+}
+
+function LabRowView({ o }: { o: LabRow }) {
+  return (
+    <li aria-label={`Test request ${o.id}`} className="space-y-3 rounded-xl border border-slate-100 p-4">
+      <div className="flex flex-wrap items-start gap-3">
+        <IconTile icon="flask" size="sm" />
+        <div className="min-w-0 flex-1">
+          <p className="font-[650] text-[#00295c]">{o.patient.name} {o.patient.patient_id && <span className="font-mono text-xs text-slate-500">· {o.patient.patient_id}</span>}</p>
+          <p className="text-xs text-slate-500">
+            {fmtDateTime(o.created_at)}{o.sample_id && <> · Sample <span className="font-mono">{o.sample_id}</span></>}
+            {o.recommended_by && ` · recommended by ${o.recommended_by}`}
+            {o.referral === "prescription" && " · walk-in with this hospital's prescription (recorded by the lab)"}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <span data-testid="test-status" title={o.step_label} className={`rounded-full px-2.5 py-0.5 text-[11px] font-[650] ring-1 ${TEST_PILL[o.test_status]}`}>{o.test_status_label}</span>
+          <span data-testid="payment-status" className={`rounded-full px-2.5 py-0.5 text-[11px] font-[650] ring-1 ${PAY_PILL[o.payment_status]}`}>
+            {o.payment_status === "none" ? o.payment_status_label : `Payment ${o.payment_status_label.toLowerCase()}`}
+          </span>
+        </div>
+      </div>
+      <p className="text-sm text-[#00295c]">
+        {o.tests.map((x) => `${x.name} (${fmtRupees(x.price)})`).join(", ")}
+        {o.test_status === "in_progress" && <span className="text-slate-500"> · now: {o.step_label}</span>}
+        {o.bill && <span className="text-slate-500"> · bill <span className="font-mono">{o.bill.number}</span> {fmtRupees(o.bill.total)}</span>}
+      </p>
+      {o.test_status === "cancelled" && o.cancel_reason && <p className="text-xs text-slate-500">Cancelled: {o.cancel_reason}</p>}
+      <ShareLine share={o.share} business="Lab" />
+      {o.report && (
+        <div className="rounded-xl bg-slate-50 p-3">
+          <p className="mb-1 text-xs font-[650] uppercase tracking-wide text-slate-500">Lab report</p>
+          <RecordList records={[o.report]} viewer="hospital" empty={{ title: "" }} />
+        </div>
+      )}
+    </li>
+  );
+}
+
+/* ---------- Profit share (phase D) ---------- */
+
+type RowShare = {
+  percent: string;
+  hospital_share: string;
+  business_share: string;
+  status: "counted" | "waiting" | "not_counted";
+  status_label: string;
+  computed_at: string;
+  /** The pharmacy's profit or the lab's paid amount: the business's own view only. */
+  base_amount?: string;
+};
+type LinkShare = {
+  active: { id: number; hospital_percent: string; business_percent: string; since: string } | null;
+  pending: { id: number; hospital_percent: string; proposed_by: "hospital" | "provider"; incoming: boolean; note: string; created_at: string } | null;
+  totals: { hospital_total: string; business_total: string; hospital_waiting: string; bills_counted: number };
+};
+
+const money = (v: string) => `₹${Number(v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** One bill's share, worked out in the background whenever the bill changes. */
+function ShareLine({ share, business }: { share: RowShare | null; business: string }) {
+  if (!share) return null;
+  return (
+    <p data-testid="row-share" className="text-xs text-slate-600">
+      Share ({share.percent}% to the hospital): hospital {money(share.hospital_share)} · {business.toLowerCase()} {money(share.business_share)}
+      {share.status !== "counted" && <span className="text-slate-400"> · {share.status_label.toLowerCase()}</span>}
+    </p>
+  );
+}
+
+/**
+ * The agreed share: one side proposes the hospital's percentage, the other accepts or declines. The totals are
+ * worked out automatically from every bill (the pharmacy's profit, or the lab's paid bills). Each side sees the
+ * share amounts only; the pharmacy's full profit stays its own.
+ */
+function SharePanel({ share, side, kind, linkId, onChange }: { share: LinkShare; side: Side; kind: "pharmacy" | "lab"; linkId: number; onChange: () => void }) {
+  const base = side === "hospital" ? `/api/hospital-admin/provider-links/${linkId}/share/` : `/api/provider/hospital-links/${linkId}/share/`;
+  const business = kind === "pharmacy" ? "pharmacy" : "lab";
+  const [percent, setPercent] = useState("");
+  const [note, setNote] = useState("");
+  const [declining, setDeclining] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function post(path: string, body: object) {
+    setBusy(true);
+    setError("");
+    try {
+      await api(`${base}${path}`, { method: "POST", body: JSON.stringify(body) });
+      setPercent("");
+      setNote("");
+      setDeclining(false);
+      onChange();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const t = share.totals;
+  const p = share.pending;
+  return (
+    <Panel title="Profit share">
+      <div className="space-y-3 text-sm">
+        <p data-testid="share-agreed" className="text-[#00295c]">
+          {share.active
+            ? <>Agreed: hospital <b>{share.active.hospital_percent}%</b> · {business} <b>{share.active.business_percent}%</b>, since {fmtDateTime(share.active.since)}</>
+            : "No share agreed yet."}
+        </p>
+        <p className="text-xs text-slate-500">
+          {kind === "pharmacy"
+            ? "Taken from the pharmacy's profit on each sale (price minus what it paid for the stock, less discounts). "
+            : "Taken from each lab bill once it is paid. "}
+          Worked out automatically whenever a bill is made or changes. Each side sees the share amounts only.
+        </p>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Hospital&apos;s share</p><p data-testid="share-hospital-total" className="text-lg font-bold text-[#00295c]">{money(t.hospital_total)}</p></div>
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{kind === "pharmacy" ? "Pharmacy" : "Lab"}&apos;s share</p><p data-testid="share-business-total" className="text-lg font-bold text-[#00295c]">{money(t.business_total)}</p></div>
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Bills counted</p><p className="text-lg font-bold text-[#00295c]">{t.bills_counted}</p>
+            {Number(t.hospital_waiting) > 0 && <p className="text-xs text-slate-500">{money(t.hospital_waiting)} for the hospital waiting for payment</p>}</div>
+        </div>
+
+        {p ? (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+            <p className="text-[#00295c]">
+              {p.incoming ? (side === "hospital" ? `The ${business} proposes` : "The hospital proposes") : "You proposed"}: hospital <b>{p.hospital_percent}%</b>
+              {p.note && <span className="text-slate-600"> · &ldquo;{p.note}&rdquo;</span>}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {p.incoming ? (
+                declining ? (
+                  <>
+                    <input className="input flex-1" maxLength={300} aria-label="Reason for declining the share" placeholder="Reason (they will see it)"
+                           value={note} onChange={(e) => setNote(e.target.value)} />
+                    <button onClick={() => post("decline/", { agreement: p.id, note })} disabled={busy || !note.trim()} className="btn-outline px-3 py-1.5 text-xs">Decline</button>
+                    <button onClick={() => setDeclining(false)} className="btn-ghost px-3 py-1.5 text-xs">Cancel</button>
+                  </>
+                ) : (
+                  <>
+                    <button onClick={() => post("accept/", { agreement: p.id })} disabled={busy} className="btn-solid px-3 py-1.5 text-xs">Accept {p.hospital_percent}%</button>
+                    <button onClick={() => setDeclining(true)} className="btn-outline px-3 py-1.5 text-xs">Decline</button>
+                  </>
+                )
+              ) : (
+                <button onClick={() => post("withdraw/", { agreement: p.id })} disabled={busy} className="btn-outline px-3 py-1.5 text-xs">Withdraw</button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={(e) => { e.preventDefault(); post("", { hospital_percent: percent, note }); }} aria-label="Propose a share" className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <label className="text-xs font-medium text-slate-700">Hospital&apos;s share (%)
+              <input className="input mt-1 w-28" inputMode="decimal" value={percent} onChange={(e) => setPercent(e.target.value)} placeholder="e.g. 10" />
+            </label>
+            <label className="flex-1 text-xs font-medium text-slate-700">Note (optional)
+              <input className="input mt-1" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
+            </label>
+            <button disabled={busy || !percent.trim()} className="btn-solid px-4 py-2 text-sm">{share.active ? "Propose a new share" : "Propose"}</button>
+          </form>
+        )}
+        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      </div>
+    </Panel>
+  );
+}

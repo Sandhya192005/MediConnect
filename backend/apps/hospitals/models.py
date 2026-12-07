@@ -117,6 +117,8 @@ class ConnectionRequest(models.Model):
         DECLINED = "declined", "Declined"
         # The platform admin disconnected a connected hospital (2026-11-20), with a reason in admin_note.
         DISCONNECTED = "disconnected", "Disconnected"
+        # MediConnect asked for changes to the documents (2026-12-04); the hospital fixes them and sends it again.
+        CHANGES = "changes", "Changes requested"
 
     hospital = models.ForeignKey(Hospital, on_delete=models.CASCADE, related_name="connection_requests")
     requested_by = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True, related_name="+")

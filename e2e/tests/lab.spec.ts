@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { API, e2e, login, patientToken } from "./helpers";
+import { API, e2e, login, patientToken, uploadDocuments } from "./helpers";
 
 /**
  * Labs (owner request 2026-11-30, lab & pharmacy plan Steps 1–2): a lab signs up, adds an employee, and uploads a
@@ -20,6 +20,8 @@ test("a lab uploads a report into a patient's records", async ({ page, request }
   await page.setViewportSize({ width: 1280, height: 900 });
   await login(page, lab.email, lab.password, "Lab");
   await expect(page).toHaveURL(/\/lab$/);
+  // The same greeting and wave as every role (owner request 2026-12-01).
+  await expect(page.getByText(new RegExp(`^Good (morning|afternoon|evening), ${lab.name}! 👋$`))).toBeVisible();
   await expect(page.getByText("Not connected to MediConnect yet")).toBeVisible();
 
   // An employee
@@ -76,6 +78,7 @@ test("a patient books a lab test and sees the flagged result and trend", async (
   // Connected by the (E2E) platform admin through the API, so patients can find it.
   const labToken = (await (await request.post(`${API}/api/auth/login/`, { data: { email: lab.email, password: lab.password } })).json()).access;
   const asLab = { Authorization: `Bearer ${labToken}` };
+  await uploadDocuments(request, asLab);
   const req = await (await request.post(`${API}/api/provider/connection/`, { headers: asLab, data: { address: "1 Test Street", phone: "044 2000" } })).json();
   const bossToken = (await (await request.post(`${API}/api/auth/login/`, { data: { email: e2e().platform.email, password: e2e().password } })).json()).access;
   expect((await request.post(`${API}/api/platform/provider-requests/${req.id}/approve/`, { headers: { Authorization: `Bearer ${bossToken}` }, data: {} })).status()).toBe(200);
