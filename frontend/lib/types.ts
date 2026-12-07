@@ -416,14 +416,28 @@ export type ConnectionRequest = {
   hospital_source: string;
   requested_by_email: string | null;
   message: string;
-  status: "pending" | "approved" | "declined" | "disconnected";
+  status: ConnectionStatus;
   status_label: string;
   admin_note: string;
   decided_at: string | null;
   created_at: string;
   staff_count: number;
   doctor_count: number;
+  documents: BusinessDocRow[];
+  missing_documents: string[];
 };
+
+/** "changes" = MediConnect asked for changes to the documents (2026-12-04): fix them and send the request again. */
+export type ConnectionStatus = "pending" | "approved" | "declined" | "disconnected" | "changes";
+/** One document type a business sends with its connection request, and the uploaded file if any (2026-12-04). */
+export type BusinessDocRow = {
+  type: string;
+  label: string;
+  required: boolean;
+  document: { id: number; original_name: string; size: number; content_type: string; uploaded_at: string } | null;
+};
+/** GET /api/business-documents/: the business's own list. */
+export type BusinessDocuments = { kind: "hospital" | ProviderKind; editable: boolean; missing: string[]; documents: BusinessDocRow[] };
 
 export type HospitalConnection = {
   connected: boolean;
@@ -696,12 +710,14 @@ export type ProviderConnectionRequest = {
   hospital_name: string | null;
   requested_by_email: string | null;
   message: string;
-  status: "pending" | "approved" | "declined" | "disconnected";
+  status: ConnectionStatus;
   status_label: string;
   admin_note: string;
   decided_at: string | null;
   created_at: string;
   staff_count: number;
+  documents: BusinessDocRow[];
+  missing_documents: string[];
 };
 
 export type ProviderConnection = {

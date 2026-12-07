@@ -149,10 +149,7 @@ export async function uploadDocuments(request: APIRequestContext, headers: Recor
   for (const d of list.documents.filter((x: { required: boolean }) => x.required)) {
     const r = await request.post(`${API}/api/business-documents/`, {
       headers,
-      multipart: { doc_type: d.type, file: { name: `${d.type}.pdf`, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4
-% e2e test document
-%%EOF
-") } },
+      multipart: { doc_type: d.type, file: { name: `${d.type}.pdf`, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% e2e test document\n%%EOF\n") } },
     });
     expect(r.status()).toBe(201);
   }

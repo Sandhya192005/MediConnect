@@ -19,7 +19,7 @@ cd frontend; npm install; npm run dev                          # the frontend, o
 - API: http://localhost:8000/api/
 - Django admin: http://localhost:8000/admin/
 - Mailpit (all emails the app sends): http://localhost:8025
-- PostgreSQL from your PC (pgAdmin etc.): `localhost:5433`, db/user/password `mediconnect`
+- PostgreSQL from your PC (pgAdmin etc.): `localhost:5434`, db/user/password `mediconnect`
 
 ### Background jobs (Celery)
 
@@ -185,7 +185,7 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - Owner request: a hospital, pharmacy or lab sends its licence and registrations with its connection request, and the platform admin checks them before approving. New app `apps/verification`: `BusinessDocument` (table `business_document`, one file per document type per business, in the private storage like medical records; opened only through `GET /api/business-documents/<id>/file/` by the business's own account or the platform admin; never patients).
 - Documents (owner chose, Tamil Nadu rules). **Hospital:** Clinical Establishment registration certificate and Biomedical waste authorisation (required); Fire NOC, NABH accreditation, GST certificate (optional). **Pharmacy:** Drug licence (Form 20 / 21) and Registered pharmacist's certificate (required); GST certificate, Shop & Establishment registration (optional). **Lab:** Clinical Establishment registration certificate and Pathologist's medical council registration (required); NABL accreditation, Biomedical waste authorisation, GST certificate (optional).
 - Rules (`verification/services.py`): a request can't be sent while a required document is missing; documents are locked while the request waits and once connected; the admin can't approve while one is missing; **Ask for changes** (`POST .../ask-changes/ {note}`, new status "Changes requested") sends the request back, the business replaces documents and sends the same request again. Businesses connected before this (ABC Hospital) stay connected; if disconnected, asking again needs the documents.
-- Phase 1 = backend + tests (`verification/tests.py`); Phase 2 = the pages.
+- Pages (phase 2): the business's **Request connection** form has a Documents list (Required / Optional, Upload, Open, Replace, Remove; locked while waiting), and the note plus **Fix and send again** when MediConnect asks for changes. The platform admin's **Connection Requests** shows each request's documents (opened in the page, `BusinessDocuments.FileViewer`, shared with Medical Records), missing required ones in red, and **Approve** (off while one is missing) / **Ask for changes** / **Decline**. Tests: `verification/tests.py`, e2e `platform.spec.ts` (documents, ask for changes, send again, decline, approve).
 
 #### A page for each pharmacy and lab (2026-12-04)
 

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { EmptyState, IconTile, Panel, SkeletonRows } from "@/components/DashboardShell";
+import { DocumentList } from "@/components/BusinessDocuments";
 import { ProviderRequests } from "@/components/ProviderPlatform";
 import RoleGuard from "@/components/RoleGuard";
 import { api, ApiError, errorMessage } from "@/lib/api";
@@ -32,7 +33,7 @@ export default function ConnectionRequestsPage() {
     if (user?.is_platform_admin) load();
   }, [load, user?.is_platform_admin]);
 
-  async function decide(r: ConnectionRequest, action: "approve" | "decline") {
+  async function decide(r: ConnectionRequest, action: "approve" | "decline" | "ask-changes") {
     setBusy(r.id);
     setError("");
     try {
@@ -61,7 +62,7 @@ export default function ConnectionRequestsPage() {
             <div>
               <h1 className="page-title">Connection Requests</h1>
               <p className="page-subtitle text-sm">
-                Hospitals, labs and pharmacies that signed up and want patients to find them. Check they are real before approving.
+                Hospitals, labs and pharmacies that signed up and want patients to find them. Open their documents and check they are real before approving.
               </p>
             </div>
             <div role="group" aria-label="Show" className="inline-flex rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200">
@@ -85,7 +86,7 @@ export default function ConnectionRequestsPage() {
                 {items.map((r) => (
                   <li key={r.id} aria-label={r.hospital_name} className="rounded-xl border border-slate-100 p-4">
                     <div className="flex flex-wrap items-start gap-3">
-                      <IconTile icon="hospital" tone={r.status === "approved" ? "teal" : r.status === "declined" || r.status === "disconnected" ? "rose" : "indigo"} size="sm" />
+                      <IconTile icon="hospital" tone={r.status === "approved" ? "teal" : r.status === "declined" || r.status === "disconnected" ? "rose" : r.status === "changes" ? "orange" : "indigo"} size="sm" />
                       <div className="min-w-0 flex-1">
                         <p className="font-[650] text-[#00295c]">{r.hospital_name} <span className="font-normal text-slate-500">· {r.hospital_city}</span></p>
                         <p className="text-sm text-slate-600">{r.hospital_address} · {r.hospital_phone}</p>
@@ -102,14 +103,19 @@ export default function ConnectionRequestsPage() {
                             {r.admin_note && `: ${r.admin_note}`}
                           </p>
                         )}
+                        <DocumentList docs={r.documents} name={r.hospital_name} />
                       </div>
                     </div>
                     {r.status === "pending" && (
                       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
                         <input className="input flex-1" maxLength={500} aria-label={`Note to ${r.hospital_name}`}
-                               placeholder="Note to the hospital (needed when declining)"
+                               placeholder="Note to the hospital (needed to ask for changes or decline)"
                                value={notes[r.id] ?? ""} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })} />
-                        <button onClick={() => decide(r, "approve")} disabled={busy === r.id} className="btn-solid px-4 py-2">Approve</button>
+                        <button onClick={() => decide(r, "approve")} disabled={busy === r.id || r.missing_documents.length > 0}
+                                title={r.missing_documents.length ? "A required document is missing: ask for changes" : undefined}
+                                className="btn-solid px-4 py-2">Approve</button>
+                        <button onClick={() => decide(r, "ask-changes")} disabled={busy === r.id}
+                                className="btn border border-amber-200 bg-white px-4 py-2 text-amber-800 hover:bg-amber-50">Ask for changes</button>
                         <button onClick={() => decide(r, "decline")} disabled={busy === r.id}
                                 className="btn border border-red-200 bg-white px-4 py-2 text-red-700 hover:bg-red-50">Decline</button>
                       </div>

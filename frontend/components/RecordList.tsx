@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { downloadFile, errorMessage, fetchFile } from "@/lib/api";
 import { fmtDate, fmtSize, RECORD_TYPES, type MedicalRecord } from "@/lib/types";
+import { FileViewer } from "./BusinessDocuments";
 import { EmptyState, IconTile, type Tone } from "./DashboardShell";
 import Icon from "./Icons";
 
@@ -109,48 +110,9 @@ export default function RecordList({
 
 type Viewing = { record: MedicalRecord; url: string; isPdf: boolean };
 
-/** The file shown inside the page (PDF in the browser's viewer, JPG/PNG as a picture). Esc or Close shuts it. */
+/** The file shown inside the page: the shared viewer (BusinessDocuments.FileViewer, 2026-12-04). */
 function RecordViewer({ v, onClose }: { v: Viewing; onClose: () => void }) {
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const close = useRef(onClose); // the parent re-renders often; focus only once, when the viewer opens
-  close.current = onClose;
-  useEffect(() => {
-    closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close.current();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-2 sm:p-6" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={v.record.title} onClick={(e) => e.stopPropagation()}
-           className="flex h-full max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
-        <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-3">
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-[650] text-[#00295c]">{v.record.title}</p>
-            <p className="truncate text-xs text-slate-500">{v.record.original_name}</p>
-          </div>
-          <a href={v.url} download={v.record.original_name} className="btn-outline px-3 py-1.5 text-xs">
-            <Icon name="arrow" className="h-3.5 w-3.5 rotate-90" /> Download
-          </a>
-          <button ref={closeRef} onClick={onClose} className="btn-outline px-3 py-1.5 text-xs" aria-label="Close">Close</button>
-        </div>
-        <div className="min-h-0 flex-1 bg-slate-100">
-          {v.isPdf ? (
-            <iframe src={v.url} title={v.record.title} className="h-full w-full" />
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element -- a private file from memory, not a public image
-            <img src={v.url} alt={v.record.title} className="mx-auto h-full w-auto max-w-full object-contain" />
-          )}
-        </div>
-        {v.isPdf && (
-          <p className="border-t border-slate-200 px-4 py-2 text-xs text-slate-500">
-            If the PDF doesn&apos;t show (some phones can&apos;t show PDFs inside a page), use Download.
-          </p>
-        )}
-      </div>
-    </div>
-  );
+  return <FileViewer v={{ title: v.record.title, filename: v.record.original_name, url: v.url, isPdf: v.isPdf }} onClose={onClose} />;
 }
 
 /** What Delete does, in plain words: a hospital's upload has two copies, one for each side (2026-11-21). */

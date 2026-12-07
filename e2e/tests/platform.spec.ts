@@ -40,7 +40,7 @@ test("hospital admins don't get the platform reports", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Hospital growth" })).toHaveCount(0);
 });
 
-test("a signed-up hospital asks to connect; the platform admin declines, approves, then disconnects it", async ({ page, browser, request }) => {
+test("a signed-up hospital sends its documents and asks to connect; the platform admin asks for changes, declines, approves, then disconnects it", async ({ page, browser, request }) => {
   const stamp = Date.now();
   const name = `E2E Signup Hospital ${stamp}`; // removed by e2e_setup / e2e_cleanup
   const email = `e2e.new.hospital.${stamp}@mediconnect.dev`;
@@ -62,21 +62,54 @@ test("a signed-up hospital asks to connect; the platform admin declines, approve
   await box.getByLabel("Hospital address").fill("Lake Road, Anna Nagar");
   await box.getByLabel("Hospital phone").fill("044 1234 5678");
   await box.getByLabel(/Message to MediConnect/).fill("We have 3 doctors");
+  // Documents first (owner request 2026-12-04): sending without the required ones is refused.
+  await box.getByRole("button", { name: "Send request" }).click();
+  await expect(box).toContainText("Upload these documents first: Clinical Establishment registration certificate, Biomedical waste authorisation (TNPCB).");
+  const pdf = (n: string) => ({ name: n, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% e2e test document\n%%EOF\n") });
+  const docs = box.getByRole("region", { name: "Documents" });
+  await docs.getByLabel("Upload Clinical Establishment registration certificate").setInputFiles(pdf("ce-certificate.pdf"));
+  await expect(docs.getByRole("listitem", { name: "Clinical Establishment registration certificate" })).toContainText("ce-certificate.pdf");
+  await docs.getByLabel("Upload Biomedical waste authorisation (TNPCB)").setInputFiles(pdf("bmw.pdf"));
+  await expect(docs.getByRole("listitem", { name: "Biomedical waste authorisation (TNPCB)" })).toContainText("bmw.pdf");
   await box.getByRole("button", { name: "Send request" }).click();
   await expect(box).toContainText("Waiting for MediConnect to connect your hospital");
 
-  // The platform admin declines with a reason...
+  // The platform admin opens the documents, then asks for changes with a note...
   await login(page, e2e().platform.email);
   await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Connection Requests" }).click();
   const card = page.getByRole("listitem", { name });
   await expect(card).toContainText("We have 3 doctors");
+  await card.getByRole("button", { name: "Open Clinical Establishment registration certificate" }).click();
+  const viewer = page.getByRole("dialog", { name: "Clinical Establishment registration certificate" });
+  await expect(viewer).toContainText("ce-certificate.pdf");
+  await expect(viewer.locator('iframe[src^="blob:"]')).toHaveCount(1); // the private file, fetched with the token
+  await viewer.getByRole("button", { name: "Close" }).click();
+  await card.getByRole("button", { name: "Ask for changes" }).click();
+  await expect(page.getByText(/Tell the hospital what to fix/)).toBeVisible();
+  await card.getByLabel(`Note to ${name}`).fill("Please add your Fire NOC.");
+  await card.getByRole("button", { name: "Ask for changes" }).click();
+  await expect(card).toHaveCount(0); // gone from "Waiting"
+
+  // ...the hospital sees the note, adds the document and sends the same request again...
+  await hospital.reload();
+  await expect(box).toContainText("MediConnect asked for changes");
+  await expect(box).toContainText("Please add your Fire NOC.");
+  await box.getByRole("button", { name: "Fix and send again" }).click();
+  await docs.getByLabel("Upload Fire NOC").setInputFiles(pdf("fire-noc.pdf"));
+  await expect(docs.getByRole("listitem", { name: "Fire NOC" })).toContainText("fire-noc.pdf");
+  await box.getByRole("button", { name: "Send again" }).click();
+  await expect(box).toContainText("Waiting for MediConnect");
+
+  // ...the platform admin declines with a reason...
+  await page.reload();
+  await expect(card.getByRole("button", { name: "Open Fire NOC" })).toBeVisible();
   await card.getByRole("button", { name: "Decline" }).click();
   await expect(page.getByText(/Tell the hospital why/)).toBeVisible(); // (not getByRole("alert"): Next.js has an empty one too)
   await card.getByLabel(`Note to ${name}`).fill("Please add the full street address.");
   await card.getByRole("button", { name: "Decline" }).click();
-  await expect(card).toHaveCount(0); // gone from "Waiting"
+  await expect(card).toHaveCount(0);
 
-  // ...the hospital sees why and asks again...
+  // ...the hospital sees why and asks again (its documents are kept)...
   await hospital.reload();
   await expect(box).toContainText("Please add the full street address.");
   await box.getByRole("button", { name: "Ask again" }).click();
