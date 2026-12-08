@@ -180,6 +180,13 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase D — Profit share (below)
 - [x] Phase E — Chatbot, README, full runs (below)
 
+#### Find a Medicine removed: stock stays with the pharmacy (2026-12-08)
+
+- Owner decision: patients never see a pharmacy's stock. Stock, shelves and sales are only for the pharmacy's own account.
+- Removed: the patient's **Find a Medicine** page (`/patient/medicines`), its API (`/api/pharmacies/find/`, `pharmacy/finder.py`) and the Elasticsearch `medicines` index (signals, task, `rebuild_all`).
+- A pharmacy's page on **Pharmacies & Labs** no longer lists "Medicines in stock": it shows details, call and directions, and for one on MediConnect a link to **My Prescriptions** (the pharmacy finds those by the patient ID).
+- The chatbot's patient and pharmacy guides and the home page were updated. Step 9 below is kept as history.
+
 #### Prescriptions page and Lab Tests timeline (2026-12-07)
 
 - Owner request: prescriptions get their own place, My Medical Records keeps every file, and Lab Tests is only for booking tests and following them.
@@ -207,7 +214,7 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 
 #### A page for each pharmacy and lab (2026-12-04)
 
-- Owner request "build like hospital page": the name of each pharmacy or lab on **Pharmacies & Labs** opens its page (`/patient/places/<key>`, `components/PlacePage.tsx`; API `GET /api/places/item/mc-<id>/` or `osm-<id>/`). Header: name, Lab/Pharmacy, the label, address, Get directions, call, website. Left: the map and, for OpenStreetMap places, hours and **Read their website**. Right: an **approved lab**'s tests with prices and **Book a test**; an **approved pharmacy**'s medicines in stock ("In stock" and the price, never how many) and **Find a Medicine**; otherwise "not verified by MediConnect / not on MediConnect: call them" (owner rule A: online only when approved).
+- Owner request "build like hospital page": the name of each pharmacy or lab on **Pharmacies & Labs** opens its page (`/patient/places/<key>`, `components/PlacePage.tsx`; API `GET /api/places/item/mc-<id>/` or `osm-<id>/`). Header: name, Lab/Pharmacy, the label, address, Get directions, call, website. Left: the map and, for OpenStreetMap places, hours and **Read their website**. Right: an **approved lab**'s tests with prices and **Book a test**; pharmacies: call or visit (their stock list was removed 2026-12-08); otherwise "not verified by MediConnect / not on MediConnect: call them" (owner rule A: online only when approved).
 - The search lives in the page address (`?near=`, `?city=`, `&q=`, `&kind=`, `&r=`), so Back from a place's page and a refresh keep the results.
 - Tests: `providers/test_patient_places.py`, e2e `places.spec.ts`.
 
@@ -307,7 +314,7 @@ Owner decisions: labs and pharmacies are **their own businesses** (own sign-up; 
 - [x] Step 6 — Pharmacy medicines, shelves and batches (below)
 - [x] Step 7 — Pharmacy sales, bills, expiry and low-stock alerts (below)
 - [x] Step 8 — Prescription fill (below)
-- [x] Step 9 — Medicine finder for patients (below)
+- [x] Step 9 — Medicine finder for patients (below; removed 2026-12-08 at the owner's request)
 - [x] Step 10 — Chatbot tools for labs and pharmacies (below)
 
 #### Patient Prescription & Tests: the doctor adds a prescription (2026-12-01)
@@ -353,7 +360,7 @@ Owner decisions: labs and pharmacies are **their own businesses** (own sign-up; 
 
 **The lab and pharmacy plan is complete (Steps 1–10).**
 
-#### Step 9: medicine finder for patients (2026-11-30)
+#### Step 9: medicine finder for patients (2026-11-30; removed 2026-12-08, see above)
 
 - **Find a medicine** (patients, `/patient/medicines`):
   - The patient types a brand or generic name; spelling mistakes are fine ("paracetmol", "crocn").

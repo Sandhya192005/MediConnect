@@ -79,7 +79,7 @@ class ProviderSerializer(serializers.ModelSerializer):
     hospital = serializers.PrimaryKeyRelatedField(queryset=Hospital.objects.filter(is_approved=True),
                                                   required=False, allow_null=True)
     hospital_name = serializers.CharField(source="hospital.name", read_only=True, default=None)
-    # The map pin (Step 9, for the medicine finder): set by the business itself, so it counts as confirmed,
+    # The map pin (Step 9; patients' Pharmacies & Labs map): set by the business itself, so it counts as confirmed,
     # the same rule as a hospital's own pin. null + null removes it.
     latitude = serializers.FloatField(required=False, allow_null=True, min_value=-90, max_value=90)
     longitude = serializers.FloatField(required=False, allow_null=True, min_value=-180, max_value=180)

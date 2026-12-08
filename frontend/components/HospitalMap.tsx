@@ -25,7 +25,7 @@ type Props = {
   selectedId?: number | null;
   onSelect?: (id: number) => void;
   height?: number;
-  /** The popup's "View hospital" link; null hides it (e.g. pharmacies on the medicine finder, Step 9). */
+  /** The popup's "View hospital" link; null hides it (e.g. a pharmacy's or lab's own page). */
   viewHref?: ((id: number) => string) | null;
 };
 

@@ -30,10 +30,6 @@ SYNONYMS = [
     "ear, nose, throat, ent",
     "women, pregnancy, gynecology, gynaecology, gynecologist, gynaecologist, obstetrics, obstetrician",
     "general, fever, physician, general medicine",
-    # Medicines (Step 9): the same medicine under its other common names.
-    "paracetamol, acetaminophen",
-    "salbutamol, albuterol",
-    "adrenaline, epinephrine",
 ]
 
 ANALYSIS = {
@@ -94,26 +90,13 @@ MAPPINGS = {
             "source": _keyword,
         }
     },
-    # Pharmacy medicines (lab & pharmacy Step 9). Names only: stock lives in PostgreSQL (it changes with every sale).
-    "medicines": {
-        "properties": {
-            "id": {"type": "integer"},
-            "pharmacy_id": {"type": "integer"},
-            "brand_name": {"type": "search_as_you_type"},
-            "generic_name": {**_text, "fields": {"suggest": {"type": "search_as_you_type"}}},
-            "manufacturer": _text,
-            "strength": _keyword,
-            "form": _keyword,
-            "active": {"type": "boolean"},
-        }
-    },
 }
 
 
 def create_index(kind: str, delete_existing: bool = False) -> None:
     """
     Create the index with our analyzers. Two processes may do this at the same moment (e.g. a rebuild while a
-    Celery worker indexes its first medicine): "already exists" then just means the other one won.
+    Celery worker indexes its first doctor): "already exists" then just means the other one won.
     """
     from elasticsearch import BadRequestError, NotFoundError
 

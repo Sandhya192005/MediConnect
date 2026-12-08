@@ -136,16 +136,16 @@ def test_a_place_page_like_a_hospitals(world):
     LabTest.objects.create(lab=world["lab"], name="Old test", price=1, is_active=False)
     lab = c.get(f"/api/places/item/mc-{world['lab'].id}/").json()
     assert (lab["name"], lab["can_order"], [t["name"] for t in lab["tests"]]) == ("City Diagnostics", True, ["CBC"])
-    # A pharmacy not approved by MediConnect: details only, even with stock.
+    # A pharmacy, approved or not: patients never see its stock (owner decision 2026-12-08).
     shop = world["shop"]
     m = Medicine.objects.create(pharmacy=shop, brand_name="Dolo", strength="650 mg", sale_price="2.00")
     StockBatch.objects.create(medicine=m, batch_no="B", expiry_date=timezone.localdate() + timedelta(days=90), quantity=7,
                               received_quantity=7, received_on=timezone.localdate())
-    assert c.get(f"/api/places/item/mc-{shop.id}/").json()["medicines"] == []
-    shop.is_approved = True
-    shop.save()
-    meds = c.get(f"/api/places/item/mc-{shop.id}/").json()["medicines"]
-    assert [(x["name"], x["in_stock"]) for x in meds] == [("Dolo 650 mg", True)] and "7" not in str(meds)  # never the count
+    for approved in (False, True):
+        shop.is_approved = approved
+        shop.save()
+        page = c.get(f"/api/places/item/mc-{shop.id}/").json()
+        assert page["can_order"] is approved and "medicines" not in page and "Dolo" not in str(page)
     # From OpenStreetMap: its own details; no business email anywhere; unknown keys are 404.
     lake = MapPlace.objects.get(name="Lake Medicals")
     page = c.get(f"/api/places/item/osm-{lake.id}/").json()

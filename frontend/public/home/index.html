@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MediConnect: hospitals, labs and pharmacies in Chennai</title>
-<meta name="description" content="Book a specialist at a MediConnect partner hospital in Chennai, get lab reports in your records, and find which pharmacy near you has your medicine. Free for patients.">
+<meta name="description" content="Book a specialist at a MediConnect partner hospital in Chennai, get lab reports in your records, and keep your doctor's prescriptions in one place. Free for patients.">
 <meta name="site-kind" content="software">
 <meta name="page-type" content="software">
 <link rel="icon" href="/icon.png">
@@ -100,7 +100,7 @@
   @media (max-width: 1279px) { .d-win__body { grid-template-columns: 1fr; } .d-side { display: none; } }
   @media (max-width: 639px) { .d-row { grid-template-columns: 36px minmax(0, 1fr) 108px; } .d-row .num { display: none; } }
 
-  /* lab tests and medicines: three cards, the third a photograph from the owner's reference image */
+  /* lab tests and pharmacies: three cards, the third a photograph from the owner's reference image */
   #care .panel { --p-h: 400px; }
   /* the lit ground of the two UI panels: the reference's light blues with one soft light (no effect: one effect id in two sections at most) */
   #care .panel:not(:has(> img)) { background: radial-gradient(80% 70% at 20% 0%, #f3f8ff, transparent 70%), radial-gradient(60% 60% at 100% 100%, #a9c3e6, transparent 70%), #d6e2f3; }
@@ -177,7 +177,7 @@
 </style>
 </head>
 <body>
-<!-- type: software (hospital booking, lab tests and a medicine finder for patients in Chennai; site-kind software)
+<!-- type: software (hospital booking, lab tests and prescriptions for patients in Chennai; site-kind software)
      deal (2026-12-01, redesign after the owner's login reference image): hero collage (dealt; on the reference's
      navy, a dark hero: tech only); nav nav-centre; close close-type; footer footer-columns; rhythm dark-band;
      buttons pill; mark: the client's logo; type funnel; palette: the client's colours (start.mjs brand, from the
@@ -209,7 +209,7 @@
           </div>
         </div>
       </div>
-      <div class="nav__item"><a class="nav__link" href="#care">Labs &amp; medicines</a></div>
+      <div class="nav__item"><a class="nav__link" href="#care">Labs &amp; pharmacies</a></div>
       <div class="nav__item"><a class="nav__link" href="#requests">Requests</a></div>
       <div class="nav__item"><a class="nav__link" href="#faq">Questions</a></div>
     </nav>
@@ -227,7 +227,7 @@
     <div class="wrap"><div class="hero-text grid hero__grid">
       <div class="hero__text span-5">
         <h1 id="hero-h">Hospitals, labs and pharmacies <span class="sky">in Chennai</span></h1>
-        <p class="hero__lead">Book a specialist at a partner hospital, get lab reports straight into your records, and see which pharmacy near you has your medicine.</p>
+        <p class="hero__lead">Book a specialist at a partner hospital, get lab reports straight into your records, and keep your doctor's prescriptions ready for the pharmacy.</p>
         <div class="btn-row"><a class="btn btn--primary" href="/doctors">Book an appointment</a><a class="link" href="/register">Create a free account</a></div>
         <p class="hero__proof">Free for patients. Reminders 24 hours and 1 hour before every visit.</p>
       </div>
@@ -237,7 +237,7 @@
           <div class="d-win__body">
             <div class="d-side">
               <span><i></i>Dashboard</span><span class="is-on"><i></i>Book Appointment</span><span><i></i>My Appointments</span>
-              <span><i></i>My Medical Records</span><span><i></i>Lab Tests</span><span><i></i>Find a Medicine</span><span><i></i>My Payments</span>
+              <span><i></i>My Medical Records</span><span><i></i>Lab Tests</span><span><i></i>My Prescriptions</span><span><i></i>My Payments</span>
             </div>
             <div class="d-main">
               <div class="d-main__head"><h4>Cardiology near you</h4></div>
@@ -348,7 +348,7 @@
   <section class="section" id="care" aria-labelledby="care-h">
     <div class="wrap">
       <div class="section-head">
-        <h2 id="care-h">Lab tests and medicines, next to your bookings</h2>
+        <h2 id="care-h">Lab tests and pharmacies, next to your bookings</h2>
       </div>
       <div class="grid">
         <article class="card card--open m-nolift">
@@ -374,17 +374,17 @@
           </div>
         </article>
         <article class="card card--open m-nolift">
-          <h3>Find a Medicine: pharmacies near you</h3>
-          <p>See which pharmacies have it in stock, nearest first, before you leave home.</p>
+          <h3>Pharmacies &amp; Labs near you</h3>
+          <p>Every pharmacy and lab around you on a map, nearest first, with phone and directions.</p>
           <div class="panel">
             <div class="stage"><div class="at-rise fit" style="--fit-max:340px;--ax:max(20px, 50% - 170px);--ay:28px;--ay-sm:20px" data-ui-loop>
               <div class="ui ui-panel ui-search" data-ui="search">
                 <div class="ui-search__field">
                   <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
-                  <span class="ui-search__q"><span data-search-q>paracetamol 650</span><i class="ui-search__caret"></i></span>
+                  <span class="ui-search__q"><span data-search-q>pharmacy</span><i class="ui-search__caret"></i></span>
                   <kbd class="ui-search__kbd">Near me</kbd>
                 </div>
-                <div class="ui-search__group">In stock within 3 km</div>
+                <div class="ui-search__group">Within 3 km</div>
                 <ul class="ui-search__list" data-search-list>
                   <li class="ui-search__row is-sel"><span class="ui-search__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M8 14s-4.5-4-4.5-7.5a4.5 4.5 0 0 1 9 0C12.5 10 8 14 8 14Z"/><circle cx="8" cy="6.5" r="1.6"/></svg></span><span class="ui-search__t">Lake Pharmacy</span><span class="ui-search__m">0.6 km</span></li>
                   <li class="ui-search__row"><span class="ui-search__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M8 14s-4.5-4-4.5-7.5a4.5 4.5 0 0 1 9 0C12.5 10 8 14 8 14Z"/><circle cx="8" cy="6.5" r="1.6"/></svg></span><span class="ui-search__t">City Hospital Pharmacy</span><span class="ui-search__m">1.2 km</span></li>
@@ -679,7 +679,7 @@
         </div>
         <div class="span-2 footer__col"><h4>Booking</h4><ul><li><a href="#app">Your bookings</a></li><li><a href="#steps">Steps</a></li></ul></div>
         <div class="span-2 footer__col"><h4>Hospitals</h4><ul><li><a href="/doctors?near=1">Hospitals near me</a></li><li><a href="#requests">Other hospitals</a></li></ul></div>
-        <div class="span-2 footer__col"><h4>Labs &amp; medicines</h4><ul><li><a href="#care">Lab tests</a></li><li><a href="#care">Find a Medicine</a></li></ul></div>
+        <div class="span-2 footer__col"><h4>Labs &amp; pharmacies</h4><ul><li><a href="#care">Lab tests</a></li><li><a href="#care">Pharmacies &amp; Labs</a></li></ul></div>
         <div class="span-2 footer__col"><h4>Questions</h4><ul><li><a href="#faq">Answers</a></li><li><a href="mailto:hello@mediconnect.example">Contact</a></li></ul></div>
       </div>
       <div class="footer__legal">

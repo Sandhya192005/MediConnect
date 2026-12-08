@@ -44,7 +44,6 @@ urlpatterns = [
     path("api/lab/", include(lab_urls.lab_urlpatterns)),  # a lab's tests and orders (Step 3)
     path("api/labs/", include(lab_urls.public_urlpatterns)),  # patients and doctors: labs, orders, trends
     path("api/pharmacy/", include("apps.pharmacy.urls")),  # a pharmacy's medicines, shelves and stock (Step 6)
-    path("api/pharmacies/", include("apps.pharmacy.public_urls")),  # patients: the medicine finder (Step 9)
     path("api/places/", include(provider_urls.places_urlpatterns)),  # every pharmacy and lab on the map (2026-12-04)
     path("api/payments/", include(billing_urls.patient_urlpatterns)),
     path("api/support/", include("apps.support.urls")),

@@ -18,13 +18,13 @@ const HospitalMap = dynamic(() => import("./HospitalMap"), { ssr: false });
 /**
  * One pharmacy's or lab's page (owner request 2026-12-04, "like the hospital page"): the header with its details
  * and actions, the map and what its own website says on the left, and what can be done online on the right:
- * an approved lab's tests (Book a test), an approved pharmacy's medicines in stock. Others: call or visit.
+ * an approved lab's tests (Book a test). Pharmacies: call or visit; patients never see a pharmacy's stock (owner
+ * decision 2026-12-08: stock is the pharmacy's own business, kept only in its account).
  */
 type PlaceDetail = Place & {
   hospital_name: string | null;
   home_collection: boolean;
   tests: { id: number; name: string; sample_type_label: string; price: string; turnaround_hours: number; home_collection: boolean; preparation: string }[];
-  medicines: { id: number; name: string; generic_name: string; form: string; price: string; prescription_required: boolean }[];
 };
 
 export default function PlacePage() {
@@ -62,7 +62,6 @@ function PlaceView() {
   const lab = p.kind === "lab";
   const term = find.trim().toLowerCase();
   const tests = p.tests.filter((t) => !term || t.name.toLowerCase().includes(term));
-  const meds = p.medicines.filter((m) => !term || m.name.toLowerCase().includes(term) || m.generic_name.toLowerCase().includes(term));
 
   return (
     <div className="space-y-6">
@@ -131,13 +130,29 @@ function PlaceView() {
 
         {/* Right: what can be done here */}
         <section className="space-y-4 lg:col-span-3">
-          {!p.can_order ? (
+          {!lab ? (
             <div className="card p-5">
-              <h2 className="section-title">{lab ? "Booking a test" : "Buying medicines"}</h2>
+              <h2 className="section-title">Buying medicines</h2>
+              <p className="mt-2 text-sm text-slate-600">
+                {p.can_order
+                  ? "This pharmacy is on MediConnect. Visit or call them to buy your medicines."
+                  : p.source === "mediconnect"
+                    ? "This pharmacy has a MediConnect account but isn't verified by MediConnect yet. Visit or call them."
+                    : "This pharmacy isn't on MediConnect. Visit or call them."}
+                {p.can_order && " Prescriptions your doctor added are in My Prescriptions: the pharmacy finds them with your patient ID."}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {phone && <a href={`tel:${phone.replace(/\s+/g, "")}`} className="btn-solid"><Icon name="phone" className="h-4 w-4" /> Call {phone}</a>}
+                {p.can_order && <Link href="/patient/prescriptions" className="btn-outline">My Prescriptions</Link>}
+              </div>
+            </div>
+          ) : !p.can_order ? (
+            <div className="card p-5">
+              <h2 className="section-title">Booking a test</h2>
               <p className="mt-2 text-sm text-slate-600">
                 {p.source === "mediconnect"
-                  ? `This ${lab ? "lab" : "pharmacy"} has a MediConnect account but isn't verified by MediConnect yet, so it doesn't take orders online here.`
-                  : `This ${lab ? "lab" : "pharmacy"} isn't on MediConnect.`}{" "}
+                  ? "This lab has a MediConnect account but isn't verified by MediConnect yet, so it doesn't take orders online here."
+                  : "This lab isn't on MediConnect."}{" "}
                 {phone ? "Call them to ask or book." : "Visit them, or look up their phone number."}
               </p>
               {phone && <a href={`tel:${phone.replace(/\s+/g, "")}`} className="btn-solid mt-3"><Icon name="phone" className="h-4 w-4" /> Call {phone}</a>}
@@ -145,48 +160,30 @@ function PlaceView() {
           ) : (
             <div className="card p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="section-title">{lab ? `Tests (${p.tests.length})` : `Medicines in stock (${p.medicines.length})`}</h2>
-                <Link href={lab ? "/patient/lab-tests" : "/patient/medicines"} className="btn-solid px-4 py-2 text-sm">
-                  {lab ? "Book a test" : "Find a Medicine"}
-                </Link>
+                <h2 className="section-title">{`Tests (${p.tests.length})`}</h2>
+                <Link href="/patient/lab-tests" className="btn-solid px-4 py-2 text-sm">Book a test</Link>
               </div>
               <p className="mb-3 text-sm text-slate-500">
-                {lab ? `On MediConnect: book these on Lab Tests.${p.home_collection ? " Home sample collection available." : ""}`
-                     : "On MediConnect: what it has in stock now. Stock changes during the day; call before you go."}
+                {`On MediConnect: book these on Lab Tests.${p.home_collection ? " Home sample collection available." : ""}`}
               </p>
-              {(lab ? p.tests.length : p.medicines.length) > 0 && (
-                <input className="input mb-3" placeholder={lab ? "Search tests" : "Search medicines"} aria-label={lab ? "Search tests" : "Search medicines"}
+              {p.tests.length > 0 && (
+                <input className="input mb-3" placeholder="Search tests" aria-label="Search tests"
                        value={find} onChange={(e) => setFind(e.target.value)} />
               )}
-              {lab ? (
-                tests.length === 0 ? <EmptyState icon="flask" title={p.tests.length ? "No tests match" : "No tests listed yet"} /> : (
-                  <ul aria-label="Tests" className="divide-y divide-slate-100">
-                    {tests.map((t) => (
-                      <li key={t.id} className="flex items-start justify-between gap-3 py-2.5 text-sm">
-                        <span>
-                          <span className="block font-[650] text-[#00295c]">{t.name}</span>
-                          <span className="block text-xs text-slate-500">
-                            {t.sample_type_label} · result in about {t.turnaround_hours} h{t.home_collection && p.home_collection ? " · home collection" : ""}{t.preparation && ` · ${t.preparation}`}
-                          </span>
+              {tests.length === 0 ? <EmptyState icon="flask" title={p.tests.length ? "No tests match" : "No tests listed yet"} /> : (
+                <ul aria-label="Tests" className="divide-y divide-slate-100">
+                  {tests.map((t) => (
+                    <li key={t.id} className="flex items-start justify-between gap-3 py-2.5 text-sm">
+                      <span>
+                        <span className="block font-[650] text-[#00295c]">{t.name}</span>
+                        <span className="block text-xs text-slate-500">
+                          {t.sample_type_label} · result in about {t.turnaround_hours} h{t.home_collection && p.home_collection ? " · home collection" : ""}{t.preparation && ` · ${t.preparation}`}
                         </span>
-                        <span className="font-[650] text-[#00295c]">{fmtRupees(t.price)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )
-              ) : (
-                meds.length === 0 ? <EmptyState icon="pill" title={p.medicines.length ? "No medicines match" : "Nothing in stock listed yet"} /> : (
-                  <ul aria-label="Medicines in stock" className="divide-y divide-slate-100">
-                    {meds.map((m) => (
-                      <li key={m.id} className="flex flex-wrap items-center gap-2 py-2.5 text-sm">
-                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-[650] text-emerald-700">In stock</span>
-                        <span className="font-[650] text-[#00295c]">{m.name}</span>
-                        <span className="text-xs text-slate-500">{m.generic_name && `${m.generic_name} · `}{m.form} · {fmtRupees(m.price)} each</span>
-                        {m.prescription_required && <span className="rounded-full bg-indigo-50 px-1.5 text-[10px] font-[650] text-indigo-700">Rx · bring your prescription</span>}
-                      </li>
-                    ))}
-                  </ul>
-                )
+                      </span>
+                      <span className="font-[650] text-[#00295c]">{fmtRupees(t.price)}</span>
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
           )}

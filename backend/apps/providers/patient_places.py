@@ -3,7 +3,8 @@ Pharmacies and labs on the patient's map (owner request 2026-12-04, map phase B)
 
 Every pharmacy and lab near the patient, or around a city: the ones signed up on MediConnect (approved or not)
 and every one from OpenStreetMap (providers.places). Only a MediConnect-approved lab takes test bookings and
-only an approved pharmacy shows medicine stock ("can_order"); every other one is "call or visit", like the
+an approved pharmacy is marked "On MediConnect" ("can_order"; patients never see its stock, owner decision
+2026-12-08); every other one is "call or visit", like the
 hospitals that aren't partners. An OpenStreetMap entry that is a signed-up business (same_place) shows once,
 as the business. Never a business's email, staff or patients; results are capped, inputs validated.
 
@@ -183,9 +184,9 @@ class ReadWebsiteView(APIView):
 def place_page(key: str) -> dict:
     """
     One pharmacy's or lab's page (owner request 2026-12-04, "like the hospital page"). Everyone sees its details;
-    only a MediConnect-approved business shows what can be done online: a lab its tests with prices (to book),
-    a pharmacy the medicines it has in stock ("In stock", never how many). Others: call or visit; a place from
-    OpenStreetMap also shows what its own website says.
+    only a MediConnect-approved lab shows what can be done online: its tests with prices (to book). Pharmacies:
+    call or visit. Patients never see a pharmacy's stock (owner decision 2026-12-08: stock is kept only in the
+    pharmacy's own account). A place from OpenStreetMap also shows what its own website says.
     """
     from django.http import Http404
 
@@ -196,11 +197,11 @@ def place_page(key: str) -> dict:
         m = MapPlace.objects.select_related("site").filter(pk=raw_id).first()
         if m is None:
             raise Http404
-        return {**_osm_row(m), "tests": [], "medicines": [], "hospital_name": None, "home_collection": False}
+        return {**_osm_row(m), "tests": [], "hospital_name": None, "home_collection": False}
     b = Provider.objects.select_related("hospital").filter(pk=raw_id).first()
     if b is None:
         raise Http404
-    row = {**_business_row(b), "tests": [], "medicines": [], "hospital_name": b.hospital.name if b.hospital else None,
+    row = {**_business_row(b), "tests": [], "hospital_name": b.hospital.name if b.hospital else None,
            "home_collection": False}
     if not b.is_approved:
         return row  # not verified by MediConnect: details only, call to book (owner rule A, 2026-12-04)
@@ -210,13 +211,6 @@ def place_page(key: str) -> dict:
 
         row["tests"] = PublicLabTestSerializer(LabTest.objects.filter(lab=b, is_active=True).order_by("name"), many=True).data
         row["home_collection"] = b.collection_hours.exists()
-    else:
-        from apps.pharmacy.views import with_stock
-
-        meds = with_stock(b.medicines.filter(is_active=True)).filter(stock__gt=0).order_by("brand_name")[:300]
-        row["medicines"] = [{"id": m.id, "name": str(m), "generic_name": m.generic_name, "form": m.get_form_display(),
-                             "price": str(m.sale_price), "prescription_required": m.prescription_required, "in_stock": True}
-                            for m in meds]
     return row
 
 

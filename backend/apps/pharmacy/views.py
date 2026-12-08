@@ -358,37 +358,3 @@ class PatientPrescriptionsView(APIView):
                         "age": profile.age, "gender": profile.get_gender_display() if profile.gender else ""},
             "prescriptions": [{**MedicalRecordSerializer(r).data, "filled": filled.get(r.id, [])} for r in records],
         })
-
-
-# ---------------- Medicine finder for patients (Step 9) ----------------
-
-from rest_framework import serializers as drf_serializers  # noqa: E402
-from rest_framework.permissions import IsAuthenticated  # noqa: E402
-
-from . import finder  # noqa: E402
-
-
-class FinderQuery(drf_serializers.Serializer):
-    q = drf_serializers.CharField(min_length=2, max_length=80)
-    lat = drf_serializers.FloatField(min_value=-90, max_value=90, required=False)
-    lng = drf_serializers.FloatField(min_value=-180, max_value=180, required=False)
-    radius_km = drf_serializers.FloatField(min_value=0.5, max_value=50, default=10)
-    city = drf_serializers.CharField(max_length=80, required=False, allow_blank=True)
-
-    def validate(self, attrs):
-        if ("lat" in attrs) != ("lng" in attrs):
-            raise drf_serializers.ValidationError({"lat": "Send both lat and lng, or neither."})
-        return attrs
-
-
-class MedicineFinderView(APIView):
-    """GET /api/pharmacies/find/?q=&lat=&lng=&radius_km=&city= — connected pharmacies that have it in stock."""
-
-    permission_classes = [IsAuthenticated]
-
-    def get(self, request):
-        p = FinderQuery(data=request.query_params)
-        p.is_valid(raise_exception=True)
-        d = p.validated_data
-        return Response(finder.find(d["q"].strip(), lat=d.get("lat"), lng=d.get("lng"), radius_km=d["radius_km"],
-                                    city=d.get("city") or None))

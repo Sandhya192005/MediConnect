@@ -19,8 +19,8 @@ const HospitalMap = dynamic(() => import("./HospitalMap"), {
 
 /**
  * Pharmacies & Labs (owner request 2026-12-04, map phase B): every pharmacy and lab near the patient or in a
- * city, on an OpenStreetMap map. MediConnect-approved ones take orders online (Lab Tests, Find a Medicine);
- * every other one, signed up but not approved or only on OpenStreetMap, is "call or visit".
+ * city, on an OpenStreetMap map. MediConnect-approved labs take test bookings online (Lab Tests); pharmacies
+ * (patients never see their stock, owner decision 2026-12-08) and every other place, signed up but not approved or only on OpenStreetMap, is "call or visit".
  */
 
 export type Place = {
@@ -263,10 +263,8 @@ export default function PlacesMapPage() {
                           <span data-testid="place-badge" className={`rounded-full px-2.5 py-0.5 text-[11px] font-[650] ring-1 ${b.cls}`}>{b.text}</span>
                         </div>
                         <div className="mt-3 flex flex-wrap gap-2">
-                          {p.can_order && (
-                            <Link href={p.kind === "lab" ? "/patient/lab-tests" : "/patient/medicines"} className="btn-solid px-3 py-1.5 text-xs">
-                              {p.kind === "lab" ? "Book a test" : "Check medicine stock"}
-                            </Link>
+                          {p.can_order && p.kind === "lab" && (
+                            <Link href="/patient/lab-tests" className="btn-solid px-3 py-1.5 text-xs">Book a test</Link>
                           )}
                           {phone ? (
                             // The first number only: OpenStreetMap often lists several.

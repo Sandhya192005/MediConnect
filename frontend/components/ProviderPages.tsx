@@ -488,7 +488,7 @@ function ProfileEditor({ kind, initial, onCancel, onSaved }: { kind: ProviderKin
       <Panel title="Location on the map">
         <p className="-mt-2 mb-3 text-sm text-slate-600">
           Click your {w.one}&apos;s entrance on the map. Patients&apos; &ldquo;Get directions&rdquo; takes them to this exact pin
-          {kind === "pharmacy" && ", and the medicine finder uses it to show you to patients near you"}.
+          {kind === "pharmacy" && ", and Pharmacies & Labs shows you on the map to patients near you"}.
         </p>
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <button type="button" onClick={locateMe} className="btn-outline px-3 py-1.5 text-sm" disabled={locating}>
