@@ -60,6 +60,11 @@ test("a doctor adds a prescription and recommends tests; the patient books them 
   await page.goto("/patient/records");
   await expect(page.getByText(rxTitle)).toBeVisible();
   await expect(page.getByText(/^Uploaded by Dr\. /).first()).toBeVisible();
+  // …and in My Prescriptions (2026-12-07), from the menu; there's no way for the patient to add one there.
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "My Prescriptions" }).click();
+  await expect(page.getByRole("heading", { name: "My Prescriptions" })).toBeVisible();
+  await expect(page.getByRole("region", { name: /^Prescriptions/ }).getByText(rxTitle)).toBeVisible();
+  await expect(page.getByLabel("File")).toHaveCount(0);
   await page.goto("/patient/lab-tests");
   const recommended = page.getByRole("region", { name: /^Recommended by your doctor/ }).getByRole("listitem").filter({ hasText: `Fasting ${stamp}` });
   await expect(recommended).toContainText("Complete blood count, Lipid profile");

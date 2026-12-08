@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import {
@@ -13,9 +14,8 @@ import {
   type LabRecommendation,
   type MedicalRecord,
   type LabResult,
-  type LabTrend,
 } from "@/lib/types";
-import { TrendChart } from "./Charts";
+import Icon from "./Icons";
 import { HomePicker, type HomeChoice } from "./LabHome";
 import { EmptyState, IconTile, Panel, SkeletonRows } from "./DashboardShell";
 import PageHeader from "./PageHeader";
@@ -38,16 +38,20 @@ const PILL: Record<LabOrder["status"], string> = {
   cancelled: "bg-slate-100 text-slate-500 ring-slate-200",
 };
 
-export function LabStatusPill({ order }: { order: LabOrder }) {
+/** `patient`: the patient's wording, "Completed" once the report is in (owner request 2026-12-07). */
+export function LabStatusPill({ order, patient = false }: { order: LabOrder; patient?: boolean }) {
   return (
     <span data-testid="lab-status" className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-[650] ring-1 ${PILL[order.status]}`}>
-      {order.status_label}
+      {patient && order.status === "report_ready" ? "Completed" : order.status_label}
     </span>
   );
 }
 
-/** Ordered → Sample collected → Processing → Report ready, with the time of each step done. */
-export function LabSteps({ order }: { order: LabOrder }) {
+/**
+ * The order's timeline: Ordered → Sample collected → Processing → Report ready ("Completed" for the patient,
+ * owner request 2026-12-07), a dot per step joined by a line, with the time of each step done.
+ */
+export function LabSteps({ order, patient = false }: { order: LabOrder; patient?: boolean }) {
   if (order.status === "cancelled") {
     return (
       <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-600">
@@ -61,14 +65,20 @@ export function LabSteps({ order }: { order: LabOrder }) {
   };
   const reached = LAB_STEPS.findIndex((s) => s.status === order.status);
   return (
-    <ol className="grid grid-cols-4 gap-1" aria-label="Progress">
+    <ol className="flex items-start" aria-label="Progress">
       {LAB_STEPS.map((s, i) => {
         const done = i <= reached;
+        const label = patient && s.status === "report_ready" ? "Completed" : s.label;
         return (
-          <li key={s.status} aria-current={i === reached ? "step" : undefined} className="min-w-0">
-            <span className={`block h-1.5 rounded-full ${done ? "bg-teal-600" : "bg-slate-200"}`} />
-            <span className={`mt-1 block truncate text-[11px] ${done ? "font-[650] text-[#00295c]" : "text-slate-400"}`}>{s.label}</span>
-            {done && at[s.status] && <span className="block truncate text-[10px] text-slate-400">{fmtDateTime(at[s.status]!)}</span>}
+          <li key={s.status} aria-current={i === reached ? "step" : undefined} className="relative flex min-w-0 flex-1 flex-col items-center text-center">
+            {/* The line from the previous step's dot to this one: blue once this step is reached. */}
+            {i > 0 && <span aria-hidden="true" className={`absolute right-1/2 top-3 h-0.5 w-full -translate-y-1/2 ${done ? "bg-teal-600" : "bg-slate-200"}`} />}
+            <span aria-hidden="true" className={`relative z-10 flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-[650] ${
+              done ? "bg-teal-600 text-white" : "border-2 border-slate-200 bg-white text-slate-400"}`}>
+              {done ? <Icon name="check" className="h-3.5 w-3.5" /> : i + 1}
+            </span>
+            <span className={`mt-1.5 block max-w-full truncate px-1 text-[11px] ${done ? "font-[650] text-[#00295c]" : "text-slate-400"}`}>{label}</span>
+            {done && at[s.status] && <span className="block max-w-full truncate px-1 text-[10px] text-slate-400">{fmtDateTime(at[s.status]!)}</span>}
           </li>
         );
       })}
@@ -155,17 +165,25 @@ function OrderCard({ order, viewer, onChange }: { order: LabOrder; viewer: "pati
             {order.referred_by_hospital_name && ` · prescription from ${order.referred_by_hospital_name} (shared with them)`}
           </p>
         </div>
-        <LabStatusPill order={order} />
+        <LabStatusPill order={order} patient={viewer === "patient"} />
       </div>
-      <LabSteps order={order} />
+      <LabSteps order={order} patient={viewer === "patient"} />
       <HomeVisitLine order={order} />
       {viewer === "patient" && <HomeVisitActions order={order} onChange={onChange} />}
-      {order.status === "report_ready" && (
+      {order.status === "report_ready" && viewer === "patient" && (
+        // Lab Tests is for booking and following tests (owner request 2026-12-07): the report itself is a file
+        // in My Medical Records, where the values are.
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-teal-50 px-3 py-2 text-sm text-teal-800">
+          <Icon name="check" className="h-4 w-4" /> Completed{order.report_ready_at && ` on ${fmtDate(order.report_ready_at)}`}.
+          <Link href="/patient/records" className="font-[650] underline">View the report in My Medical Records</Link>
+        </p>
+      )}
+      {order.status === "report_ready" && viewer === "doctor" && (
         <div className="space-y-2">
           <ResultsTable order={order} />
           <p className="text-xs text-slate-500">
             {order.verified_by_name && `Checked by ${order.verified_by_name}. `}
-            {viewer === "patient" ? "The full report is in My Medical Records." : "The full report is in the patient's records."}
+            The full report is in the patient&apos;s records.
           </p>
         </div>
       )}
@@ -427,13 +445,12 @@ function useRecommendations() {
 export function PatientLabTestsPage() {
   const { orders, error, load } = useOrders();
   const { recs, load: loadRecs } = useRecommendations();
-  const [trendsKey, setTrendsKey] = useState(0);
   const [booking, setBooking] = useState<LabRecommendation | null>(null);
   const [bookKey, setBookKey] = useState(0); // a fresh form for each recommendation picked (not when one is done)
   const open = (recs ?? []).filter((r) => r.status === "open");
   return (
     <RoleGuard role="patient">
-      <PageHeader icon="flask" title="Lab Tests" subtitle="Book tests at a lab on MediConnect, follow them, and see your results over time." />
+      <PageHeader icon="flask" title="Lab Tests" subtitle="Book tests at a lab on MediConnect and follow each one until it's completed. Reports go to My Medical Records." />
       <div className="mt-6 space-y-6">
         {open.length > 0 && (
           <Panel title={`Recommended by your doctor (${open.length})`}>
@@ -448,10 +465,9 @@ export function PatientLabTestsPage() {
             </ul>
           </Panel>
         )}
-        <LabTrends key={trendsKey} />
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <OrderForm key={bookKey} rec={booking} onClearRec={() => setBooking(null)}
-                     onPlaced={() => { load(); loadRecs(); setTrendsKey((k) => k + 1); }} />
+                     onPlaced={() => { load(); loadRecs(); }} />
           <Panel title={`My lab orders${orders ? ` (${orders.length})` : ""}`}>
             {error && <p role="alert" className="mb-3 text-sm text-red-600">{error}</p>}
             {orders === null ? <SkeletonRows rows={3} /> : orders.length === 0 ? (
@@ -463,48 +479,6 @@ export function PatientLabTestsPage() {
         </div>
       </div>
     </RoleGuard>
-  );
-}
-
-/** The patient's values over time, one chart at a time, with the normal range as a band. */
-function LabTrends() {
-  const [trends, setTrends] = useState<LabTrend[] | null>(null);
-  const [pick, setPick] = useState(0);
-  useEffect(() => {
-    api<LabTrend[]>("/api/labs/trends/").then(setTrends).catch(() => setTrends([]));
-  }, []);
-  if (!trends || trends.length === 0) return null; // nothing measured yet: no empty chart
-  const t = trends[Math.min(pick, trends.length - 1)];
-  const last = t.latest;
-  const low = last.normal_low === null ? null : Number(last.normal_low);
-  const high = last.normal_high === null ? null : Number(last.normal_high);
-  return (
-    <Panel title="My results over time">
-      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Value">
-        {trends.slice(0, 12).map((s, i) => (
-          <button key={s.name} onClick={() => setPick(i)} aria-pressed={i === pick} className={i === pick ? "chip-active" : "chip"}>
-            {s.name}
-          </button>
-        ))}
-      </div>
-      <p className="mb-2 text-sm text-slate-600">
-        <span className="font-[650] text-[#00295c]">{t.name}</span> · latest {num(last.value)} {t.unit}
-        {last.flag === "high" ? " (High)" : last.flag === "low" ? " (Low)" : last.flag === "normal" ? " (Normal)" : ""} on {fmtDate(last.date)}
-      </p>
-      <TrendChart
-        ariaLabel={`${t.name} over time, in ${t.unit}`}
-        unit={t.unit}
-        low={low}
-        high={high}
-        points={t.points.map((p) => ({
-          label: new Date(p.date).toLocaleDateString("en-IN", { day: "numeric", month: "short" }),
-          value: Number(p.value),
-          flag: p.flag,
-          detail: `${fmtDate(p.date)} · ${p.lab}`,
-        }))}
-      />
-      <p className="mt-2 text-xs text-slate-400">The shaded band is the normal range from your latest report. Ask your doctor what your results mean for you.</p>
-    </Panel>
   );
 }
 

@@ -67,7 +67,10 @@ test("a lab uploads a report into a patient's records", async ({ page, request }
   expect(kept.results.map((r: { title: string }) => r.title)).toContain(title);
 });
 
-/** Step 3: a connected lab lists a test; the patient books it; the lab takes it to "Report ready"; the patient sees the result. */
+/**
+ * Step 3: a connected lab lists a test; the patient books it; the lab takes it to "Report ready"; the patient's
+ * timeline shows "Completed" and the report is in My Medical Records (values and chart left Lab Tests, 2026-12-07).
+ */
 test("a patient books a lab test and sees the flagged result and trend", async ({ page, request }) => {
   test.setTimeout(150_000);
   const stamp = Date.now();
@@ -129,15 +132,17 @@ test("a patient books a lab test and sees the flagged result and trend", async (
   await expect(page.getByRole("listitem", { name: /Order for/ }).first().getByTestId("lab-status")).toHaveText("Report ready");
   await page.getByRole("button", { name: "Log out" }).click();
 
-  // The patient sees the value marked High, and the chart.
+  // The patient: the timeline ends at "Completed", no values or chart on Lab Tests, the report in My Medical Records.
   await login(page, e2e().patient.email);
   await page.goto("/patient/lab-tests");
   const done = page.getByRole("listitem").filter({ hasText: lab.name }).first();
-  await expect(done.getByTestId("lab-status")).toHaveText("Report ready");
-  await expect(done.getByText("126 mg/dL")).toBeVisible();
-  await expect(done.getByText("▲ High")).toBeVisible();
-  await expect(page.getByRole("region", { name: "My results over time" })).toBeVisible();
-  await expect(page.getByRole("img", { name: /Fasting glucose over time/ })).toBeVisible();
+  await expect(done.getByTestId("lab-status")).toHaveText("Completed");
+  await expect(done.getByRole("list", { name: "Progress" }).locator("[aria-current=step]")).toContainText("Completed");
+  await expect(done.getByText("126 mg/dL")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "My results over time" })).toHaveCount(0);
+  await done.getByRole("link", { name: "View the report in My Medical Records" }).click();
+  await expect(page).toHaveURL(/\/patient\/records$/);
+  await expect(page.getByRole("region", { name: /^My records/ }).getByText(`Uploaded by ${lab.name}`)).toBeVisible();
 
   // Tidy up: the report went into the shared E2E patient's records; other tests expect none left behind.
   const T = { Authorization: `Bearer ${await patientToken(request)}` };

@@ -15,6 +15,8 @@ export const NAV: Record<Role, NavItem[]> = {
     { label: "Book Appointment", icon: "stethoscope", href: "/doctors" },
     { label: "My Appointments", icon: "calendar", href: "/patient/appointments" },
     { label: "My Medical Records", icon: "folder", href: "/patient/records" },
+    // Doctors' prescriptions, what pharmacies see by patient ID (owner request 2026-12-07).
+    { label: "My Prescriptions", icon: "file", href: "/patient/prescriptions" },
     { label: "Lab Tests", icon: "flask", href: "/patient/lab-tests" }, // lab orders and results (2026-11-30)
     { label: "Find a Medicine", icon: "pill", href: "/patient/medicines" }, // pharmacies with it in stock (Step 9)
     { label: "Pharmacies & Labs", icon: "pin", href: "/patient/places" }, // every one on the map (2026-12-04)

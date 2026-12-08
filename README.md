@@ -180,6 +180,15 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase D — Profit share (below)
 - [x] Phase E — Chatbot, README, full runs (below)
 
+#### Prescriptions page and Lab Tests timeline (2026-12-07)
+
+- Owner request: prescriptions get their own place, My Medical Records keeps every file, and Lab Tests is only for booking tests and following them.
+- **Only doctors add prescriptions** (Patient Prescription & Tests). A patient can't upload one or turn a file into one (the upload form has no "Prescription" type and the server refuses it); prescriptions patients uploaded before stay in their records.
+- **Pharmacies see only doctor-added prescriptions** the patient keeps (`records.services.doctor_prescriptions()`, used by `records_visible_to` and the sale's prescription link).
+- **My Prescriptions** (patient menu, `/patient/prescriptions`, `GET /api/records/my-prescriptions/`): exactly what a pharmacy sees by the patient ID, with Open/Download. The files also stay in My Medical Records.
+- **Lab Tests** (patient): booking, doctors' recommended tests, and a timeline per order (Ordered → Sample collected → Processing → **Completed**). A completed order links to the report in My Medical Records; the results table and the "My results over time" chart were taken off this page (the values are in the report). The lab's own screens are unchanged.
+- Tests: `pharmacy/test_prescriptions.py`; e2e `lab.spec.ts`, `lab-recommend.spec.ts`, `pharmacy-prescription.spec.ts`.
+
 #### Profile photos for every role (2026-12-07)
 
 - Owner request: every role can have a photo (hospitals, labs and pharmacies: their logo), shown in the top bar. The upload card on the profile pages was taken off again at the owner's request (2026-12-07): for now photos are added only through the API (`/api/auth/me/photo/`).
