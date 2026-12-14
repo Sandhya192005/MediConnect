@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
-from rest_framework import serializers
+from rest_framework import exceptions, serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 from .models import PatientProfile
@@ -253,7 +253,15 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
 
 
 class TokenWithRoleSerializer(TokenObtainPairSerializer):
-    """Adds role and name to the JWT and the login response."""
+    """
+    Adds role and name to the JWT and the login response.
+
+    The login page sends the role card the user picked (`role`). If the account has a different role, the answer
+    is exactly the same as for a wrong password (owner request 2026-12-14): the login page must never tell
+    anyone what kind of account an email belongs to. Without `role` (sign-up, scripts) any role may log in.
+    """
+
+    role = serializers.ChoiceField(choices=User.Role.choices, required=False, write_only=True)
 
     @classmethod
     def get_token(cls, user):
@@ -263,6 +271,9 @@ class TokenWithRoleSerializer(TokenObtainPairSerializer):
         return token
 
     def validate(self, attrs):
+        role = attrs.pop("role", None)
         data = super().validate(attrs)
+        if role and self.user.role != role:
+            raise exceptions.AuthenticationFailed(self.error_messages["no_active_account"], "no_active_account")
         data["user"] = UserSerializer(self.user).data
         return data

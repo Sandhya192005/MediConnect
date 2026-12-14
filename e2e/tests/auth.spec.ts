@@ -73,24 +73,35 @@ test("a wrong password shows an error and stays logged out", async ({ page }) =>
   await expect(page.getByRole("button", { name: "Log out" })).toHaveCount(0);
 });
 
-test("an account can only log in with its own role", async ({ page }) => {
+test("an account can only log in with its own role, and the error never says which role it is", async ({ page }) => {
+  // Owner request 2026-12-14: another role's account gets the same message as a wrong password.
   await page.goto("/login");
+  await page.getByLabel("Email").fill(e2e().patient.email);
+  await page.getByLabel("Password", { exact: true }).fill("not-the-password");
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  const wrongPassword = (await page.getByRole("alert").innerText()).trim();
+
   for (const role of ["Doctor", "Hospital", "Admin"] as const) {
     if (role === "Admin") await chooseLoginRole(page, role);
     else await page.getByRole("tab", { name: role }).click();
     await page.getByLabel("Email").fill(e2e().patient.email);
     await page.getByLabel("Password", { exact: true }).fill(e2e().password);
     await page.getByRole("button", { name: "Log in", exact: true }).click();
-    await expect(page.getByRole("alert").filter({ hasText: "This is a patient account, not" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Log in as Patient" })).toBeVisible();
+    await expect(page.getByRole("alert")).toHaveText(wrongPassword);
+    await expect(page.getByRole("alert")).not.toContainText(/patient/i);
+    await expect(page.getByRole("button", { name: /^Log in as/ })).toHaveCount(0);
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole("button", { name: "Log out" })).toHaveCount(0);
   }
-  // Nothing was stored: reloading still shows the login page, logged out.
+  // Nothing was stored: still logged out.
   expect(await page.evaluate(() => localStorage.getItem("mc_access") ?? sessionStorage.getItem("mc_access"))).toBeNull();
 
-  // The error's button logs in with the right role, without typing again.
-  await page.getByRole("button", { name: "Log in as Patient" }).click();
+  // The right role logs in (the Admin sign-in has a Back button to the role cards).
+  await page.getByRole("button", { name: "Back" }).click();
+  await chooseLoginRole(page, "Patient");
+  await page.getByLabel("Email").fill(e2e().patient.email);
+  await page.getByLabel("Password", { exact: true }).fill(e2e().password);
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(page).toHaveURL(/\/patient$/);
 });
 
@@ -103,11 +114,11 @@ test("hospital and platform admins each log in with their own role", async ({ pa
     await page.getByRole("button", { name: "Log in", exact: true }).click();
   };
   await tryLogin("Admin", e2e().admin.email);
-  await expect(page.getByRole("alert").filter({ hasText: "This is a hospital account, not an admin account." })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Log in as Hospital" })).toBeVisible();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("alert")).not.toContainText(/hospital/i);
   await tryLogin("Hospital", e2e().platform.email);
-  await expect(page.getByRole("alert").filter({ hasText: "This is an admin account, not a hospital account." })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Log in as MediConnect team" })).toBeVisible();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("alert")).not.toContainText(/admin/i);
 
   await tryLogin("Hospital", e2e().admin.email);
   await expect(page.getByText("Hospital overview")).toBeVisible();

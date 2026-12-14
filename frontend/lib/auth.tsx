@@ -65,13 +65,6 @@ export function fitsTab(user: User, tab: LoginTab): boolean {
   return user.role === tab;
 }
 
-/** The login page's tab didn't match the account (e.g. a patient account on the Doctor tab). */
-export class WrongRoleError extends Error {
-  constructor(public actual: LoginTab) {
-    super(`This is a ${actual} account.`);
-  }
-}
-
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -91,10 +84,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = useCallback(async (email: string, password: string, remember = true, tab?: LoginTab) => {
     const data = await api<{ access: string; refresh: string; user: User }>("/api/auth/login/", {
       method: "POST",
-      body: JSON.stringify({ email, password }),
+      // The server checks the chosen role: another role's account gets the same answer as a wrong password,
+      // so the login page never reveals what kind of account an email belongs to (owner request 2026-12-14).
+      body: JSON.stringify(tab ? { email, password, role: tab } : { email, password }),
     });
-    // Checked before the tokens are stored, so a refused login leaves the browser logged out.
-    if (tab && !fitsTab(data.user, tab)) throw new WrongRoleError(tabFor(data.user));
     tokens.set(data.access, data.refresh, remember);
     setUser(data.user);
     return data.user;

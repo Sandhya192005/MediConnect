@@ -6,7 +6,7 @@ import { useState } from "react";
 import AuthLayout, { IconInput } from "@/components/AuthLayout";
 import Icon from "@/components/Icons";
 import { errorMessage } from "@/lib/api";
-import { dashboardFor, useAuth, WrongRoleError, type LoginTab } from "@/lib/auth";
+import { dashboardFor, useAuth, type LoginTab } from "@/lib/auth";
 
 /**
  * The chosen role must match the account (owner requests 2026-11-17/18): Patient, Doctor, Hospital (the
@@ -43,7 +43,6 @@ const ROLES: RoleOption[] = [
 const TEAM: RoleOption = { tab: "admin", label: "Admin", icon: "shield", short: "Platform administration", hint: "For the MediConnect platform team only." };
 const ALL = [...ROLES, TEAM];
 const optionFor = (tab: LoginTab) => ALL.find((r) => r.tab === tab)!;
-const withArticle = (w: string) => `${/^[aeiou]/i.test(w) ? "an" : "a"} ${w.toLowerCase()}`;
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -54,30 +53,23 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState("");
-  const [rightRole, setRightRole] = useState<LoginTab | null>(null); // set when the account belongs to another role
   const [busy, setBusy] = useState(false);
   const current = optionFor(tab);
 
   function choose(next: LoginTab) {
     setTab(next);
     setError("");
-    setRightRole(null);
   }
 
   async function logIn(as: LoginTab) {
     setBusy(true);
     setError("");
-    setRightRole(null);
     try {
       const user = await login(email, password, remember, as);
       router.push(dashboardFor(user.role));
     } catch (err) {
-      if (err instanceof WrongRoleError) {
-        setError(`This is ${withArticle(optionFor(err.actual).label)} account, not ${withArticle(optionFor(as).label)} account.`);
-        setRightRole(err.actual);
-      } else {
-        setError(errorMessage(err));
-      }
+      // A wrong password and another role's account get the same answer from the server (never which role it is).
+      setError(errorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -190,18 +182,6 @@ export default function LoginPage() {
         {error && (
           <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-700">
             {error}
-            {rightRole && (
-              <button
-                type="button"
-                onClick={() => {
-                  setTab(rightRole);
-                  logIn(rightRole);
-                }}
-                className="mt-1.5 block font-[650] text-[#00295c] underline underline-offset-2 hover:no-underline"
-              >
-                Log in as {rightRole === "admin" ? "MediConnect team" : optionFor(rightRole).label}
-              </button>
-            )}
           </div>
         )}
         <button className="btn-primary py-3.5 text-base" disabled={busy}>

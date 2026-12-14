@@ -180,6 +180,12 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase D — Profit share (below)
 - [x] Phase E — Chatbot, README, full runs (below)
 
+#### Login never reveals an account's role (2026-12-14)
+
+- Owner request: logging in on the wrong role card used to say "This is a doctor account, not a patient account" and offer "Log in as Doctor". That told anyone with the email and password what kind of account it was.
+- Now the login form sends the chosen role (`role`) to `POST /api/auth/login/`, and the server refuses another role's account with **exactly the same answer as a wrong password** (401, no tokens). Without `role` (sign-up, scripts) any role may log in, as before.
+- Tests: `accounts/tests.py::test_login_with_the_wrong_role_looks_like_a_wrong_password`; e2e `auth.spec.ts`.
+
 #### Find a Medicine removed: stock stays with the pharmacy (2026-12-08)
 
 - Owner decision: patients never see a pharmacy's stock. Stock, shelves and sales are only for the pharmacy's own account.
