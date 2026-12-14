@@ -180,6 +180,16 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase D — Profit share (below)
 - [x] Phase E — Chatbot, README, full runs (below)
 
+#### Pharmacy Sales & Bills: three customer lists (2026-12-14)
+
+- Owner request: the sales list has three tabs with their own columns:
+  - **All Customers**: bill no. and time, customer (name, patient ID), phone, customer type ("From <hospital>" or "Own customer"), medicines, amount and payment method, status with Bill / Cancel.
+  - **Customers from Hospital**: sales on a doctor's prescription that names a hospital (`Sale.rx_hospital`): patient, phone, hospital, doctor, prescription (title and date), medicines, amount, status.
+  - **My Own Customers**: every other sale (walk-ins, own patients): customer, phone, address, prescription ("Seen: …" note or "Not needed"), medicines, amount, status.
+- The counter takes an optional **phone** and **address** (`Sale.customer_phone`, `customer_address`, migration `pharmacy.0006`). Patient accounts store no address, so the address is what the counter typed.
+- API: `GET /api/pharmacy/sales/?source=hospital|own` plus `counts` (all / hospital / own) for the tab numbers; search also matches phone and hospital. Each sale gives `source`, `rx_hospital`, `rx_doctor`, `rx_title`, `rx_date`, `rx_note` and `patient.address`.
+- Tests: `pharmacy/test_prescriptions.py::test_sales_split_into_customers_from_hospital_and_own_customers`; e2e `pharmacy-sales.spec.ts`.
+
 #### Login never reveals an account's role (2026-12-14)
 
 - Owner request: logging in on the wrong role card used to say "This is a doctor account, not a patient account" and offer "Log in as Doctor". That told anyone with the email and password what kind of account it was.

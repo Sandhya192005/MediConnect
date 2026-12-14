@@ -130,6 +130,9 @@ class Sale(models.Model):
     patient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                 related_name="pharmacy_sales", help_text="When the customer gave their patient ID")
     customer_name = models.CharField(max_length=120, blank=True)
+    # Optional, typed at the counter (owner request 2026-12-14: the "My Own Customers" list shows them).
+    customer_phone = models.CharField(max_length=20, blank=True)
+    customer_address = models.CharField(max_length=300, blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.COMPLETED)
     subtotal = models.DecimalField(max_digits=12, decimal_places=2)
     discount = models.DecimalField(max_digits=12, decimal_places=2, default=0)

@@ -238,13 +238,15 @@ from apps.accounts.permissions import role_required  # noqa: E402
 from . import sales  # noqa: E402
 from .models import Sale, SaleItem  # noqa: E402
 
-SALE_QS = Sale.objects.select_related("pharmacy", "patient__patient_profile", "prescription").prefetch_related(
+SALE_QS = Sale.objects.select_related("pharmacy", "patient__patient_profile", "prescription__uploaded_by",
+                                      "rx_hospital").prefetch_related(
     Prefetch("items", queryset=SaleItem.objects.prefetch_related("taken__batch")))
 
 
 class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
     """
-      GET  /api/pharmacy/sales/?day=YYYY-MM-DD&q=&status=    the pharmacy's sales (+ totals of what's listed)
+      GET  /api/pharmacy/sales/?day=YYYY-MM-DD&q=&status=&source=hospital|own    the pharmacy's sales (+ totals
+           of what's listed, and how many there are per source: All / Customers from Hospital / My Own Customers)
       POST /api/pharmacy/sales/ {items: [{medicine, quantity}], method, discount?, patient_id?, customer_name?,
                                  rx_note? (needed for prescription medicines), notes?}
       GET  /api/pharmacy/sales/<id>/      (the slip shape: printable)
@@ -262,13 +264,22 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
             qs = qs.filter(status=st)
         if q := p.get("q", "").strip():
             qs = qs.filter(Q(number__icontains=q) | Q(customer_name__icontains=q) | Q(items__name__icontains=q)
+                           | Q(customer_phone__icontains=q) | Q(rx_hospital__name__icontains=q)
                            | Q(patient__patient_profile__patient_id__iexact=q)).distinct()
         return qs
 
     def list(self, request):
-        qs = self.get_queryset()
+        every = self.get_queryset()
+        counts = {"all": every.count(), "hospital": every.filter(rx_hospital__isnull=False).count()}
+        counts["own"] = counts["all"] - counts["hospital"]
+        qs = every
+        source = request.query_params.get("source", "")
+        if source == "hospital":
+            qs = qs.filter(rx_hospital__isnull=False)
+        elif source == "own":
+            qs = qs.filter(rx_hospital__isnull=True)
         paid = qs.filter(status=Sale.Status.COMPLETED)
-        return Response({"count": qs.count(), "total": paid.aggregate(t=Sum("total"))["t"] or 0,
+        return Response({"count": qs.count(), "total": paid.aggregate(t=Sum("total"))["t"] or 0, "counts": counts,
                          "sales": [sales.sale_data(s) for s in qs[:200]]})
 
     def retrieve(self, request, pk=None):

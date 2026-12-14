@@ -205,3 +205,36 @@ def test_patients_cannot_add_prescriptions_themselves(world):
     assert me.patch(f"/api/records/{scan.id}/", {"record_type": "prescription"}, format="json").status_code == 400
     assert me.patch(f"/api/records/{world['own'].id}/", {"record_type": "prescription", "title": "Renamed"},
                     format="json").status_code == 200
+
+
+@pytest.mark.django_db
+def test_sales_split_into_customers_from_hospital_and_own_customers(world):
+    """Owner request 2026-12-14: Sales & Bills shows All / Customers from Hospital / My Own Customers."""
+    from apps.hospitals.models import Hospital
+
+    w = world
+    hosp = Hospital.objects.create(name="Lake Hospital", city="Chennai", source="account", is_approved=True)
+    MedicalRecord.objects.filter(pk=w["rx"].pk).update(issued_by_hospital=hosp)
+    dolo = Medicine.objects.create(pharmacy=w["p"], brand_name="Dolo", strength="650 mg", sale_price="2.00")
+    StockBatch.objects.create(medicine=dolo, batch_no="D1", expiry_date=timezone.localdate() + timedelta(days=200),
+                              quantity=50, received_quantity=50, received_on=timezone.localdate())
+    c = w["c"]
+    from_hospital = c.post("/api/pharmacy/sales/", {"items": [{"medicine": w["azi"].id, "quantity": 1}], "method": "cash",
+                                                    "patient_id": w["pid"], "prescription": w["rx"].id}, format="json").json()
+    own = c.post("/api/pharmacy/sales/", {"items": [{"medicine": dolo.id, "quantity": 2}], "method": "upi",
+                                          "customer_name": "Kumar", "customer_phone": " 98400 12345 ",
+                                          "customer_address": "12, Lake Road,  Chennai"}, format="json").json()
+
+    assert (from_hospital["source"], from_hospital["rx_hospital"], from_hospital["rx_doctor"]) == ("hospital", "Lake Hospital", "Dr. Ravi")
+    assert from_hospital["rx_title"] == "Dr. Asha – antibiotics" and from_hospital["patient"]["patient_id"] == w["pid"]
+    assert (own["source"], own["rx_hospital"], own["patient"]["name"]) == ("own", None, "Kumar")
+    assert (own["patient"]["phone"], own["patient"]["address"]) == ("98400 12345", "12, Lake Road, Chennai")
+
+    every = c.get("/api/pharmacy/sales/").json()
+    assert every["counts"] == {"all": 2, "hospital": 1, "own": 1} and every["count"] == 2
+    hospital_only = c.get("/api/pharmacy/sales/", {"source": "hospital"}).json()
+    assert [s["number"] for s in hospital_only["sales"]] == [from_hospital["number"]] and hospital_only["total"] == 25
+    own_only = c.get("/api/pharmacy/sales/", {"source": "own"}).json()
+    assert [s["number"] for s in own_only["sales"]] == [own["number"]] and own_only["counts"]["all"] == 2
+    assert c.get("/api/pharmacy/sales/", {"q": "98400"}).json()["count"] == 1  # search by phone
+    assert c.get("/api/pharmacy/sales/", {"q": "lake hosp"}).json()["count"] == 1  # and by hospital

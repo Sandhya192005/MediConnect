@@ -89,6 +89,8 @@ def sell(pharmacy: Provider, user, data) -> Sale:
         sale = Sale(pharmacy=pharmacy, patient=patient, sold_by=user, method=method, rx_note=rx_note, prescription=prescription,
                     rx_hospital_id=prescription.issued_by_hospital_id if prescription else None,
                     customer_name=" ".join(str(data.get("customer_name") or "").split())[:120],
+                    customer_phone=" ".join(str(data.get("customer_phone") or "").split())[:20],
+                    customer_address=" ".join(str(data.get("customer_address") or "").split())[:300],
                     notes=" ".join(str(data.get("notes") or "").split())[:300], subtotal=0, total=0)
         plan = []
         for med, qty in lines:
@@ -149,6 +151,14 @@ def _tell_patient(sale: Sale) -> None:
         "/patient/payments"))
 
 
+def _doctor_name(rx) -> str:
+    """The doctor who added the prescription, as "Dr. First Last" (empty when there is none)."""
+    user = rx.uploaded_by if rx is not None else None
+    if user is None or user.role != "doctor":
+        return ""
+    return f"Dr. {user.get_full_name() or user.email}"
+
+
 def sale_data(s: Sale) -> dict:
     """The hospital slip's shape (billing.views.slip_data), so the slip page shows and prints it."""
     p = s.patient
@@ -175,7 +185,16 @@ def sale_data(s: Sale) -> dict:
         "hospital": {"name": shop.name, "address": shop.address, "city": shop.city, "state": "", "phone": shop.phone,
                      "email": shop.email},
         "patient": {"name": (p.get_full_name() if p else "") or s.customer_name or "Walk-in customer",
-                    "patient_id": profile.patient_id if profile else None, "phone": p.phone if p else ""},
+                    "patient_id": profile.patient_id if profile else None,
+                    "phone": s.customer_phone or (p.phone if p else ""), "address": s.customer_address},
+        # Where the customer came from (owner request 2026-12-14): a sale on a prescription from a hospital or
+        # its doctors is a "Customer from Hospital"; every other sale is the pharmacy's own customer.
+        "source": "hospital" if s.rx_hospital_id else "own",
+        "rx_hospital": s.rx_hospital.name if s.rx_hospital_id and s.rx_hospital else None,
+        "rx_doctor": _doctor_name(s.prescription),
+        "rx_title": s.prescription.title if s.prescription_id and s.prescription else "",
+        "rx_date": s.prescription.record_date if s.prescription_id and s.prescription else None,
+        "rx_note": s.rx_note,
         "created_at": s.sold_at,
     }
 

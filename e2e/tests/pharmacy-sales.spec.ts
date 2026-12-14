@@ -29,11 +29,25 @@ test("a pharmacy sells at the counter, first expiry first, and the patient sees 
   await page.getByRole("list", { name: "Matches" }).getByRole("button", { name: /Dolo 650 mg/ }).click();
   await page.getByLabel("Quantity of Dolo 650 mg").fill("8");
   await page.getByLabel(/Patient ID/).fill(e2e().patient.patient_id);
+  await page.getByLabel(/^Phone/).fill("98400 12345");
+  await page.getByLabel(/^Address/).fill("12, Lake Road, Chennai");
   await page.getByLabel("Paid by").selectOption("upi");
   await page.getByRole("button", { name: "Sell · ₹16.00" }).click();
   await expect(page.getByRole("status")).toContainText("Sold:");
-  const first = page.getByRole("listitem", { name: /Sale / }).first();
+  const first = page.getByRole("row", { name: /Sale / }).first();
   await expect(first).toContainText("Dolo 650 mg (Tablet) ×8");
+  await expect(first).toContainText("Own customer");
+
+  // The three lists (2026-12-14): no hospital prescription, so it's one of the pharmacy's own customers.
+  await page.getByRole("tab", { name: /My Own Customers/ }).click();
+  const own = page.getByRole("row", { name: /Sale / }).first();
+  await expect(own).toContainText("98400 12345");
+  await expect(own).toContainText("12, Lake Road, Chennai");
+  await expect(page.locator("thead").getByText("Address", { exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: /Customers from Hospital/ }).click();
+  await expect(page.getByRole("tab", { name: /Customers from Hospital/ })).toContainText("(0)");
+  await expect(page.locator("thead")).toHaveCount(0); // empty list: no table
+  await page.getByRole("tab", { name: /All Customers/ }).click();
 
   // The bill shows which batches it took: 5 from SOON (expires first), 3 from LATE.
   const bill = await (await request.get(`${API}/api/pharmacy/sales/?q=Dolo`, { headers: P })).json();
@@ -49,11 +63,11 @@ test("a pharmacy sells at the counter, first expiry first, and the patient sees 
   await expect(page.getByRole("status")).toContainText("₹25.00");
 
   // Cancel the Rx sale: its unit goes back.
-  const rxSale = page.getByRole("listitem", { name: /Sale / }).filter({ hasText: "Azithral" }).first();
+  const rxSale = page.getByRole("row", { name: /Sale / }).filter({ hasText: "Azithral" }).first();
   await rxSale.getByRole("button", { name: "Cancel" }).click();
   await page.getByLabel("Reason for cancelling").fill("Billed by mistake");
   await page.getByRole("button", { name: "Cancel sale (stock goes back)" }).click();
-  await expect(page.getByRole("listitem", { name: /Sale / }).filter({ hasText: "Azithral" }).first()).toContainText("Cancelled: Billed by mistake");
+  await expect(page.getByRole("row", { name: /Sale / }).filter({ hasText: "Azithral" }).first()).toContainText("Cancelled: Billed by mistake");
   const aziNow = await (await request.get(`${API}/api/pharmacy/medicines/${azi.id}/`, { headers: P })).json();
   expect(aziNow.stock).toBe(6);
   const doloNow = await (await request.get(`${API}/api/pharmacy/medicines/${dolo.id}/`, { headers: P })).json();
