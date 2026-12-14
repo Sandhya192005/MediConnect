@@ -1,7 +1,6 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { LabCatalogPage } from "@/components/LabWork";
-
+/** The Test Catalog page moved into Lab Profile → "Tests & prices" (owner request 2026-12-14). */
 export default function LabTestsRoute() {
-  return <LabCatalogPage />;
+  redirect("/lab/profile#tests");
 }

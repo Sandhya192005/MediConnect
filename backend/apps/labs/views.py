@@ -98,6 +98,12 @@ class LabOrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets
         p = self.request.query_params
         if s := p.get("status"):
             qs = qs.filter(status__in=s.split(","))
+        if p.get("online"):
+            # Test Orders (2026-12-14): orders from patients and doctors, plus older walk-in orders still in
+            # progress. Walk-in reports are finished at once and live in Patient Reports and Bills.
+            qs = qs.filter(Q(source__in=[LabOrder.Source.PATIENT, LabOrder.Source.DOCTOR])
+                           | Q(source=LabOrder.Source.LAB, status__in=[LabOrder.Status.ORDERED, LabOrder.Status.SAMPLE_COLLECTED,
+                                                                        LabOrder.Status.PROCESSING]))
         if q := p.get("q", "").strip():
             qs = qs.filter(Q(sample_id__iexact=q) | Q(patient__patient_profile__patient_id__iexact=q)
                            | Q(patient__first_name__icontains=q) | Q(patient__last_name__icontains=q))
@@ -336,9 +342,14 @@ from decimal import Decimal  # noqa: E402
 from django.db.models import Count, Sum  # noqa: E402
 
 from . import billing  # noqa: E402
-from .models import LabBill  # noqa: E402
+from .models import LabBill, LabRecommendation  # noqa: E402
 
-BILL_QS = LabBill.objects.select_related("lab", "patient__patient_profile").prefetch_related("items")
+BILL_QS = (LabBill.objects.select_related("lab", "patient__patient_profile", "order__referred_by_hospital",
+                                          "order__ordered_by", "order__report")
+           .prefetch_related("items", "order__items", "order__home_visits",
+                             Prefetch("order__recommendations",
+                                      queryset=LabRecommendation.objects.select_related("hospital", "doctor"))))
+FROM_HOSPITAL = Q(order__referred_by_hospital__isnull=False) | Q(order__recommendations__hospital__isnull=False)
 
 
 def _bill_totals(qs) -> dict:
@@ -350,7 +361,8 @@ def _bill_totals(qs) -> dict:
 class LabBillViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
     """
     The lab's bills (its own only).
-      GET  /api/lab/bills/?status=&q=        list + totals
+      GET  /api/lab/bills/?status=&q=&source=hospital|own   list + totals + counts per source (2026-12-14:
+           All Customers / Customers from Hospital / My Own Customers)
       POST /api/lab/bills/ {order, items?, discount?, notes?, status?, method?, paid_on?}   (no items = one line per test)
       GET/PATCH /api/lab/bills/<id>/          (PATCH: pending bills only)
       POST …/<id>/complete/ {method, paid_on?} · …/<id>/reopen/ {reason} · …/<id>/cancel/ {reason?}
@@ -371,8 +383,17 @@ class LabBillViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.
         return qs
 
     def list(self, request):
-        qs = self.get_queryset()
-        return Response({"totals": _bill_totals(qs), "bills": [billing.bill_data(b) for b in qs[:200]]})
+        every = self.get_queryset()
+        hospital_ids = every.filter(FROM_HOSPITAL).values("id")
+        counts = {"all": every.count(), "hospital": every.filter(id__in=hospital_ids).count()}
+        counts["own"] = counts["all"] - counts["hospital"]
+        qs = every
+        source = request.query_params.get("source", "")
+        if source == "hospital":
+            qs = qs.filter(id__in=hospital_ids)
+        elif source == "own":
+            qs = qs.exclude(id__in=hospital_ids)
+        return Response({"totals": _bill_totals(qs), "counts": counts, "bills": [billing.bill_data(b) for b in qs[:200]]})
 
     def retrieve(self, request, pk=None):
         return Response(billing.bill_data(self.get_object()))

@@ -180,6 +180,29 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase D — Profit share (below)
 - [x] Phase E — Chatbot, README, full runs (below)
 
+#### Lab made simpler: online orders, walk-in reports, three bill lists (2026-12-14)
+
+- Owner request: the lab's Test Orders / Test Catalog / Bills pages were confusing. Each page now has one job:
+  - **Test Orders**: only tests patients booked online (also from their doctors' recommendations), moved along sample → processing → report. Older walk-in orders still in progress stay until done (`GET /api/lab/orders/?online=1`). The "New walk-in order" button is gone.
+  - **Patient Reports**: the walk-in counter. After Find patient, one form, "Walk-in patient: report and bill", takes:
+    - the tests and their prices (typed; prices fill in from the lab's price list);
+    - the report type and file;
+    - "Prescription from" a connected hospital;
+    - the payment (Not paid yet, or the method) and a discount.
+    
+    `POST /api/lab/walk-in-reports/` (`labs/walkin.py`) makes, in one transaction:
+    - a finished order (report ready, so the patient's Lab Tests shows Completed);
+    - the record in the patient's My Medical Records;
+    - the bill (in Bills and the patient's My Payments).
+  - **Bills**: three tabs with their own columns, like the pharmacy:
+    - **All Customers**;
+    - **Customers from Hospital**: tests a hospital's doctor recommended, or a walk-in whose prescription names a connected hospital. Shows the hospital and doctor.
+    - **My Own Customers**: walk-in / booked online / home collection, with the visit address.
+    
+    Every bill shows its tests and report. A status filter replaces the old status tabs. API: `GET /api/lab/bills/?source=hospital|own` plus `counts`; each bill has `source`, `source_hospital`, `source_doctor`, `order_kind`, `address`, `tests` and `report`.
+  - **Test Catalog** left the menu: the price list is now **Lab Profile → Tests & prices**. `/lab/tests` redirects there. Patients still book from it online.
+- Tests: `labs/test_walkin.py` (4); e2e `lab.spec.ts`, `lab-bills.spec.ts`, `lab-link-report.spec.ts` updated. The chatbot's lab guide matches the new menu.
+
 #### Pharmacy Sales & Bills: three customer lists (2026-12-14)
 
 - Owner request: the sales list has three tabs with their own columns:

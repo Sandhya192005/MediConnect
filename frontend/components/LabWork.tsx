@@ -16,7 +16,6 @@ import Link from "next/link";
 import { EmptyState, IconTile, Panel, SkeletonRows } from "./DashboardShell";
 import Icon from "./Icons";
 import { HomeVisitLine, LabStatusPill, LabSteps, num, ResultsTable } from "./LabOrders";
-import type { HospitalLink } from "./HospitalLinks";
 import PageHeader from "./PageHeader";
 import RoleGuard from "./RoleGuard";
 
@@ -25,14 +24,14 @@ import RoleGuard from "./RoleGuard";
  * ordered → sample collected → processing → report ready. The server checks every step (labs/services.py).
  */
 
-/* ---------- Test Catalog ---------- */
+/* ---------- Tests & prices (on Lab Profile since 2026-12-14; it was the Test Catalog page) ---------- */
 
 const blankTest = (): LabTest => ({
   id: 0, name: "", code: "", sample_type: "blood", sample_type_label: "", price: "", turnaround_hours: 24,
   home_collection: false, preparation: "", is_active: true, parameters: [],
 });
 
-export function LabCatalogPage() {
+export function LabTestsPanel() {
   const [tests, setTests] = useState<LabTest[] | null>(null);
   const [editing, setEditing] = useState<LabTest | null>(null);
   const [error, setError] = useState("");
@@ -42,16 +41,18 @@ export function LabCatalogPage() {
   useEffect(load, [load]);
 
   return (
-    <RoleGuard role="lab">
-      <PageHeader icon="flask" title="Test Catalog" subtitle="The tests your lab offers. Patients and doctors order from this list once your lab is connected.">
-        <button onClick={() => setEditing(blankTest())} className="btn-solid rounded-xl px-4 py-2.5">
-          <Icon name="flask" className="h-4 w-4" /> Add test
-        </button>
-      </PageHeader>
-      <div className="mt-6 space-y-6">
+      <div id="tests" className="mt-6 space-y-6 scroll-mt-20">
         {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
         {editing && <TestForm test={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
-        <Panel title={`Tests${tests ? ` (${tests.length})` : ""}`}>
+        <Panel title={`Tests & prices${tests ? ` (${tests.length})` : ""}`}>
+          <div className="mb-4 flex flex-wrap items-center gap-3">
+            <p className="flex-1 text-sm text-slate-500">
+              Your lab&apos;s price list. Patients book these online; the walk-in form on Patient Reports fills in the price when you type a test&apos;s name.
+            </p>
+            <button onClick={() => setEditing(blankTest())} className="btn-solid rounded-xl px-4 py-2">
+              <Icon name="flask" className="h-4 w-4" /> Add test
+            </button>
+          </div>
           {tests === null ? <SkeletonRows rows={3} /> : tests.length === 0 ? (
             <EmptyState icon="flask" title="No tests yet" text='Use "Add test" and list the values each test measures, with their normal ranges.' />
           ) : (
@@ -79,7 +80,6 @@ export function LabCatalogPage() {
           )}
         </Panel>
       </div>
-    </RoleGuard>
   );
 }
 
@@ -215,12 +215,11 @@ export function LabOrdersPage() {
   const [q, setQ] = useState("");
   const [orders, setOrders] = useState<LabOrder[] | null>(null);
   const [staff, setStaff] = useState<ProviderStaffMember[]>([]);
-  const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
 
   const load = useCallback(() => {
     const status = TABS.find((t) => t.key === tab)!.status;
-    const params = new URLSearchParams({ ...(status && { status }), ...(q.trim() && { q: q.trim() }) });
+    const params = new URLSearchParams({ online: "1", ...(status && { status }), ...(q.trim() && { q: q.trim() }) });
     api<LabOrder[]>(`/api/lab/orders/?${params}`).then(setOrders).catch((e) => setError(errorMessage(e)));
   }, [tab, q]);
 
@@ -234,14 +233,10 @@ export function LabOrdersPage() {
 
   return (
     <RoleGuard role="lab">
-      <PageHeader icon="flask" title="Test Orders" subtitle="Orders from patients, doctors and walk-ins. Move each one along; the patient is told at each step.">
-        <button onClick={() => setAdding(true)} className="btn-solid rounded-xl px-4 py-2.5">
-          <Icon name="user" className="h-4 w-4" /> New walk-in order
-        </button>
-      </PageHeader>
+      <PageHeader icon="flask" title="Test Orders"
+                  subtitle="Tests booked online by patients (and from their doctors' recommendations). Move each one along; the patient is told at each step. Walk-in patients: use Patient Reports." />
       <div className="mt-6 space-y-6">
         {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
-        {adding && <WalkInForm onClose={() => setAdding(false)} onSaved={() => { setAdding(false); setTab("open"); load(); }} />}
         <Panel title={`Orders${orders ? ` (${orders.length})` : ""}`}>
           <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
             <div role="group" aria-label="Show" className="inline-flex rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200">
@@ -263,82 +258,6 @@ export function LabOrdersPage() {
         </Panel>
       </div>
     </RoleGuard>
-  );
-}
-
-function WalkInForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const [tests, setTests] = useState<LabTest[]>([]);
-  const [pid, setPid] = useState("");
-  const [picked, setPicked] = useState<number[]>([]);
-  const [notes, setNotes] = useState("");
-  // The connected hospital the patient's prescription names (owner request 2026-12-02): the order joins its report.
-  const [hospitals, setHospitals] = useState<{ id: number; name: string }[]>([]);
-  const [hospital, setHospital] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    api<LabTest[]>("/api/lab/tests/?active=1").then(setTests).catch((e) => setError(errorMessage(e)));
-    api<HospitalLink[]>("/api/provider/hospital-links/")
-      .then((links) => setHospitals(links.filter((l) => l.status === "connected").map((l) => l.hospital)))
-      .catch((e) => setError(errorMessage(e)));
-  }, []);
-
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      await api("/api/lab/orders/", { method: "POST", body: JSON.stringify({ patient_id: pid, tests: picked, notes, ...(hospital && { hospital: Number(hospital) }) }) });
-      onSaved();
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form onSubmit={save} aria-label="New walk-in order" className="dash-card space-y-4 p-5">
-      <p className="text-base font-[650] text-[#00295c]">New walk-in order</p>
-      <label className="block text-sm font-medium text-slate-700">
-        Patient ID
-        <input className="input mt-1 font-mono uppercase sm:max-w-xs" required maxLength={20} placeholder="e.g. P123456" value={pid} onChange={(e) => setPid(e.target.value)} />
-      </label>
-      <fieldset>
-        <legend className="text-sm font-medium text-slate-700">Tests</legend>
-        {tests.length === 0 ? (
-          <p className="mt-1 text-sm text-slate-500">Add tests on the Test Catalog page first.</p>
-        ) : (
-          <div className="mt-2 grid gap-2 sm:grid-cols-2">
-            {tests.map((t) => (
-              <label key={t.id} className="flex items-center gap-2 rounded-xl border border-slate-100 px-3 py-2 text-sm">
-                <input type="checkbox" className="h-4 w-4 accent-teal-600" checked={picked.includes(t.id)}
-                       onChange={(e) => setPicked(e.target.checked ? [...picked, t.id] : picked.filter((x) => x !== t.id))} />
-                <span className="flex-1 text-[#00295c]">{t.name}</span>
-                <span className="text-slate-500">{fmtRupees(t.price)}</span>
-              </label>
-            ))}
-          </div>
-        )}
-      </fieldset>
-      <label className="block text-sm font-medium text-slate-700">
-        Prescription from <span className="font-normal text-slate-400">(only if it names the hospital)</span>
-        <select className="input mt-1" value={hospital} onChange={(e) => setHospital(e.target.value)}>
-          <option value="">No connected hospital</option>
-          {hospitals.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
-        </select>
-      </label>
-      <p className="text-xs text-slate-400">That hospital will see this test, its report and payment status. Only your connected hospitals are listed.</p>
-      <label className="block text-sm font-medium text-slate-700">
-        Note <span className="font-normal text-slate-400">(optional)</span>
-        <input className="input mt-1" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
-      </label>
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      <div className="flex gap-2">
-        <button className="btn-solid rounded-xl px-5 py-2.5" disabled={busy || picked.length === 0}>{busy ? "Saving…" : "Create order"}</button>
-        <button type="button" onClick={onClose} className="btn-ghost px-4 py-2.5">Cancel</button>
-      </div>
-    </form>
   );
 }
 

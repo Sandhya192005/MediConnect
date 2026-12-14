@@ -146,6 +146,32 @@ def _tell_patient(bill: LabBill, what: str) -> None:
     transaction.on_commit(lambda: create_notification(bill.patient, f"lab_bill_{what}", title, msg, "/patient/payments"))
 
 
+def bill_source(order: LabOrder) -> dict:
+    """
+    Where the customer came from (owner request 2026-12-14). "hospital": the tests were recommended by a doctor
+    at a hospital, or a walk-in's prescription names a connected hospital; "own": every other customer.
+    Needs the order's recommendations (and their doctor) and home visits prefetched for lists.
+    """
+    recs = list(order.recommendations.all())
+    rec = next((r for r in recs if r.hospital_id), recs[0] if recs else None)
+    hospital = order.referred_by_hospital or (rec.hospital if rec and rec.hospital_id else None)
+    doctor = rec.doctor if rec and rec.doctor_id else (order.ordered_by if order.source == LabOrder.Source.DOCTOR else None)
+    visit = next((v for v in order.home_visits.all() if v.status != "cancelled"), None)
+    kind = ("Walk-in" if order.source == LabOrder.Source.LAB
+            else "Home collection" if visit else "Ordered by a doctor" if order.source == LabOrder.Source.DOCTOR
+            else "Booked online")
+    report = order.report
+    return {
+        "source": "hospital" if hospital else "own",
+        "source_hospital": hospital.name if hospital else None,
+        "source_doctor": f"Dr. {doctor.get_full_name() or doctor.email}" if doctor else "",
+        "order_kind": kind,
+        "address": visit.address if visit else "",
+        "tests": [i.name for i in order.items.all()],
+        "report": {"id": report.id, "title": report.title} if report else None,
+    }
+
+
 def bill_data(b: LabBill) -> dict:
     """The same shape as a hospital slip (billing.views.slip_data), so the slip page can show and print it.
     `hospital` holds the lab's details here; `order` links back to the tests."""
@@ -164,4 +190,5 @@ def bill_data(b: LabBill) -> dict:
         "patient": {"name": p.get_full_name() or "Patient", "patient_id": profile.patient_id if profile else None,
                     "phone": p.phone},
         "created_at": b.created_at,
+        **bill_source(b.order),
     }

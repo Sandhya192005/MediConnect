@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import { fmtDate, fmtMoney, fmtRupees, PAYMENT_METHODS, type PaymentMethod, type PaymentSlip } from "@/lib/types";
 import { BarChart } from "./Charts";
@@ -16,25 +16,44 @@ import RoleGuard from "./RoleGuard";
  * Bills follow the hospital payment-slip rules and come back in the same shape, so the slip view prints them.
  */
 
-export type LabBill = PaymentSlip & { order: number };
-type BillList = { totals: { pending: number; completed: number }; bills: LabBill[] };
+export type LabBill = PaymentSlip & {
+  order: number;
+  // Where the customer came from (2026-12-14): tests a hospital's doctor recommended, or a walk-in whose
+  // prescription names a connected hospital, are "hospital"; everyone else is the lab's own customer.
+  source: "hospital" | "own";
+  source_hospital: string | null;
+  source_doctor: string;
+  order_kind: string;
+  address: string;
+  tests: string[];
+  report: { id: number; title: string } | null;
+};
+type Counts = { all: number; hospital: number; own: number };
+type BillList = { totals: { pending: number; completed: number }; counts: Counts; bills: LabBill[] };
 
 
 /* ---------- The lab's Bills page ---------- */
 
-type Tab = "pending" | "completed" | "cancelled" | "";
+type Status = "pending" | "completed" | "cancelled" | "";
+type Source = "" | "hospital" | "own";
+const SOURCES: { value: Source; label: string; key: keyof Counts }[] = [
+  { value: "", label: "All Customers", key: "all" },
+  { value: "hospital", label: "Customers from Hospital", key: "hospital" },
+  { value: "own", label: "My Own Customers", key: "own" },
+];
 
 export function LabBillsPage() {
-  const [tab, setTab] = useState<Tab>("pending");
+  const [source, setSource] = useState<Source>("");
+  const [status, setStatus] = useState<Status>("");
   const [q, setQ] = useState("");
   const [data, setData] = useState<BillList | null>(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState<number | null>(null);
 
   const load = useCallback(() => {
-    const p = new URLSearchParams({ ...(tab && { status: tab }), ...(q.trim() && { q: q.trim() }) });
+    const p = new URLSearchParams({ ...(source && { source }), ...(status && { status }), ...(q.trim() && { q: q.trim() }) });
     api<BillList>(`/api/lab/bills/?${p}`).then(setData).catch((e) => setError(errorMessage(e)));
-  }, [tab, q]);
+  }, [source, status, q]);
   useEffect(() => {
     const t = setTimeout(load, 250);
     return () => clearTimeout(t);
@@ -43,58 +62,116 @@ export function LabBillsPage() {
   return (
     <RoleGuard role="lab">
       <PageHeader icon="rupee" title="Bills"
-                  subtitle="Bills for your test orders. Make one from an order on Test Orders; the patient sees it in My Payments." />
+                  subtitle="Every bill: walk-in reports are billed when you upload them on Patient Reports; online orders get a bill from Test Orders (Make bill). The patient sees it in My Payments." />
       <div className="mt-6 space-y-6">
         {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <StatCard icon="clock" tone="orange" label="Waiting to be paid" value={data ? fmtMoney(data.totals.pending) : "…"} detail="Pending bills (this list's filter)" />
-          <StatCard icon="check" tone="teal" label="Paid" value={data ? fmtMoney(data.totals.completed) : "…"} detail="Completed bills (this list's filter)" />
+        <div role="tablist" aria-label="Customers" className="flex flex-wrap gap-2">
+          {SOURCES.map((s) => (
+            <button key={s.key} role="tab" aria-selected={source === s.value} onClick={() => { setSource(s.value); setOpen(null); }}
+                    className={`rounded-full px-4 py-2 text-sm ${source === s.value ? "bg-teal-600 font-[650] text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"}`}>
+              {s.label}{data ? ` (${data.counts[s.key]})` : ""}
+            </button>
+          ))}
         </div>
-        <Panel title={`Bills${data ? ` (${data.bills.length})` : ""}`}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <StatCard icon="clock" tone="orange" label="Waiting to be paid" value={data ? fmtMoney(data.totals.pending) : "…"} detail="Pending bills in this list" />
+          <StatCard icon="check" tone="teal" label="Paid" value={data ? fmtMoney(data.totals.completed) : "…"} detail="Paid bills in this list" />
+        </div>
+        <Panel title={`${SOURCES.find((s) => s.value === source)!.label}${data ? ` (${data.bills.length})` : ""}`}>
           <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div role="group" aria-label="Show" className="inline-flex rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200">
-              {([["pending", "Pending"], ["completed", "Paid"], ["cancelled", "Cancelled"], ["", "All"]] as [Tab, string][]).map(([v, label]) => (
-                <button key={label} onClick={() => setTab(v)} aria-pressed={tab === v}
-                        className={`rounded-lg px-3 py-1.5 text-sm ${tab === v ? "bg-teal-600 font-[650] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
-                  {label}
-                </button>
-              ))}
-            </div>
+            <select className="input rounded-xl py-2 sm:w-44" aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as Status)}>
+              <option value="">Any status</option>
+              <option value="pending">Pending</option>
+              <option value="completed">Paid</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
             <input className="input flex-1 rounded-xl py-2" placeholder="Search by bill number, patient name or patient ID" aria-label="Search bills"
                    value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
           {data === null ? <SkeletonRows rows={3} /> : data.bills.length === 0 ? (
-            <EmptyState icon="rupee" title={q ? "No bills match" : "No bills here"} text='Open an order on Test Orders and press "Make bill".' />
+            <EmptyState icon="rupee" title={q ? "No bills match" : "No bills here"}
+                        text="Upload a walk-in patient's report on Patient Reports, or press Make bill on an online order." />
           ) : (
-            <ul className="divide-y divide-slate-100">
-              {data.bills.map((b) => (
-                <li key={b.id} aria-label={`Bill ${b.number}`} className="py-3 first:pt-0 last:pb-0">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="flex flex-wrap items-center gap-2 text-sm font-[650] text-[#00295c]">
-                        {b.patient.name} <span className="font-mono text-xs font-normal text-slate-500">{b.patient.patient_id}</span> <SlipStatus s={b} />
-                      </p>
-                      <p className="text-xs text-slate-500">
-                        <span className="font-mono">{b.number}</span> · {fmtDate(b.issued_on)} · {b.items.map((i) => i.description).join(", ")}
-                        {b.status === "completed" && b.paid_on && ` · paid ${fmtDate(b.paid_on)} by ${b.method_label}`}
-                      </p>
-                    </div>
-                    <span className="text-sm font-bold tabular-nums text-[#00295c]">{fmtMoney(b.total)}</span>
-                    <button onClick={() => setOpen(open === b.id ? null : b.id)} aria-expanded={open === b.id} className="btn-outline px-3 py-1.5 text-xs">
-                      {open === b.id ? "Close" : b.status === "pending" ? "Edit / mark paid" : "Manage"}
-                    </button>
-                    <Link href={`/lab/bills/${b.id}`} className="btn-outline px-3 py-1.5 text-xs" aria-label={`Print bill ${b.number}`}>
-                      <Icon name="file" className="h-3.5 w-3.5" /> Print
-                    </Link>
-                  </div>
-                  {open === b.id && <BillEditor bill={b} onChange={() => { load(); }} />}
-                </li>
-              ))}
-            </ul>
+            <BillsTable bills={data.bills} source={source} open={open} onToggle={(id) => setOpen(open === id ? null : id)} onChange={load} />
           )}
         </Panel>
       </div>
     </RoleGuard>
+  );
+}
+
+function BillsTable({ bills, source, open, onToggle, onChange }: {
+  bills: LabBill[]; source: Source; open: number | null; onToggle: (id: number) => void; onChange: () => void;
+}) {
+  const th = "whitespace-nowrap px-3 py-2 text-left text-xs font-[650] uppercase tracking-wide text-slate-500";
+  const td = "px-3 py-3 align-top text-sm text-slate-700";
+  const cols =
+    source === "hospital" ? ["Bill no.", "Patient", "Phone", "Hospital", "Doctor", "Tests", "Report", "Amount", "Status"]
+    : source === "own" ? ["Bill no.", "Patient", "Phone", "Visit", "Address", "Tests", "Report", "Amount", "Status"]
+    : ["Bill no.", "Patient", "Phone", "Customer type", "Tests", "Report", "Amount", "Status"];
+  return (
+    <div className="-mx-5 overflow-x-auto px-5">
+      <table className="w-full min-w-[820px] border-collapse">
+        <thead>
+          <tr className="border-b border-slate-200">{cols.map((c) => <th key={c} className={th}>{c}</th>)}</tr>
+        </thead>
+        <tbody>
+          {bills.map((b) => (
+            <Fragment key={b.id}>
+              <tr aria-label={`Bill ${b.number}`} className="border-b border-slate-100">
+                <td className={td}>
+                  <span className="block whitespace-nowrap font-mono text-xs text-[#00295c]">{b.number}</span>
+                  <span className="block whitespace-nowrap text-xs text-slate-500">{fmtDate(b.issued_on)}</span>
+                </td>
+                <td className={td}>
+                  <span className="block font-[650] text-[#00295c]">{b.patient.name}</span>
+                  {b.patient.patient_id && <span className="block font-mono text-xs text-slate-500">{b.patient.patient_id}</span>}
+                </td>
+                <td className={`${td} whitespace-nowrap`}>{b.patient.phone || "—"}</td>
+                {source === "hospital" && <td className={td}>{b.source_hospital}</td>}
+                {source === "hospital" && <td className={td}>{b.source_doctor || "—"}</td>}
+                {source === "own" && <td className={`${td} whitespace-nowrap`}>{b.order_kind}</td>}
+                {source === "own" && <td className={td}>{b.address || "—"}</td>}
+                {source === "" && (
+                  <td className={td}>
+                    {b.source === "hospital"
+                      ? <span className="inline-block rounded-xl bg-indigo-50 px-2 py-0.5 text-xs font-[650] text-indigo-700">From {b.source_hospital}</span>
+                      : <span className="inline-block whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-xs font-[650] text-slate-600">Own customer</span>}
+                    <span className="mt-1 block text-xs text-slate-500">{b.order_kind}</span>
+                  </td>
+                )}
+                <td className={td}>{b.tests.join(", ")}</td>
+                <td className={td}>
+                  {b.report ? <span className="text-xs text-slate-600">{b.report.title}</span> : <span className="text-xs text-slate-400">Not ready yet</span>}
+                </td>
+                <td className={td}>
+                  <span className="block whitespace-nowrap font-bold tabular-nums text-[#00295c]">{fmtMoney(b.total)}</span>
+                  {b.status === "completed" && <span className="block whitespace-nowrap text-xs text-slate-500">{b.method_label}</span>}
+                </td>
+                <td className={td}>
+                  <SlipStatus s={b} />
+                  <div className="mt-2 flex gap-1.5">
+                    <button onClick={() => onToggle(b.id)} aria-expanded={open === b.id} className="btn-outline whitespace-nowrap px-2.5 py-1 text-xs">
+                      {open === b.id ? "Close" : b.status === "pending" ? "Edit / mark paid" : "Manage"}
+                    </button>
+                    <Link href={`/lab/bills/${b.id}`} className="btn-outline px-2.5 py-1 text-xs" aria-label={`Print bill ${b.number}`}>
+                      <Icon name="file" className="h-3.5 w-3.5" /> Print
+                    </Link>
+                  </div>
+                </td>
+              </tr>
+              {open === b.id && (
+                <tr>
+                  <td colSpan={cols.length} className="pb-3">
+                    <BillEditor bill={b} onChange={onChange} />
+                  </td>
+                </tr>
+              )}
+            </Fragment>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

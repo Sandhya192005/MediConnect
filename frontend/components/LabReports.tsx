@@ -7,22 +7,21 @@ import { EmptyState, IconTile, Panel, SkeletonRows } from "./DashboardShell";
 import Icon from "./Icons";
 import PageHeader, { Avatar } from "./PageHeader";
 import RecordList from "./RecordList";
-import RecordUploadForm from "./RecordUploadForm";
+import WalkInReportForm from "./WalkInReportForm";
 import RoleGuard from "./RoleGuard";
-
-/** A lab uploads only its own kinds of report (never prescriptions or discharge summaries). */
-const LAB_TYPES = RECORD_TYPES.filter((t) => ["lab_report", "scan", "xray", "other"].includes(t.value));
 
 /**
  * Patient Reports (owner request 2026-11-30, lab & pharmacy Step 2): the lab enters a patient ID, checks it's
  * the right person, and uploads a report that appears in the patient's My Medical Records. The lab sees only
  * the reports it uploaded itself; every lookup is in the patient's access history.
+ * Since 2026-12-14 this is where walk-in patients are handled: one form saves the report and makes the bill.
  */
 export default function LabReportsPage() {
   const [pid, setPid] = useState("");
   const [patient, setPatient] = useState<LabPatient | null>(null);
   const [finding, setFinding] = useState(false);
   const [error, setError] = useState("");
+  const [done, setDone] = useState("");
   const [recentKey, setRecentKey] = useState(0); // bump to reload the recent list
 
   const open = useCallback(async (id: string) => {
@@ -49,11 +48,12 @@ export default function LabReportsPage() {
   return (
     <RoleGuard role="lab">
       <PageHeader icon="file" title="Patient Reports"
-                  subtitle="Enter the patient's ID (they find it on My Medical Records) and upload their report. It appears in their records straight away." />
+                  subtitle="For walk-in patients: enter their ID (they find it on My Medical Records), then upload the report and record the payment. It appears in their records straight away." />
       <div className="mt-6 space-y-6">
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            setDone("");
             open(pid);
           }}
           className="dash-card flex flex-col gap-3 p-5 sm:flex-row sm:items-end"
@@ -68,6 +68,7 @@ export default function LabReportsPage() {
           </button>
         </form>
         {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
+        {done && <p role="status" className="rounded-xl bg-emerald-50 px-4 py-2 text-sm text-emerald-800">{done}</p>}
 
         {patient && (
           <>
@@ -85,18 +86,13 @@ export default function LabReportsPage() {
                 Check the name with the patient before uploading. They are told when you add a report, and your visit is in their access history.
               </p>
             </section>
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,22rem)_1fr]">
-              <RecordUploadForm
-                title="Upload a report"
-                endpoint={`/api/provider/patients/${patient.patient.patient_id}/records/`}
-                types={LAB_TYPES}
-                onUploaded={reload}
-              />
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,30rem)_1fr]">
+              <WalkInReportForm patientId={patient.patient.patient_id} onDone={(m) => { setDone(m); reload(); }} />
               <Panel title={`Reports from your lab (${patient.records.length})`}>
                 <RecordList
                   records={patient.records}
                   viewer="lab"
-                  empty={{ title: "No reports from your lab yet", text: "Upload the first one on the left." }}
+                  empty={{ title: "No reports from your lab yet", text: "Save the first one with the form." }}
                   onDelete={async (r) => {
                     await api(`/api/provider/patients/${patient.patient.patient_id}/records/${r.id}/`, { method: "DELETE" });
                     reload();

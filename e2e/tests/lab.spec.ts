@@ -40,10 +40,17 @@ test("a lab uploads a report into a patient's records", async ({ page, request }
   await page.getByLabel("Patient ID").fill(patient_id.toLowerCase());
   await page.getByRole("button", { name: "Find patient" }).click();
   await expect(page.getByRole("region", { name: "Patient" })).toContainText(patient_id);
+  // A walk-in (2026-12-14): the tests with prices, the report and the payment in one form.
   const title = `Lab CBC ${stamp}`;
-  await page.getByLabel("File").setInputFiles({ name: "cbc.pdf", mimeType: "application/pdf", buffer: PDF });
-  await page.getByLabel("Title").fill(title);
-  await page.getByRole("button", { name: "Upload record" }).click();
+  const walkIn = page.getByRole("form", { name: "Walk-in patient report" });
+  await walkIn.getByLabel("Test 1", { exact: true }).fill("Complete blood count");
+  await walkIn.getByLabel("Test 1 price").fill("400");
+  await walkIn.getByLabel("Report file").setInputFiles({ name: "cbc.pdf", mimeType: "application/pdf", buffer: PDF });
+  await walkIn.getByLabel(/^Report title/).fill(title);
+  await walkIn.getByLabel("Payment").selectOption("cash");
+  await expect(walkIn.getByText("₹400")).toBeVisible();
+  await walkIn.getByRole("button", { name: "Save report and bill" }).click();
+  await expect(page.getByRole("status")).toContainText("(paid)");
   await expect(page.getByRole("region", { name: /Reports from your lab \(1\)/ }).getByText(title)).toBeVisible();
   await expect(page.getByRole("region", { name: /Recent uploads/ }).getByText(title)).toBeVisible();
 
@@ -89,7 +96,8 @@ test("a patient books a lab test and sees the flagged result and trend", async (
   // The lab adds a test with one measured value.
   await page.setViewportSize({ width: 1280, height: 900 });
   await login(page, lab.email, lab.password, "Lab");
-  await page.getByRole("link", { name: "Test Catalog", exact: true }).click();
+  await page.getByRole("link", { name: "Lab Profile", exact: true }).click(); // "Tests & prices" (2026-12-14)
+  await expect(page.getByRole("link", { name: "Test Catalog" })).toHaveCount(0);
   await page.getByRole("button", { name: "Add test" }).click();
   const form = page.getByRole("form", { name: "Add test" });
   await form.getByLabel("Test name").fill("Fasting blood sugar");

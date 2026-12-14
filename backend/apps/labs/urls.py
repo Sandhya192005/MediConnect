@@ -15,6 +15,7 @@ from .views import (
     MyTrendsView,
 )
 from .recommend import LabRecommendationViewSet, TestNamesView
+from .walkin import WalkInReportView
 
 # /api/lab/ — the lab's own side
 lab_router = SimpleRouter()
@@ -25,6 +26,7 @@ lab_urlpatterns = [
     path("home-hours/", LabHomeHoursView.as_view(), name="lab-home-hours"),  # Step 4
     path("home-visits/", LabHomeVisitsView.as_view(), name="lab-home-visits"),
     path("dashboard/", LabDashboardView.as_view(), name="lab-dashboard"),  # Step 5
+    path("walk-in-reports/", WalkInReportView.as_view(), name="lab-walk-in-report"),  # 2026-12-14
     *lab_router.urls,
 ]
 

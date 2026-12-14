@@ -28,21 +28,28 @@ test("a lab bills an order, the patient sees the bill, the dashboard counts it",
 
   // Edit it on Bills: a home-collection line and a discount; then mark it paid by UPI.
   await page.getByRole("link", { name: "Bills", exact: true }).click();
-  const bill = page.getByRole("listitem", { name: /Bill / }).first();
+  // The three customer lists (2026-12-14): a walk-in without a hospital prescription is the lab's own customer.
+  await expect(page.getByRole("tab", { name: "My Own Customers (1)" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Customers from Hospital (0)" })).toBeVisible();
+  const bill = page.getByRole("row", { name: /Bill [A-Z]/ }).first();
+  await expect(bill).toContainText("Own customer");
   await bill.getByRole("button", { name: "Edit / mark paid" }).click();
-  await bill.getByRole("button", { name: "+ Add a line" }).click();
-  await bill.getByLabel("Line 2 price").fill("100");
-  await bill.getByLabel("Discount (₹)").fill("50");
-  await expect(bill.getByText("Total: ₹650.00")).toBeVisible();
-  await bill.getByRole("button", { name: "Save changes" }).click();
-  await expect(bill.getByText("Thyroid profile, Home Collection")).toBeVisible(); // saved (the editor stays open)
-  await bill.getByLabel("Paid by").selectOption("upi");
-  await bill.getByRole("button", { name: "Mark as paid" }).click();
-  await page.getByRole("button", { name: "Paid", exact: true }).click();
-  await expect(page.getByRole("listitem", { name: /Bill / }).first()).toContainText("by UPI");
+  // The editor opens in the row below the bill.
+  await page.getByRole("button", { name: "+ Add a line" }).click();
+  await page.getByLabel("Line 2 price").fill("100");
+  await page.getByLabel("Discount (₹)").fill("50");
+  await expect(page.getByText("Total: ₹650.00")).toBeVisible();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(bill).toContainText("₹650"); // saved (the editor stays open)
+  await page.getByLabel("Paid by").selectOption("upi");
+  await page.getByRole("button", { name: "Mark as paid" }).click();
+  await page.getByLabel("Status").selectOption("completed");
+  await expect(page.getByRole("row", { name: /Bill [A-Z]/ }).first()).toContainText("UPI");
+  await page.getByRole("tab", { name: /^My Own Customers/ }).click();
+  await expect(page.getByRole("row", { name: /Bill [A-Z]/ }).first()).toContainText("Walk-in");
 
   // The printable bill.
-  await page.getByRole("listitem", { name: /Bill / }).first().getByRole("link", { name: /Print bill/ }).click();
+  await page.getByRole("row", { name: /Bill [A-Z]/ }).first().getByRole("link", { name: /Print bill/ }).click();
   await expect(page.getByTestId("slip-total")).toHaveText("₹650.00");
   await expect(page.getByRole("article").getByText(lab.name)).toBeVisible();
 
