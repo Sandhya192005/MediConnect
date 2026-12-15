@@ -299,7 +299,8 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
   // Patients (and the platform admin) search hospitals and doctors here. Doctors and hospitals get no top-bar
   // search: finding a patient by ID is the "Patient Records" menu item (owner request 2026-11-21).
   // Not on My Appointments, My Medical Records, My Profile or Settings either (owner requests 2026-11-21).
-  const showSearch = user?.role !== "doctor" && user?.role !== "hospital" && pathname !== "/doctors"
+  // Labs have none either (owner request 2026-12-15).
+  const showSearch = user?.role !== "doctor" && user?.role !== "hospital" && user?.role !== "lab" && pathname !== "/doctors"
     && !NO_SEARCH_PAGES.some((p) => matches(pathname, p));
 
   function search(e: React.FormEvent) {
@@ -327,9 +328,9 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
               className="w-full rounded-full border border-transparent bg-slate-100 py-2.5 pl-10 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-teal-400 focus:bg-white focus:ring-4 focus:ring-teal-100"
             />
           </form>
-        ) : user?.role === "patient" || user?.role === "doctor" || user?.role === "hospital" ? (
+        ) : user?.role === "patient" || user?.role === "doctor" || user?.role === "hospital" || user?.role === "lab" ? (
           // Where there's no search box (owner requests 2026-11-21): a short brand line instead. Patients see it
-          // on the pages without search; doctors and hospitals (no top-bar search at all) on every page.
+          // on the pages without search; doctors, hospitals and labs (no top-bar search at all) on every page.
           <p className="min-w-0 flex-1 text-xs font-[650] leading-snug text-[#00295c] sm:text-sm">
             <span className="text-teal-600">MediConnect</span> is your Better Partner
           </p>

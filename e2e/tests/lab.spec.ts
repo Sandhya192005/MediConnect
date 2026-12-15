@@ -180,6 +180,7 @@ test("a lab adds a patient without an ID, with phone and address", async ({ page
   })).status()).toBe(201);
   await page.setViewportSize({ width: 1280, height: 900 });
   await login(page, lab.email, lab.password, "Lab");
+  await expect(page.getByLabel("Quick search")).toHaveCount(0); // no top-bar search for labs (2026-12-15)
   await page.getByRole("link", { name: "Patients", exact: true }).click();
   await page.getByRole("button", { name: "Patient without ID" }).click();
   const form = page.getByRole("form", { name: "Patient without ID" });
