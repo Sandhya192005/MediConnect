@@ -209,6 +209,8 @@ function MedicineForm({ med, racks, onClose, onSaved }: { med: Medicine | null; 
 function Batches({ med, onChange }: { med: Medicine; onChange: () => void }) {
   const [batches, setBatches] = useState<StockBatch[] | null>(null);
   const [f, setF] = useState({ batch_no: "", expiry_date: "", received_quantity: "", purchase_price: "", supplier: "", received_on: isoDate(new Date()) });
+  const rcv = "block text-xs font-medium text-slate-700";
+  const hint = "mt-1 block text-[11px] font-normal text-slate-500";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const load = useCallback(() => {
@@ -272,15 +274,34 @@ function Batches({ med, onChange }: { med: Medicine; onChange: () => void }) {
           <p className="mt-1 text-xs text-slate-400">Correct a count by typing the units really left (for example after a stock check). Sales take stock off automatically, from the batch that expires first.</p>
         </div>
       )}
-      <form onSubmit={receive} aria-label={`Receive stock of ${med.brand_name}`} className="grid gap-2 sm:grid-cols-6">
-        <p className="text-sm font-[650] text-[#00295c] sm:col-span-6">Receive stock</p>
-        <input className="input py-2" required maxLength={40} placeholder="Batch no." aria-label="Batch number" value={f.batch_no} onChange={set("batch_no")} />
-        <label className="sr-only" htmlFor={`exp-${med.id}`}>Expiry date</label>
-        <input id={`exp-${med.id}`} className="input py-2" required type="date" aria-label="Expiry date" value={f.expiry_date} onChange={set("expiry_date")} />
-        <input className="input py-2" required type="number" min={1} placeholder={`Units (${med.unit}s)`} aria-label="Units received" value={f.received_quantity} onChange={set("received_quantity")} />
-        <input className="input py-2" type="number" min={0} step="0.01" placeholder="Cost per unit ₹" aria-label="Cost per unit" value={f.purchase_price} onChange={set("purchase_price")} />
-        <input className="input py-2" maxLength={120} placeholder="Supplier" aria-label="Supplier" value={f.supplier} onChange={set("supplier")} />
-        <button className="btn-solid px-4 py-2 text-sm" disabled={busy}>{busy ? "Saving…" : "Add batch"}</button>
+      <form onSubmit={receive} aria-label={`Receive stock of ${med.brand_name}`} className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <p className="text-sm font-[650] text-[#00295c] sm:col-span-3 lg:col-span-6">
+          Receive stock<span className="font-normal text-slate-500">: a new delivery of {med.brand_name}. Copy the details from the box.</span>
+        </p>
+        {/* Visible names over every box (owner request 2026-12-15): the box prints MFG and EXP dates; staff must copy EXP. */}
+        <label className={rcv}>Batch no.
+          <input className="input mt-1 py-2" required maxLength={40} placeholder="e.g. DG-2612-01" aria-label="Batch number" value={f.batch_no} onChange={set("batch_no")} />
+          <span className={hint}>&quot;B.No.&quot; on the box</span>
+        </label>
+        <label className={rcv}>Expiry date
+          <input className="input mt-1 py-2" required type="date" aria-label="Expiry date" value={f.expiry_date} onChange={set("expiry_date")} />
+          <span className={hint}>The <b>EXP</b> date on the box, not MFG</span>
+        </label>
+        <label className={rcv}>Units received
+          <input className="input mt-1 py-2" required type="number" min={1} placeholder={`${med.unit}s`} aria-label="Units received" value={f.received_quantity} onChange={set("received_quantity")} />
+          <span className={hint}>How many {med.unit}s came</span>
+        </label>
+        <label className={rcv}>Cost per unit ₹ <span className="font-normal text-slate-400">(optional)</span>
+          <input className="input mt-1 py-2" type="number" min={0} step="0.01" aria-label="Cost per unit" value={f.purchase_price} onChange={set("purchase_price")} />
+          <span className={hint}>What you paid for one {med.unit}</span>
+        </label>
+        <label className={rcv}>Supplier <span className="font-normal text-slate-400">(optional)</span>
+          <input className="input mt-1 py-2" maxLength={120} aria-label="Supplier" value={f.supplier} onChange={set("supplier")} />
+          <span className={hint}>Who delivered it</span>
+        </label>
+        <div className="flex items-start pt-6">
+          <button className="btn-solid px-4 py-2 text-sm" disabled={busy}>{busy ? "Saving…" : "Add batch"}</button>
+        </div>
       </form>
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
     </div>
