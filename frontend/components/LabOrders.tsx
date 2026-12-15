@@ -316,7 +316,7 @@ function OrderForm({ onPlaced, rec, onClearRec }: { onPlaced: () => void; rec?: 
         body: JSON.stringify({ lab: lab.id, tests: picked, notes, ...(rec && { recommendation: rec.id }),
                                ...(homeOk && atHome && home && { home }) }),
       });
-      setDone(`Ordered at ${lab.name}. ${homeOk && atHome ? "A collector will come at the time you picked." : "Go to the lab with your patient ID; they'll take it from there."}${rec ? ` ${rec.doctor_name} is told.` : ""}`);
+      setDone(`Ordered at ${lab.name}. ${homeOk && atHome ? "A collector will come at the time you picked." : "Go to the lab with your patient ID; they'll take it from there."}`);
       onClearRec?.();
       setAtHome(false);
       setPicked([]);
@@ -487,7 +487,7 @@ function RecommendationRow({ rec, onBook, onChange }: { rec: LabRecommendation; 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function close() {
-    if (!window.confirm("Mark these tests as done elsewhere or not needed? Your doctor is told.")) return;
+    if (!window.confirm("Mark these tests as done elsewhere or not needed?")) return;
     setBusy(true);
     setError("");
     try {
@@ -669,7 +669,7 @@ function RecommendForm({ patientId, onSent }: { patientId: string; onSent: () =>
       const r = await api<LabRecommendation>("/api/labs/recommendations/", {
         method: "POST", body: JSON.stringify({ patient_id: patientId, tests: all, notes }),
       });
-      setDone(`Added to ${r.patient.name}'s records. They book the tests at a lab they choose; you're told when they do.`);
+      setDone(`Added to ${r.patient.name}'s records. They book the tests at a lab they choose; you can follow it here.`);
       setTests([]);
       setTyped("");
       setNotes("");

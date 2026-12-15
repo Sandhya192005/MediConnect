@@ -380,7 +380,7 @@ function LabOrderRow({ order, staff, onChange }: { order: LabOrder; staff: Provi
               <button disabled={busy} onClick={ready} className="btn-solid px-4 py-2.5">
                 <Icon name="check" className="h-4 w-4" /> {busy ? "Saving…" : "Report ready"}
               </button>
-              <p className="text-xs text-slate-500 sm:col-span-3">The report goes into the patient&apos;s medical records, and the patient (and the doctor who ordered) is told.</p>
+              <p className="text-xs text-slate-500 sm:col-span-3">The report goes into the patient&apos;s medical records, and the patient is told.</p>
             </div>
           )}
 

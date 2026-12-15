@@ -180,6 +180,11 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase D — Profit share (below)
 - [x] Phase E — Chatbot, README, full runs (below)
 
+#### Doctors get no lab notifications (2026-12-15)
+
+- Owner decision: in India the doctor isn't told about a patient's lab work. The doctor no longer gets "Recommended tests booked", "Lab report ready", "Lab order cancelled" or "Recommendation closed" notifications (`labs/services.py`, `labs/recommend.py`; the helpers `_doctors_of` / `doctors_to_tell` are gone).
+- The doctor can still see each recommendation's status on Patient Prescription & Tests, and the report in the patient's records. Patients and labs are notified as before. Texts and the chatbot guides were updated.
+
 #### Lab Patients, like a hospital's Patient Management (2026-12-15)
 
 - Owner request: instead of a separate Bills page, keep bills with the patient's reports, as the hospital does. The lab menu is now Dashboard · Test Orders · **Patients** · Home Collection · Connected Hospitals · Employees · Lab Profile · Settings.

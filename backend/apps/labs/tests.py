@@ -192,13 +192,13 @@ def test_a_doctor_recommends_tests_and_the_patient_books_them_at_a_lab_of_their_
     assert doc.post("/api/labs/recommendations/", {"patient_id": "P000000", "tests": ["X"]}, format="json").status_code == 400
     assert doc.post("/api/labs/recommendations/", {"patient_id": w["pid"], "tests": []}, format="json").status_code == 400
 
-    # The patient books it at the lab they choose; the doctor hears, and follows the order to the report.
+    # The patient books it at the lab they choose; the doctor can follow the order to the report (no notifications).
     with django_capture_on_commit_callbacks(execute=True):
         r = pat.post("/api/labs/orders/", {"lab": w["lab"].id, "tests": [w["glucose"].id], "recommendation": rec["id"]}, format="json")
     assert r.status_code == 201, r.json()
     oid = r.json()["id"]
     assert r.json()["source"] == "patient" and r.json()["notes"] == "Recommended by Dr. Asha K"
-    assert Notification.objects.filter(user=w["doctor"], kind="lab_recommendation_booked").exists()
+    assert not Notification.objects.filter(user=w["doctor"]).exists()  # doctors get no lab notifications (2026-12-15)
     seen = doc.get("/api/labs/recommendations/").json()[0]
     assert seen["status"] == "booked" and seen["order"]["id"] == oid and seen["order"]["lab_name"] == "City Diagnostics"
     assert [o["id"] for o in doc.get("/api/labs/orders/").json()] == [oid]
@@ -212,7 +212,7 @@ def test_a_doctor_recommends_tests_and_the_patient_books_them_at_a_lab_of_their_
     with django_capture_on_commit_callbacks(execute=True):
         run_to_ready(client_for(w["lab_user"]), oid, w,
                      [{"item": item["id"], "parameter": item["parameters"][0]["id"], "value": "92"}])
-    assert Notification.objects.filter(user=w["doctor"], kind="lab_report_ready", link="/doctor/lab-tests").exists()
+    assert not Notification.objects.filter(user=w["doctor"]).exists()  # not even when the report is ready
     assert doc.get(f"/api/labs/orders/{oid}/").json()["items"][0]["results"][0]["flag"] == "normal"
 
     # Another doctor sees nothing of it; another patient can't use it.
@@ -224,11 +224,11 @@ def test_a_doctor_recommends_tests_and_the_patient_books_them_at_a_lab_of_their_
     r = client_for(stranger).post("/api/labs/orders/", {"lab": w["lab"].id, "tests": [w["cbc"].id], "recommendation": rec2["id"]}, format="json")
     assert r.status_code == 400 and not LabOrder.objects.filter(patient=stranger).exists()  # nothing half-saved
 
-    # Done elsewhere: the patient closes it (the doctor is told); closed can't be booked or closed again.
+    # Done elsewhere: the patient closes it (the doctor isn't notified); closed can't be booked or closed again.
     with django_capture_on_commit_callbacks(execute=True):
         r = pat.post(f"/api/labs/recommendations/{rec2['id']}/close/", {"note": "Done at the hospital lab"}, format="json")
     assert r.status_code == 200 and r.json()["status"] == "closed" and r.json()["closed_note"] == "Done at the hospital lab"
-    assert Notification.objects.filter(user=w["doctor"], kind="lab_recommendation_closed").exists()
+    assert not Notification.objects.filter(user=w["doctor"]).exists()
     assert pat.post(f"/api/labs/recommendations/{rec2['id']}/close/").status_code == 400
     assert pat.post("/api/labs/orders/", {"lab": w["lab"].id, "tests": [w["cbc"].id], "recommendation": rec2["id"]},
                     format="json").status_code == 400

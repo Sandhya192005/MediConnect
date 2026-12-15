@@ -75,15 +75,8 @@ def link_order(rec_id, *, patient, order: LabOrder) -> None:
     if not order.notes and rec.doctor:
         order.notes = f"Recommended by {doctor_name(rec.doctor)}"[:500]
         order.save(update_fields=["notes"])
-    if rec.doctor:
-        _notify([rec.doctor], "lab_recommendation_booked", "Recommended tests booked",
-                f"{patient.get_full_name() or 'Your patient'} booked {', '.join(rec.tests)} at {order.lab.name}.",
-                "/doctor/lab-tests")
-
-
-def doctors_to_tell(order: LabOrder):
-    """Doctors whose recommendation this order fulfils (they hear when the report is ready or it's cancelled)."""
-    return [r.doctor for r in order.recommendations.select_related("doctor") if r.doctor]
+    # Doctors get no lab notifications (owner decision 2026-12-15: in India the doctor isn't told about a patient's
+    # lab work); the doctor can still look at the status on Patient Prescription & Tests.
 
 
 class LabRecommendationSerializer(serializers.ModelSerializer):
@@ -147,10 +140,7 @@ class LabRecommendationViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
             rec.status = R.CLOSED
             rec.closed_note = note or ("Withdrawn by the doctor" if request.user.role == "doctor" else "Done elsewhere or not needed")
             rec.save(update_fields=["status", "closed_note", "updated_at"])
-        if request.user.role == "patient" and rec.doctor:
-            _notify([rec.doctor], "lab_recommendation_closed", "Recommendation closed",
-                    f"{request.user.get_full_name() or 'Your patient'}: {', '.join(rec.tests)}: {rec.closed_note}.",
-                    "/doctor/lab-tests")
+        # No notification to the doctor when the patient closes it (owner decision 2026-12-15).
         return Response(self.get_serializer(self.get_queryset().get(pk=rec.pk)).data)
 
 
