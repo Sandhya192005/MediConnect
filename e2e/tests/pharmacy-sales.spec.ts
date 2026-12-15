@@ -25,6 +25,7 @@ test("a pharmacy sells at the counter, first expiry first, and the patient sees 
   // Customers (2026-12-15) replaces Sales & Bills: "Patient without ID" opens the counter (a quick sale, no account).
   await page.getByRole("link", { name: "Customers", exact: true }).click();
   await expect(page.getByRole("link", { name: "Sales & Bills" })).toHaveCount(0);
+  await expect(page.getByLabel("Quick search")).toHaveCount(0); // no top-bar search for pharmacies (2026-12-15)
   await page.getByRole("button", { name: "Patient without ID" }).click();
   const counter = page.getByRole("region", { name: "Counter" });
 
