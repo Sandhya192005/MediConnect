@@ -85,7 +85,7 @@ export default function WalkInReportForm({ patientId, onDone }: { patientId: str
     <form onSubmit={save} aria-label="Walk-in patient report" className="dash-card space-y-4 p-5">
       <div>
         <p className="text-base font-[650] text-[#00295c]">Walk-in patient: report and bill</p>
-        <p className="mt-1 text-xs text-slate-500">The report goes into the patient&apos;s medical records and the bill into Bills and their My Payments.</p>
+        <p className="mt-1 text-xs text-slate-500">The report goes into the patient&apos;s medical records, and the bill into Bills below and their My Payments.</p>
       </div>
 
       <fieldset className="space-y-2">

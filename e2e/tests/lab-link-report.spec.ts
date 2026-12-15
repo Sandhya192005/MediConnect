@@ -52,10 +52,9 @@ test("a connected lab and hospital see the hospital's referred tests", async ({ 
   await expect(page.getByText("Received", { exact: true }).locator("..")).toContainText("₹400 pending");
 
   // A walk-in whose prescription names the hospital (2026-12-02): the lab records it at its counter.
-  // Since 2026-12-14 it is the walk-in form on Patient Reports (report + bill in one step).
-  await page.goto("/lab/reports");
-  await page.getByLabel("Patient ID").fill(e2e().patient.patient_id);
-  await page.getByRole("button", { name: "Find patient" }).click();
+  // Since 2026-12-15 it is "Add report and bill" on the patient's page (report + bill in one step).
+  await page.goto(`/lab/patients/${e2e().patient.patient_id}`);
+  await page.getByRole("button", { name: "Add report and bill" }).click();
   const walkIn = page.getByRole("form", { name: "Walk-in patient report" });
   await walkIn.getByLabel("Test 1", { exact: true }).fill("Complete blood count");
   await expect(walkIn.getByLabel("Test 1 price")).toHaveValue(/^400/); // filled in from the lab's price list
@@ -63,10 +62,11 @@ test("a connected lab and hospital see the hospital's referred tests", async ({ 
   await walkIn.getByLabel(/^Prescription from/).selectOption({ label: e2e().partner_hospital.name });
   await walkIn.getByRole("button", { name: "Save report and bill" }).click();
   await expect(page.getByRole("status")).toContainText("waiting for payment");
-  // On Bills it is under Customers from Hospital.
-  await page.goto("/lab/bills");
-  await page.getByRole("tab", { name: /^Customers from Hospital/ }).click();
   await expect(page.getByRole("row", { name: /Bill [A-Z]/ }).first()).toContainText(e2e().partner_hospital.name);
+  // On Patients it is under Customers from Hospital.
+  await page.goto("/lab/patients");
+  await page.getByRole("tab", { name: /^Customers from Hospital/ }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: e2e().patient.patient_id })).toContainText(e2e().partner_hospital.name);
   await page.goto(`/lab/hospitals/${link.id}`);
   const counter = page.getByRole("listitem", { name: /^Test request / }).filter({ hasText: "recorded by the lab" });
   await expect(counter).toHaveCount(1);

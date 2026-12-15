@@ -89,3 +89,23 @@ def test_test_orders_lists_online_orders_not_finished_walk_ins(world):
     ids = [o["id"] for o in w["c"].get("/api/lab/orders/?online=1").json()]
     # The world's walk-in order (still waiting for its sample) stays until done; the finished walk-in doesn't show.
     assert ids == [w["oid"]]
+
+
+@pytest.mark.django_db
+def test_the_lab_patients_list_has_tests_reports_and_payment(world):
+    w = world
+    abc = Hospital.objects.create(name="ABC Hospital", city="Chennai", is_approved=True)
+    HospitalLink.objects.create(hospital=abc, provider=w["lab"], requested_by="provider", status="connected")
+    walk_in(w, hospital=str(abc.id))  # ₹800, not paid
+    data = w["c"].get("/api/lab/patients/").json()
+    assert data["counts"] == {"all": 1, "hospital": 1, "own": 0}
+    p = data["patients"][0]
+    assert (p["patient_id"], p["name"], p["source"], p["hospitals"]) == (w["pid"], "Nila R", "hospital", ["ABC Hospital"])
+    # The world's order (waiting for its sample) and the walk-in: two tests, one report, ₹800 waiting.
+    assert (p["tests"], p["in_progress"], p["reports"], p["payment"], p["pending_amount"]) == (2, 1, 1, "pending", 800)
+    assert p["last_tests"] == ["Ultrasound - hand"] and "phone" not in p
+    assert w["c"].get("/api/lab/patients/?source=own").json()["patients"] == []
+    assert len(w["c"].get("/api/lab/patients/?q=abc").json()["patients"]) == 1
+    # Another lab sees nobody.
+    _, other = make_lab("Other Labs")
+    assert client_for(other).get("/api/lab/patients/").json()["patients"] == []

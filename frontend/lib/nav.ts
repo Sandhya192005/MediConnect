@@ -59,9 +59,8 @@ export const NAV: Record<Role, NavItem[]> = {
   lab: [
     { label: "Dashboard", icon: "grid", href: "/lab" },
     { label: "Test Orders", icon: "flask", href: "/lab/orders" },
-    { label: "Patient Reports", icon: "file", href: "/lab/reports" },
+    { label: "Patients", icon: "users", href: "/lab/patients" }, // reports + bills per patient (2026-12-15)
     { label: "Home Collection", icon: "pin", href: "/lab/home" },
-    { label: "Bills", icon: "rupee", href: "/lab/bills" },
     { label: "Connected Hospitals", icon: "hospital", href: "/lab/hospitals" }, // 2026-12-01
     { label: "Employees", icon: "users", href: "/lab/staff" },
     { label: "Lab Profile", icon: "flask", href: "/lab/profile" },

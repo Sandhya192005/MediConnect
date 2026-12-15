@@ -180,6 +180,13 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase D — Profit share (below)
 - [x] Phase E — Chatbot, README, full runs (below)
 
+#### Lab Patients, like a hospital's Patient Management (2026-12-15)
+
+- Owner request: instead of a separate Bills page, keep bills with the patient's reports, as the hospital does. The lab menu is now Dashboard · Test Orders · **Patients** · Home Collection · Connected Hospitals · Employees · Lab Profile · Settings.
+- **Patients** (`/lab/patients`): "Add a patient: Patient ID" → Find patient, then the three tabs **All Customers / Customers from Hospital / My Own Customers** with each patient's customer type (the hospital, or Own · Walk-in / Online), tests (count, in progress, latest tests), reports and payment (Pending ₹ / Paid ₹ / No bill). API `GET /api/lab/patients/?q=&source=` (`labs/patients.py`): patients with an order, bill or uploaded report at this lab; name, ID, age and gender only (no contact or health details).
+- **A patient's page** (`/lab/patients/<id>`): the patient card (reports, amount waiting), **Add report and bill** (the walk-in form), Reports from your lab, and **Bills** (edit, mark paid, print).
+- `/lab/reports` and `/lab/bills` redirect to Patients; the printable bill (`/lab/bills/<id>`) stays. Test: `labs/test_walkin.py::test_the_lab_patients_list_has_tests_reports_and_payment`; e2e `lab.spec.ts`, `lab-bills.spec.ts`, `lab-link-report.spec.ts`.
+
 #### Lab made simpler: online orders, walk-in reports, three bill lists (2026-12-14)
 
 - Owner request: the lab's Test Orders / Test Catalog / Bills pages were confusing. Each page now has one job:

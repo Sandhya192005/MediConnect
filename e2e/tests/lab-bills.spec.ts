@@ -26,11 +26,14 @@ test("a lab bills an order, the patient sees the bill, the dashboard counts it",
   await row.getByRole("button", { name: "Make bill" }).click();
   await expect(row.getByText(/₹600 · Pending/)).toBeVisible();
 
-  // Edit it on Bills: a home-collection line and a discount; then mark it paid by UPI.
-  await page.getByRole("link", { name: "Bills", exact: true }).click();
-  // The three customer lists (2026-12-14): a walk-in without a hospital prescription is the lab's own customer.
+  // Patients (2026-12-15): three customer lists; a walk-in without a hospital prescription is the lab's own customer.
+  await page.getByRole("link", { name: "Patients", exact: true }).click();
   await expect(page.getByRole("tab", { name: "My Own Customers (1)" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Customers from Hospital (0)" })).toBeVisible();
+  const patientRow = page.getByRole("listitem").filter({ hasText: e2e().patient.patient_id });
+  await expect(patientRow).toContainText("Pending ₹600");
+  // The patient's page has the bill: a home-collection line and a discount, then paid by UPI.
+  await patientRow.getByRole("link", { name: /^Open / }).click();
   const bill = page.getByRole("row", { name: /Bill [A-Z]/ }).first();
   await expect(bill).toContainText("Own customer");
   await bill.getByRole("button", { name: "Edit / mark paid" }).click();
@@ -43,9 +46,7 @@ test("a lab bills an order, the patient sees the bill, the dashboard counts it",
   await expect(bill).toContainText("₹650"); // saved (the editor stays open)
   await page.getByLabel("Paid by").selectOption("upi");
   await page.getByRole("button", { name: "Mark as paid" }).click();
-  await page.getByLabel("Status").selectOption("completed");
   await expect(page.getByRole("row", { name: /Bill [A-Z]/ }).first()).toContainText("UPI");
-  await page.getByRole("tab", { name: /^My Own Customers/ }).click();
   await expect(page.getByRole("row", { name: /Bill [A-Z]/ }).first()).toContainText("Walk-in");
 
   // The printable bill.

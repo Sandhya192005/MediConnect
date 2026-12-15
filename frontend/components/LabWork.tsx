@@ -47,7 +47,7 @@ export function LabTestsPanel() {
         <Panel title={`Tests & prices${tests ? ` (${tests.length})` : ""}`}>
           <div className="mb-4 flex flex-wrap items-center gap-3">
             <p className="flex-1 text-sm text-slate-500">
-              Your lab&apos;s price list. Patients book these online; the walk-in form on Patient Reports fills in the price when you type a test&apos;s name.
+              Your lab&apos;s price list. Patients book these online; the walk-in form on a patient&apos;s page fills in the price when you type a test&apos;s name.
             </p>
             <button onClick={() => setEditing(blankTest())} className="btn-solid rounded-xl px-4 py-2">
               <Icon name="flask" className="h-4 w-4" /> Add test
@@ -234,7 +234,7 @@ export function LabOrdersPage() {
   return (
     <RoleGuard role="lab">
       <PageHeader icon="flask" title="Test Orders"
-                  subtitle="Tests booked online by patients (and from their doctors' recommendations). Move each one along; the patient is told at each step. Walk-in patients: use Patient Reports." />
+                  subtitle="Tests booked online by patients (and from their doctors' recommendations). Move each one along; the patient is told at each step. Walk-in patients: use Patients." />
       <div className="mt-6 space-y-6">
         {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
         <Panel title={`Orders${orders ? ` (${orders.length})` : ""}`}>
@@ -387,7 +387,7 @@ function LabOrderRow({ order, staff, onChange }: { order: LabOrder; staff: Provi
           {order.status !== "cancelled" && (
             order.bill ? (
               <p className="text-sm text-slate-600">
-                Bill <Link href="/lab/bills" className="font-mono font-[650] text-teal-700 hover:underline">{order.bill.number}</Link>
+                Bill <Link href={`/lab/patients/${order.patient.patient_id}`} className="font-mono font-[650] text-teal-700 hover:underline">{order.bill.number}</Link>
                 {" "}· {fmtRupees(order.bill.total)} · {order.bill.status_label}
               </p>
             ) : (

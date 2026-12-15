@@ -100,15 +100,17 @@ export function LabBillsPage() {
   );
 }
 
-function BillsTable({ bills, source, open, onToggle, onChange }: {
-  bills: LabBill[]; source: Source; open: number | null; onToggle: (id: number) => void; onChange: () => void;
+export function BillsTable({ bills, source, forPatient = false, open, onToggle, onChange }: {
+  bills: LabBill[]; source: Source; forPatient?: boolean; open: number | null; onToggle: (id: number) => void; onChange: () => void;
 }) {
   const th = "whitespace-nowrap px-3 py-2 text-left text-xs font-[650] uppercase tracking-wide text-slate-500";
   const td = "px-3 py-3 align-top text-sm text-slate-700";
-  const cols =
+  const all =
     source === "hospital" ? ["Bill no.", "Patient", "Phone", "Hospital", "Doctor", "Tests", "Report", "Amount", "Status"]
     : source === "own" ? ["Bill no.", "Patient", "Phone", "Visit", "Address", "Tests", "Report", "Amount", "Status"]
     : ["Bill no.", "Patient", "Phone", "Customer type", "Tests", "Report", "Amount", "Status"];
+  // On a patient's own page the patient and phone columns would repeat the same person on every row.
+  const cols = forPatient ? all.filter((c) => c !== "Patient" && c !== "Phone") : all;
   return (
     <div className="-mx-5 overflow-x-auto px-5">
       <table className="w-full min-w-[820px] border-collapse">
@@ -123,11 +125,13 @@ function BillsTable({ bills, source, open, onToggle, onChange }: {
                   <span className="block whitespace-nowrap font-mono text-xs text-[#00295c]">{b.number}</span>
                   <span className="block whitespace-nowrap text-xs text-slate-500">{fmtDate(b.issued_on)}</span>
                 </td>
-                <td className={td}>
-                  <span className="block font-[650] text-[#00295c]">{b.patient.name}</span>
-                  {b.patient.patient_id && <span className="block font-mono text-xs text-slate-500">{b.patient.patient_id}</span>}
-                </td>
-                <td className={`${td} whitespace-nowrap`}>{b.patient.phone || "—"}</td>
+                {!forPatient && (
+                  <td className={td}>
+                    <span className="block font-[650] text-[#00295c]">{b.patient.name}</span>
+                    {b.patient.patient_id && <span className="block font-mono text-xs text-slate-500">{b.patient.patient_id}</span>}
+                  </td>
+                )}
+                {!forPatient && <td className={`${td} whitespace-nowrap`}>{b.patient.phone || "—"}</td>}
                 {source === "hospital" && <td className={td}>{b.source_hospital}</td>}
                 {source === "hospital" && <td className={td}>{b.source_doctor || "—"}</td>}
                 {source === "own" && <td className={`${td} whitespace-nowrap`}>{b.order_kind}</td>}
@@ -293,7 +297,7 @@ export function LabDashboardBlocks() {
                   detail={d.reports_counted ? `From sample to report, last 30 days (${d.reports_counted} reports)` : "No reports in the last 30 days"} />
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard icon="rupee" tone="teal" label="Paid this month" value={fmtMoney(d.money.paid_this_month)} link={{ href: "/lab/bills", label: "Open bills" }} />
+        <StatCard icon="rupee" tone="teal" label="Paid this month" value={fmtMoney(d.money.paid_this_month)} link={{ href: "/lab/patients", label: "Open patients" }} />
         <StatCard icon="rupee" tone="orange" label="Waiting to be paid" value={fmtMoney(d.money.pending)} detail="Pending bills" />
         <StatCard icon="file" tone="rose" label="Reports not billed yet" value={d.money.unbilled_orders} detail="Finished orders without a bill" />
       </div>

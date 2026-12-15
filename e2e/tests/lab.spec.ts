@@ -36,11 +36,13 @@ test("a lab uploads a report into a patient's records", async ({ page, request }
 
   // A report for the E2E patient, by patient ID (an unconnected lab may upload: owner decision)
   const { patient_id } = e2e().patient;
-  await page.getByRole("link", { name: "Patient Reports", exact: true }).click();
-  await page.getByLabel("Patient ID").fill(patient_id.toLowerCase());
+  // Patients (2026-12-15): find by ID, then the patient's page has the reports and bills together.
+  await page.getByRole("link", { name: "Patients", exact: true }).click();
+  await page.getByLabel(/Patient ID/).fill(patient_id.toLowerCase());
   await page.getByRole("button", { name: "Find patient" }).click();
   await expect(page.getByRole("region", { name: "Patient" })).toContainText(patient_id);
   // A walk-in (2026-12-14): the tests with prices, the report and the payment in one form.
+  await page.getByRole("button", { name: "Add report and bill" }).click();
   const title = `Lab CBC ${stamp}`;
   const walkIn = page.getByRole("form", { name: "Walk-in patient report" });
   await walkIn.getByLabel("Test 1", { exact: true }).fill("Complete blood count");
@@ -52,7 +54,12 @@ test("a lab uploads a report into a patient's records", async ({ page, request }
   await walkIn.getByRole("button", { name: "Save report and bill" }).click();
   await expect(page.getByRole("status")).toContainText("(paid)");
   await expect(page.getByRole("region", { name: /Reports from your lab \(1\)/ }).getByText(title)).toBeVisible();
-  await expect(page.getByRole("region", { name: /Recent uploads/ }).getByText(title)).toBeVisible();
+  await expect(page.getByRole("region", { name: /^Bills \(1\)/ })).toContainText("Complete blood count");
+  // The patient is in the lab's list, with the report and the payment.
+  await page.getByRole("link", { name: "← Patients" }).click();
+  const listed = page.getByRole("listitem").filter({ hasText: patient_id });
+  await expect(listed).toContainText("Paid ₹400");
+  await expect(page.getByRole("tab", { name: "My Own Customers (1)" })).toBeVisible();
 
   // The patient sees it, uploaded by the lab, and the lab's visit in the access history.
   await page.getByRole("button", { name: "Log out" }).click();

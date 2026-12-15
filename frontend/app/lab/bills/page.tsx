@@ -1,7 +1,6 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { LabBillsPage } from "@/components/LabBills";
-
-export default function LabBillsRoute() {
-  return <LabBillsPage />;
+/** Bills is part of Patients since 2026-12-15: each patient's page has their reports and bills. */
+export default function Moved() {
+  redirect("/lab/patients");
 }
