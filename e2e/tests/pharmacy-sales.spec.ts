@@ -22,47 +22,55 @@ test("a pharmacy sells at the counter, first expiry first, and the patient sees 
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await login(page, shop.email, shop.password, "Pharmacy");
-  await page.getByRole("link", { name: "Sales & Bills", exact: true }).click();
+  // Customers (2026-12-15) replaces Sales & Bills: New sale opens the counter.
+  await page.getByRole("link", { name: "Customers", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Sales & Bills" })).toHaveCount(0);
+  await page.getByRole("button", { name: "New sale" }).click();
+  const counter = page.getByRole("region", { name: "Counter" });
 
   // Sell 8 Dolo to the E2E patient by UPI.
-  await page.getByLabel("Add a medicine").fill("dolo");
-  await page.getByRole("list", { name: "Matches" }).getByRole("button", { name: /Dolo 650 mg/ }).click();
-  await page.getByLabel("Quantity of Dolo 650 mg").fill("8");
-  await page.getByLabel(/Patient ID/).fill(e2e().patient.patient_id);
-  await page.getByLabel(/^Phone/).fill("98400 12345");
-  await page.getByLabel(/^Address/).fill("12, Lake Road, Chennai");
-  await page.getByLabel("Paid by").selectOption("upi");
-  await page.getByRole("button", { name: "Sell · ₹16.00" }).click();
+  await counter.getByLabel("Add a medicine").fill("dolo");
+  await counter.getByRole("list", { name: "Matches" }).getByRole("button", { name: /Dolo 650 mg/ }).click();
+  await counter.getByLabel("Quantity of Dolo 650 mg").fill("8");
+  await counter.getByLabel(/Patient ID/).fill(e2e().patient.patient_id);
+  await counter.getByLabel(/^Phone/).fill("98400 12345");
+  await counter.getByLabel(/^Address/).fill("12, Lake Road, Chennai");
+  await counter.getByLabel("Paid by").selectOption("upi");
+  await counter.getByRole("button", { name: "Sell · ₹16.00" }).click();
   await expect(page.getByRole("status")).toContainText("Sold:");
-  const first = page.getByRole("row", { name: /Sale / }).first();
-  await expect(first).toContainText("Dolo 650 mg (Tablet) ×8");
-  await expect(first).toContainText("Own customer");
 
-  // The three lists (2026-12-14): no hospital prescription, so it's one of the pharmacy's own customers.
-  await page.getByRole("tab", { name: /My Own Customers/ }).click();
-  const own = page.getByRole("row", { name: /Sale / }).first();
-  await expect(own).toContainText("98400 12345");
-  await expect(own).toContainText("12, Lake Road, Chennai");
-  await expect(page.locator("thead").getByText("Address", { exact: true })).toBeVisible();
+  // The customer is listed with phone, address and medicines; no hospital prescription = own customer.
+  const patientRow = page.getByRole("listitem").filter({ hasText: e2e().patient.patient_id });
+  await expect(patientRow).toContainText("98400 12345");
+  await expect(patientRow).toContainText("12, Lake Road, Chennai");
+  await expect(patientRow).toContainText("Dolo 650 mg (Tablet)");
+  await expect(patientRow).toContainText("Own customer");
   await page.getByRole("tab", { name: /Customers from Hospital/ }).click();
   await expect(page.getByRole("tab", { name: /Customers from Hospital/ })).toContainText("(0)");
-  await expect(page.locator("thead")).toHaveCount(0); // empty list: no table
+  await page.getByRole("tab", { name: /My Own Customers/ }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: e2e().patient.patient_id })).toBeVisible();
   await page.getByRole("tab", { name: /All Customers/ }).click();
 
   // The bill shows which batches it took: 5 from SOON (expires first), 3 from LATE.
   const bill = await (await request.get(`${API}/api/pharmacy/sales/?q=Dolo`, { headers: P })).json();
   expect(bill.sales[0].items[0].batches.map((b: { batch_no: string; quantity: number }) => [b.batch_no, b.quantity])).toEqual([["SOON", 5], ["LATE", 3]]);
 
-  // An Rx medicine: Sell stays off until the prescription is noted.
-  await page.getByLabel("Add a medicine").fill("azith");
-  await page.getByRole("list", { name: "Matches" }).getByRole("button", { name: /Azithral/ }).click();
-  const sellRx = page.getByRole("button", { name: /^Sell · ₹25.00/ });
+  // An Rx medicine for a walk-in without a patient ID (the counter is blank again): Sell stays off until the
+  // prescription is noted. The buyer is grouped by phone.
+  await counter.getByLabel("Add a medicine").fill("azith");
+  await counter.getByRole("list", { name: "Matches" }).getByRole("button", { name: /Azithral/ }).click();
+  await expect(counter.getByLabel(/Patient ID/)).toHaveValue("");
+  const sellRx = counter.getByRole("button", { name: /^Sell · ₹25.00/ });
   await expect(sellRx).toBeDisabled();
-  await page.getByLabel(/Prescription seen/).fill("Dr. Asha, Lake Hospital, 29 Nov");
+  await counter.getByLabel(/Prescription seen/).fill("Dr. Asha, Lake Hospital, 29 Nov");
+  await counter.getByLabel(/Customer name/).fill("Kumar");
+  await counter.getByLabel(/^Phone/).fill("94440 55555");
   await sellRx.click();
   await expect(page.getByRole("status")).toContainText("₹25.00");
 
-  // Cancel the Rx sale: its unit goes back.
+  // Kumar's page has his bill: cancel it, its unit goes back.
+  await page.getByRole("listitem").filter({ hasText: "94440 55555" }).getByRole("link", { name: "Open Kumar" }).click();
+  await expect(page.getByRole("region", { name: "Customer" })).toContainText("Kumar");
   const rxSale = page.getByRole("row", { name: /Sale / }).filter({ hasText: "Azithral" }).first();
   await rxSale.getByRole("button", { name: "Cancel" }).click();
   await page.getByLabel("Reason for cancelling").fill("Billed by mistake");

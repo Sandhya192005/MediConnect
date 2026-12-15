@@ -1,15 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
-import { fmtDate, fmtDateTime, fmtMoney, isoDate, PAYMENT_METHODS, type FoundMedicine, type PaymentMethod, type PaymentSlip } from "@/lib/types";
+import { fmtDate, fmtDateTime, fmtMoney, PAYMENT_METHODS, type FoundMedicine, type PaymentMethod, type PaymentSlip } from "@/lib/types";
 import { EmptyState, Panel, SkeletonRows, StatCard } from "./DashboardShell";
 import Icon from "./Icons";
-import PageHeader from "./PageHeader";
 import { SlipStatus } from "./PaymentSlipView";
 import PlaceBadge from "./PlaceBadge";
-import RoleGuard from "./RoleGuard";
 
 /**
  * Counter sales (owner request 2026-11-30, lab & pharmacy Step 7). The server takes stock from the batch that
@@ -30,87 +28,17 @@ export type PharmacySale = Omit<PaymentSlip, "patient" | "items"> & {
   rx_note: string;
   items: (PaymentSlip["items"][number] & { prescription_required: boolean; batches: { batch_no: string; expiry_date: string; quantity: number }[] })[];
 };
-type Source = "" | "hospital" | "own";
-type SaleList = { count: number; total: number; counts: { all: number; hospital: number; own: number }; sales: PharmacySale[] };
+export type Source = "" | "hospital" | "own";
 
-const SOURCES: { value: Source; label: string; key: "all" | "hospital" | "own" }[] = [
+export const SOURCES: { value: Source; label: string; key: "all" | "hospital" | "own" }[] = [
   { value: "", label: "All Customers", key: "all" },
   { value: "hospital", label: "Customers from Hospital", key: "hospital" },
   { value: "own", label: "My Own Customers", key: "own" },
 ];
 type Line = { med: FoundMedicine; price: number; quantity: number };
 
-export function PharmacySalesPage() {
-  const [day, setDay] = useState(isoDate(new Date()));
-  const [q, setQ] = useState("");
-  const [source, setSource] = useState<Source>("");
-  const [data, setData] = useState<SaleList | null>(null);
-  const [error, setError] = useState("");
-  const [cancelling, setCancelling] = useState<number | null>(null);
-  const [reason, setReason] = useState("");
-
-  const load = useCallback(() => {
-    const p = new URLSearchParams({ ...(day && { day }), ...(q.trim() && { q: q.trim() }), ...(source && { source }) });
-    api<SaleList>(`/api/pharmacy/sales/?${p}`).then(setData).catch((e) => setError(errorMessage(e)));
-  }, [day, q, source]);
-  useEffect(() => {
-    const t = setTimeout(load, 250);
-    return () => clearTimeout(t);
-  }, [load]);
-
-  async function cancel(id: number) {
-    setError("");
-    try {
-      await api(`/api/pharmacy/sales/${id}/cancel/`, { method: "POST", body: JSON.stringify({ reason }) });
-      setCancelling(null);
-      setReason("");
-      load();
-    } catch (e) {
-      setError(errorMessage(e));
-    }
-  }
-
-  return (
-    <RoleGuard role="pharmacy">
-      <PageHeader icon="rupee" title="Sales & Bills" subtitle="Sell at the counter. Stock comes off the batch that expires first; expired stock is never sold." />
-      <div className="mt-6 space-y-6">
-        <Counter onSold={load} />
-        {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
-        <Panel title={`Sales${data ? ` (${data.count}) · ${fmtMoney(data.total)} paid` : ""}`}>
-          <div role="tablist" aria-label="Customers" className="mb-4 flex flex-wrap gap-2">
-            {SOURCES.map((t) => (
-              <button key={t.key} role="tab" aria-selected={source === t.value} onClick={() => setSource(t.value)}
-                      className={source === t.value ? "chip-active" : "chip"}>
-                {t.label}{data && <span className="ml-1.5 tabular-nums opacity-80">({data.counts[t.key]})</span>}
-              </button>
-            ))}
-          </div>
-          <div className="mb-4 flex flex-col gap-2 sm:flex-row">
-            <label className="flex items-center gap-2 text-sm text-slate-600">Day
-              <input className="input py-2" type="date" value={day} onChange={(e) => setDay(e.target.value)} aria-label="Day" />
-            </label>
-            <button onClick={() => setDay("")} className={day ? "chip" : "chip-active"}>All days</button>
-            <input className="input flex-1 rounded-xl py-2" placeholder="Search by bill number, medicine, customer, phone, hospital or patient ID" aria-label="Search sales"
-                   value={q} onChange={(e) => setQ(e.target.value)} />
-          </div>
-          {data === null ? <SkeletonRows rows={3} /> : data.sales.length === 0 ? (
-            <EmptyState icon="rupee" title="No sales here"
-                        text={source === "hospital" ? "Sales on a prescription from a hospital or its doctors are listed here."
-                              : source === "own" ? "Walk-in customers and sales without a hospital's prescription are listed here."
-                              : "Sales made at the counter above are listed here."} />
-          ) : (
-            <SalesTable sales={data.sales} source={source} cancelling={cancelling} reason={reason}
-                        onCancelStart={(id) => { setCancelling(id); setReason(""); }} onCancelStop={() => setCancelling(null)}
-                        onReason={setReason} onCancel={cancel} />
-          )}
-        </Panel>
-      </div>
-    </RoleGuard>
-  );
-}
-
 /** Columns per list (owner request 2026-12-14): each list shows what matters for that kind of customer. */
-function SalesTable({ sales, source, cancelling, reason, onCancelStart, onCancelStop, onReason, onCancel }: {
+export function SalesTable({ sales, source, cancelling, reason, onCancelStart, onCancelStop, onReason, onCancel }: {
   sales: PharmacySale[]; source: Source; cancelling: number | null; reason: string;
   onCancelStart: (id: number) => void; onCancelStop: () => void; onReason: (r: string) => void; onCancel: (id: number) => void;
 }) {
@@ -207,33 +135,29 @@ function SalesTable({ sales, source, cancelling, reason, onCancelStart, onCancel
   );
 }
 
-/** The counter: find a medicine (with its shelf place and stock), add it, set quantities, take payment. */
-function Counter({ onSold }: { onSold: () => void }) {
+export type CounterCustomer = { patientId?: string; name?: string; phone?: string; address?: string };
+
+/**
+ * The counter: find a medicine (with its shelf place and stock), add it, set quantities, take payment.
+ * On a customer's page (2026-12-15) it starts with that customer's details, and `rx` is the prescription being filled.
+ */
+export function Counter({ onSold, customer = {}, rx = null, onClearRx }: {
+  onSold: (sale: PharmacySale) => void; customer?: CounterCustomer; rx?: { id: number; title: string } | null; onClearRx?: () => void;
+}) {
   const [q, setQ] = useState("");
   const [found, setFound] = useState<FoundMedicine[]>([]);
   const [lines, setLines] = useState<Line[]>([]);
   const [prices, setPrices] = useState<Record<number, number>>({});
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [discount, setDiscount] = useState("");
-  const [patientId, setPatientId] = useState("");
-  const [customer, setCustomer] = useState("");
-  const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
+  const [patientId, setPatientId] = useState(customer.patientId ?? "");
+  const [name, setName] = useState(customer.name ?? "");
+  const [phone, setPhone] = useState(customer.phone ?? "");
+  const [address, setAddress] = useState(customer.address ?? "");
   const [rxNote, setRxNote] = useState("");
-  // Step 8: the prescription being filled (from Prescriptions → "Fill this prescription").
-  const [rx, setRx] = useState<{ id: number; title: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<PharmacySale | null>(null);
-
-  useEffect(() => {
-    const p = new URLSearchParams(window.location.search);
-    const id = Number(p.get("prescription"));
-    if (id) {
-      setRx({ id, title: p.get("title") ?? "Prescription" });
-      setPatientId(p.get("patient") ?? "");
-    }
-  }, []);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -270,20 +194,20 @@ function Counter({ onSold }: { onSold: () => void }) {
       const sale = await api<PharmacySale>("/api/pharmacy/sales/", {
         method: "POST",
         body: JSON.stringify({ items: lines.map((l) => ({ medicine: l.med.id, quantity: l.quantity })), method, discount: discount || 0,
-                               patient_id: patientId, customer_name: customer,
+                               patient_id: patientId, customer_name: name,
                                customer_phone: phone, customer_address: address, rx_note: rxNote, ...(rx && { prescription: rx.id }) }),
       });
       setDone(sale);
       setLines([]);
       setDiscount("");
-      setPatientId("");
-      setCustomer("");
-      setPhone("");
-      setAddress("");
       setRxNote("");
-      setRx(null);
-      window.history.replaceState(null, "", "/pharmacy/sales");
-      onSold();
+      // Back to this page's customer (blank on the Customers list, for the next walk-in).
+      setPatientId(customer.patientId ?? "");
+      setName(customer.name ?? "");
+      setPhone(customer.phone ?? "");
+      setAddress(customer.address ?? "");
+      onClearRx?.();
+      onSold(sale);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -298,7 +222,7 @@ function Counter({ onSold }: { onSold: () => void }) {
           <p role="note" className="flex flex-wrap items-center gap-2 rounded-xl bg-indigo-50 px-4 py-2.5 text-sm text-indigo-900">
             <Icon name="file" className="h-4 w-4" />
             <span className="min-w-0 flex-1">Filling <span className="font-[650]">{rx.title}</span> for patient <span className="font-mono">{patientId}</span>. Rx medicines need no note.</span>
-            <button type="button" onClick={() => { setRx(null); window.history.replaceState(null, "", "/pharmacy/sales"); }} className="text-xs font-medium underline">Unlink</button>
+            {onClearRx && <button type="button" onClick={onClearRx} className="text-xs font-medium underline">Unlink</button>}
           </p>
         )}
         <div className="relative">
@@ -327,7 +251,7 @@ function Counter({ onSold }: { onSold: () => void }) {
           done ? (
             <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
               Sold: <span className="font-mono font-[650]">{done.number}</span> · {fmtMoney(done.total)} · {done.method_label}.{" "}
-              <Link href={`/pharmacy/sales/${done.id}`} className="font-[650] underline">Print the bill</Link>
+              <Link href={`/pharmacy/sales/${done.id}`} className="font-[650] underline">Open bill</Link>
             </p>
           ) : <p className="text-sm text-slate-500">Search above and add medicines to the bill.</p>
         ) : (
@@ -358,7 +282,7 @@ function Counter({ onSold }: { onSold: () => void }) {
                 <input className="input mt-1 font-mono uppercase" maxLength={20} placeholder="P123456" value={patientId} onChange={(e) => setPatientId(e.target.value)} />
               </label>
               <label className="block text-sm font-medium text-slate-700">Customer name <span className="font-normal text-slate-400">(optional)</span>
-                <input className="input mt-1" maxLength={120} value={customer} onChange={(e) => setCustomer(e.target.value)} />
+                <input className="input mt-1" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
               </label>
               <label className="block text-sm font-medium text-slate-700">Phone <span className="font-normal text-slate-400">(optional)</span>
                 <input className="input mt-1" type="tel" maxLength={20} placeholder="98400 12345" value={phone} onChange={(e) => setPhone(e.target.value)} />
@@ -428,7 +352,7 @@ export function PharmacySalesCards({ today, month }: { today: { count: number; t
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <StatCard icon="rupee" tone="teal" label="Sales today" value={fmtMoney(today.total)} detail={`${today.count} bill${today.count === 1 ? "" : "s"}`}
-                link={{ href: "/pharmacy/sales", label: "Open the counter" }} />
+                link={{ href: "/pharmacy/customers", label: "Open customers" }} />
       <StatCard icon="chart" tone="indigo" label="Sales this month" value={fmtMoney(month.total)} detail={`${month.count} bill${month.count === 1 ? "" : "s"} (cancelled ones not counted)`} />
     </div>
   );

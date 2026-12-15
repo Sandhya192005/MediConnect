@@ -31,26 +31,27 @@ test("a pharmacy fills a patient's prescription by patient ID", async ({ page, r
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await login(page, shop.email, shop.password, "Pharmacy");
-  await page.getByRole("link", { name: "Prescriptions", exact: true }).click();
-  await page.getByLabel("Patient ID").fill(e2e().patient.patient_id.toLowerCase());
-  await page.getByRole("button", { name: "Find prescriptions" }).click();
+  // Customers (2026-12-15): find the patient by ID; their page has the prescriptions.
+  await page.getByRole("link", { name: "Customers", exact: true }).click();
+  await page.getByLabel(/^Patient ID/).fill(e2e().patient.patient_id.toLowerCase());
+  await page.getByRole("button", { name: "Find patient" }).click();
   const rx = page.getByRole("listitem", { name: `Prescription ${title}` });
   await expect(rx).toBeVisible();
-  await rx.getByRole("link", { name: "Fill this prescription" }).click();
+  await rx.getByRole("button", { name: "Fill this prescription" }).click();
 
-  // The counter: linked, so the Rx medicine sells without a note.
-  await expect(page.getByRole("note")).toContainText(`Filling ${title}`);
-  await page.getByLabel("Add a medicine").fill("azith");
-  await page.getByRole("list", { name: "Matches" }).getByRole("button", { name: /Azithral/ }).click();
-  await page.getByLabel("Quantity of Azithral 500 mg").fill("3");
-  await expect(page.getByLabel(/Prescription seen/)).toHaveCount(0);
-  await page.getByRole("button", { name: "Sell · ₹75.00" }).click();
+  // The counter (filled in with the patient ID): linked, so the Rx medicine sells without a note.
+  const counter = page.getByRole("region", { name: "Counter" });
+  await expect(counter.getByRole("note")).toContainText(`Filling ${title}`);
+  await counter.getByLabel("Add a medicine").fill("azith");
+  await counter.getByRole("list", { name: "Matches" }).getByRole("button", { name: /Azithral/ }).click();
+  await expect(counter.getByLabel(/Patient ID/)).toHaveValue(e2e().patient.patient_id);
+  await counter.getByLabel("Quantity of Azithral 500 mg").fill("3");
+  await expect(counter.getByLabel(/Prescription seen/)).toHaveCount(0);
+  await counter.getByRole("button", { name: "Sell · ₹75.00" }).click();
   await expect(page.getByRole("status")).toContainText("Sold:");
 
-  // The prescription shows it was filled here.
-  await page.getByRole("link", { name: "Prescriptions", exact: true }).click();
-  await page.getByLabel("Patient ID").fill(e2e().patient.patient_id);
-  await page.getByRole("button", { name: "Find prescriptions" }).click();
+  // The prescription shows it was filled here, and the bill is on the same page.
+  await expect(page.getByRole("region", { name: /^Bills \(1\)/ })).toContainText("Azithral 500 mg (Tablet) ×3");
   const filled = page.getByRole("listitem", { name: `Prescription ${title}` }).getByLabel("Filled here");
   await expect(filled).toContainText("Azithral 500 mg (Tablet) ×3");
   // Open bill (2026-12-15): straight to the printable bill.

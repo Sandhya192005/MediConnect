@@ -238,3 +238,48 @@ def test_sales_split_into_customers_from_hospital_and_own_customers(world):
     assert [s["number"] for s in own_only["sales"]] == [own["number"]] and own_only["counts"]["all"] == 2
     assert c.get("/api/pharmacy/sales/", {"q": "98400"}).json()["count"] == 1  # search by phone
     assert c.get("/api/pharmacy/sales/", {"q": "lake hosp"}).json()["count"] == 1  # and by hospital
+
+
+@pytest.mark.django_db
+def test_customers_group_by_patient_id_or_phone(world):
+    """Owner request 2026-12-15: Customers replaces Sales & Bills; no-ID buyers are grouped by phone."""
+    from apps.hospitals.models import Hospital
+
+    w = world
+    hosp = Hospital.objects.create(name="Lake Hospital", city="Chennai", source="account", is_approved=True)
+    MedicalRecord.objects.filter(pk=w["rx"].pk).update(issued_by_hospital=hosp)
+    dolo = Medicine.objects.create(pharmacy=w["p"], brand_name="Dolo", strength="650 mg", sale_price="2.00")
+    StockBatch.objects.create(medicine=dolo, batch_no="D1", expiry_date=timezone.localdate() + timedelta(days=200),
+                              quantity=50, received_quantity=50, received_on=timezone.localdate())
+    c = w["c"]
+
+    def sell(**extra):
+        r = c.post("/api/pharmacy/sales/", {"items": [{"medicine": dolo.id, "quantity": 1}], "method": "cash", **extra}, format="json")
+        assert r.status_code == 201, r.json()
+        return r.json()
+
+    c.post("/api/pharmacy/sales/", {"items": [{"medicine": w["azi"].id, "quantity": 1}], "method": "cash",
+                                    "patient_id": w["pid"], "prescription": w["rx"].id}, format="json")
+    sell(patient_id=w["pid"], customer_phone="044 111")
+    first = sell(customer_name="Kumar", customer_phone="+91 98400 12345", customer_address="12 Lake Road")
+    last = sell(customer_name="Kumar R", customer_phone="98400-12345")  # same phone: same customer
+    sell()  # nobody: stands alone
+
+    data = c.get("/api/pharmacy/customers/").json()
+    assert data["counts"] == {"all": 3, "hospital": 1, "own": 2}
+    by_key = {r["key"]: r for r in data["customers"]}
+    patient = by_key[w["pid"]]
+    assert (patient["source"], patient["hospitals"], patient["bills"]) == ("hospital", ["Lake Hospital"], 2)
+    assert patient["phone"] == "044 111" and len(patient["medicines"]) == 2 and patient["medicines"][0].startswith("Dolo")
+    kumar = by_key["phone-9840012345"]
+    assert (kumar["name"], kumar["phone"], kumar["address"], kumar["bills"]) == ("Kumar R", "98400-12345", "12 Lake Road", 2)
+    assert kumar["total_spent"] == 4 and kumar["last_bill"]["number"] == last["number"]
+    assert any(k.startswith("sale-") for k in by_key)
+
+    assert [r["key"] for r in c.get("/api/pharmacy/customers/", {"q": "98400 12345"}).json()["customers"]] == ["phone-9840012345"]
+    assert [r["key"] for r in c.get("/api/pharmacy/customers/", {"source": "hospital"}).json()["customers"]] == [w["pid"]]
+
+    one = c.get("/api/pharmacy/customers/phone-9840012345/").json()
+    assert [s["number"] for s in one["sales"]] == [last["number"], first["number"]]
+    assert c.get(f"/api/pharmacy/customers/{w['pid'].lower()}/").json()["customer"]["patient_id"] == w["pid"]
+    assert c.get("/api/pharmacy/customers/phone-0000000000/").status_code == 404

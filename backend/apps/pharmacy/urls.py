@@ -1,6 +1,7 @@
 from django.urls import path
 from rest_framework.routers import SimpleRouter
 
+from .customers import CustomersView, CustomerView
 from .views import (
     BatchViewSet,
     FindView,
@@ -22,6 +23,8 @@ urlpatterns = [
     path("find/", FindView.as_view(), name="pharmacy-find"),
     path("dashboard/", PharmacyDashboardView.as_view(), name="pharmacy-dashboard"),
     path("my-bills/", MyPharmacyBillsView.as_view(), name="pharmacy-my-bills"),  # patients
+    path("customers/", CustomersView.as_view(), name="pharmacy-customers"),  # 2026-12-15
+    path("customers/<str:key>/", CustomerView.as_view(), name="pharmacy-customer"),
     path("patients/<str:patient_id>/prescriptions/", PatientPrescriptionsView.as_view(), name="pharmacy-prescriptions"),
     *router.urls,
 ]

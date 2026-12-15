@@ -180,6 +180,14 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase D — Profit share (below)
 - [x] Phase E — Chatbot, README, full runs (below)
 
+#### Pharmacy Customers, like a hospital's Patient Management (2026-12-15)
+
+- Owner request: the pharmacy keeps each customer's details (phone, address, medicines, bills) together instead of separate Sales & Bills and Prescriptions pages. Menu: Dashboard · Medicines · Shelves · **Customers** · Connected Hospitals · Employees · Pharmacy Profile · Settings.
+- **Customers** (`/pharmacy/customers`): **New sale** (the counter, for a new walk-in), **Patient ID → Find patient**, and the three tabs **All Customers / Customers from Hospital / My Own Customers**. Each row shows name, patient ID, phone, address, customer type, medicines bought, bills and money spent, then **Open bill** (newest bill) and **Open**.
+- **A customer's page** (`/pharmacy/customers/<key>`): details, **New sale** filled in for them, their **prescriptions** (patients only; "Fill this prescription" links the sale), and all their **bills** (Open bill, Cancel).
+- Who is one customer (owner decision): a patient ID → key `P123456`; otherwise **grouped by phone** (last 10 digits) → `phone-9840012345`; neither → `sale-<id>`. No account is created. Phone and address are the newest typed at the counter (else the patient account's phone).
+- API (`pharmacy/customers.py`): `GET /api/pharmacy/customers/?q=&source=` (+ `counts`), `GET /api/pharmacy/customers/<key>/` (customer + sales). `/pharmacy/sales` and `/pharmacy/prescriptions` redirect to Customers; the printable bill `/pharmacy/sales/<id>` stays. Test `pharmacy/test_prescriptions.py::test_customers_group_by_patient_id_or_phone`; e2e `pharmacy-sales.spec.ts`, `pharmacy-prescription.spec.ts`.
+
 #### Doctors get no lab notifications (2026-12-15)
 
 - Owner decision: in India the doctor isn't told about a patient's lab work. The doctor no longer gets "Recommended tests booked", "Lab report ready", "Lab order cancelled" or "Recommendation closed" notifications (`labs/services.py`, `labs/recommend.py`; the helpers `_doctors_of` / `doctors_to_tell` are gone).
