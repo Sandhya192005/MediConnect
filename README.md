@@ -183,8 +183,12 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 #### Address on the patient's profile (2026-12-15)
 
 - **My Profile → Edit profile** has an optional **Address** under Personal information, and the profile shows it. New column `patient_profile.address` (migration `accounts.0011`). Database backup before it: `mediconnect-before-patient-address-2026-12-15.dump`.
+- **Hospital → Patient Management** uses the same address:
+  - an Address box in **New patient** (saved on the new account's profile);
+  - the address under the phone on the patient's page, editable in **Edit details**;
+  - the address on each row of the list, and the search matches it.
 - Labs and pharmacies fill it in from the patient ID. The address they typed themselves comes first, then the patient's own. A lab's "Patient without ID" also saves the address on the new account's profile.
-- Tests: `pharmacy/test_prescriptions.py::test_the_address_on_the_patients_profile_fills_in_at_the_counter`, `labs/test_walkin.py::test_the_lab_sees_the_address_on_the_patients_profile`; e2e `settings.spec.ts`.
+- Tests: `pharmacy/test_prescriptions.py::test_the_address_on_the_patients_profile_fills_in_at_the_counter`, `labs/test_walkin.py::test_the_lab_sees_the_address_on_the_patients_profile`, `staff/test_patients.py::test_the_hospital_keeps_the_patients_address`; e2e `settings.spec.ts`, `patient-management.spec.ts`.
 
 #### Patient without ID; the lab collects phone and address (2026-12-15)
 

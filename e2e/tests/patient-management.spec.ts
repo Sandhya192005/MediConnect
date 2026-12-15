@@ -15,6 +15,7 @@ test("the hospital adds a new patient (no email, no password), edits details and
   await add.getByLabel("First name").fill("Ravi");
   await add.getByLabel("Last name").fill("Walkin");
   await add.getByLabel("Phone").fill("98765 43210");
+  await add.getByLabel(/^Address/).fill("3, Mint Street, Chennai"); // 2026-12-15
   await add.getByLabel(/Gender/).selectOption("male");
   await add.getByRole("button", { name: "Create patient" }).click();
 
@@ -24,15 +25,19 @@ test("the hospital adds a new patient (no email, no password), edits details and
   const who = page.getByRole("region", { name: "Patient" });
   await expect(who).toContainText("Ravi Walkin");
   await expect(who).toContainText("98765 43210 · No email · No app login yet");
+  await expect(who).toContainText("3, Mint Street, Chennai");
 
   // Edit details: blood group and an allergy.
   await page.getByRole("button", { name: "Edit details" }).click();
+  await expect(page.getByLabel(/^Address/)).toHaveValue("3, Mint Street, Chennai");
+  await page.getByLabel(/^Address/).fill("5, New Road, Chennai");
   await page.getByLabel("Blood group").selectOption("B+");
   await page.getByRole("radiogroup", { name: "Do you have any allergies?" }).getByLabel("Yes").check();
   await page.getByLabel(/allergic to/).fill("Sulfa drugs");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("status")).toHaveText("Details saved.");
   await expect(page.getByText("Allergies: Sulfa drugs")).toBeVisible();
+  await expect(who).toContainText("5, New Road, Chennai");
 
   // Upload a record.
   await page.getByLabel("File").setInputFiles({ name: "xray.pdf", mimeType: "application/pdf", buffer: PDF });

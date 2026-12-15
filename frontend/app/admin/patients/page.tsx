@@ -46,7 +46,7 @@ export default function AdminPatientsPage() {
       {adding && <AddPatient onClose={() => setAdding(false)} />}
 
       <Panel title={`Patients${rows ? ` (${rows.length})` : ""}`}>
-        <input className="input mb-4 rounded-xl py-2" placeholder="Search by name, phone, email or patient ID" aria-label="Search patients"
+        <input className="input mb-4 rounded-xl py-2" placeholder="Search by name, phone, email, address or patient ID" aria-label="Search patients"
                value={q} onChange={(e) => setQ(e.target.value)} />
         {rows === null ? (
           <SkeletonRows rows={4} />
@@ -65,6 +65,7 @@ export default function AdminPatientsPage() {
                       {p.created_by_you && <span className="ml-2 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-medium text-teal-700">Added by you</span>}
                     </p>
                     <p className="truncate text-xs text-slate-500">{[p.phone, p.email ?? "No email"].filter(Boolean).join(" · ")}</p>
+                    {p.address && <p className="truncate text-xs text-slate-500">{p.address}</p>}
                   </div>
                 </div>
                 {/* Simple columns (owner requests 2026-11-22): Visit (editable inside), Visit status, our Records, Payment. */}
@@ -106,7 +107,7 @@ function AddPatient({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const [mode, setMode] = useState<"id" | "new">("id");
   const [pid, setPid] = useState("");
-  const [f, setF] = useState({ first_name: "", last_name: "", phone: "", email: "", date_of_birth: "", gender: "" });
+  const [f, setF] = useState({ first_name: "", last_name: "", phone: "", address: "", email: "", date_of_birth: "", gender: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
@@ -158,6 +159,7 @@ function AddPatient({ onClose }: { onClose: () => void }) {
               <label className={label}>First name<input className="input mt-1" required maxLength={150} value={f.first_name} onChange={set("first_name")} /></label>
               <label className={label}>Last name<input className="input mt-1" maxLength={150} value={f.last_name} onChange={set("last_name")} /></label>
               <label className={label}>Phone<input className="input mt-1" required type="tel" maxLength={20} value={f.phone} onChange={set("phone")} /></label>
+              <label className={`${label} sm:col-span-3`}>Address <span className="font-normal text-slate-400">(optional)</span><input className="input mt-1" maxLength={300} placeholder="House no., street, area, city" value={f.address} onChange={set("address")} /></label>
               <label className={label}>Email <span className="font-normal text-slate-400">(optional)</span><input className="input mt-1" type="email" value={f.email} onChange={set("email")} /></label>
               <label className={label}>Date of birth <span className="font-normal text-slate-400">(optional)</span><input className="input mt-1" type="date" max={isoDate(new Date())} value={f.date_of_birth} onChange={set("date_of_birth")} /></label>
               <label className={label}>

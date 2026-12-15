@@ -69,6 +69,11 @@ class NewPatientSerializer(serializers.Serializer):
     email = serializers.EmailField(required=False, allow_blank=True, default="")
     date_of_birth = serializers.DateField(required=False, allow_null=True, default=None)
     gender = serializers.ChoiceField(choices=GENDERS, required=False, allow_blank=True, default="")
+    # Saved on the patient's profile (2026-12-15): the patient sees it on My Profile.
+    address = serializers.CharField(max_length=300, required=False, allow_blank=True, default="")
+
+    def validate_address(self, v):
+        return " ".join(v.split())
 
     def validate_first_name(self, v):
         v = " ".join(v.split())
@@ -146,6 +151,7 @@ def patient_row(p, hospital) -> dict:
         "first_name": p.first_name, "last_name": p.last_name,
         "email": p.email if p.has_real_email else None,
         "phone": p.phone,
+        "address": p.patient_profile.address,
         "has_login": p.has_usable_password(),
         "in_list": link is not None or in_hospital_list(hospital, p),
         "added_by_you": link is not None,
@@ -156,7 +162,7 @@ def patient_row(p, hospital) -> dict:
 class PatientManageView(APIView):
     """
     GET    /api/hospital-admin/patients/<patient_id>/ — the patient's page (logged for the patient).
-    PATCH  … — name, phone, email (only if none yet) and health details (patients in your list).
+    PATCH  … — name, phone, email (only if none yet), address and health details (patients in your list).
     DELETE … — remove from your list (only patients you added; the account stays).
     """
 
@@ -252,7 +258,7 @@ class PatientAddView(APIView):
     """
     POST /api/hospital-admin/patients/ — add a patient:
       {patient_id}                      a patient already on MediConnect;
-      {first_name, phone, last_name?, email?, date_of_birth?, gender?}   a new patient (account created).
+      {first_name, phone, last_name?, email?, date_of_birth?, gender?, address?}   a new patient (account created).
     """
 
     permission_classes = [IsHospitalAdmin]
@@ -273,8 +279,8 @@ class PatientAddView(APIView):
             user = User.objects.create_user(email, None, role="patient", first_name=d["first_name"],
                                             last_name=" ".join(d["last_name"].split()), phone=d["phone"])  # no password
             profile = PatientProfile.for_user(user)
-            profile.date_of_birth, profile.gender = d["date_of_birth"], d["gender"]
-            profile.save(update_fields=["date_of_birth", "gender"])
+            profile.date_of_birth, profile.gender, profile.address = d["date_of_birth"], d["gender"], d["address"]
+            profile.save(update_fields=["date_of_birth", "gender", "address"])
             HospitalPatient.objects.create(hospital=hospital, patient=user, created_account=True, added_by=request.user)
         return Response({"patient_id": profile.patient_id, "already": False}, status=201)
 

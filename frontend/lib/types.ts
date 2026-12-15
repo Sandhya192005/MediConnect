@@ -496,6 +496,7 @@ export type HospitalPatient = {
   /** null = the patient has no email (added by a hospital without one). */
   email: string | null;
   phone: string;
+  address: string; // from the patient's profile (2026-12-15)
   added_by_you: boolean;
   created_by_you: boolean;
   /** What the patient still owes this hospital: pending payment slips (2026-11-21). */
@@ -646,7 +647,7 @@ export type SupportInboxItem = {
 /** A patient's page in the hospital's Patient Management (GET /api/hospital-admin/patients/<id>/, 2026-11-21). */
 export type HospitalPatientPage = {
   patient: {
-    patient_id: string; name: string; first_name: string; last_name: string; email: string | null; phone: string;
+    patient_id: string; name: string; first_name: string; last_name: string; email: string | null; phone: string; address: string;
     has_login: boolean; in_list: boolean; added_by_you: boolean; created_by_you: boolean;
     /** The hospital may set or fix the email: none yet, or a patient it created who hasn't used the app (2026-11-22). */
     can_edit_email: boolean;

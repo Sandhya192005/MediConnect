@@ -280,3 +280,18 @@ def test_records_and_test_recommendations_keep_the_hospital_they_come_from(world
         "title": "My scan", "record_type": "scan", "file": SimpleUploadedFile("s.pdf", PDF, content_type="application/pdf")},
         format="multipart")
     assert mine.status_code == 201 and MedicalRecord.objects.get(pk=mine.json()["id"]).issued_by_hospital is None
+
+
+@pytest.mark.django_db
+def test_the_hospital_keeps_the_patients_address(world):
+    """Owner request 2026-12-15: Patient Management has the address too (the same one the patient sees)."""
+    c = client_for(world["desk"])
+    r = c.post(f"{BASE}add/", {"first_name": "Meena", "phone": "98765 11111", "address": " 3,  Mint Street "}, format="json")
+    assert r.status_code == 201, r.json()
+    pid = r.json()["patient_id"]
+    assert PatientProfile.objects.get(patient_id=pid).address == "3, Mint Street"
+    row = next(p for p in c.get(BASE).json() if p["patient_id"] == pid)
+    assert row["address"] == "3, Mint Street"
+    assert [p["patient_id"] for p in c.get(BASE, {"q": "mint street"}).json()] == [pid]
+    page = c.patch(f"{BASE}{pid}/", {"address": "5, New Road"}, format="json").json()
+    assert page["patient"]["address"] == "5, New Road" and page["details"]["address"] == "5, New Road"

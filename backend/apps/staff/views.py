@@ -132,7 +132,8 @@ class PatientsView(APIView):
         )
         if q := request.query_params.get("q", "").strip():
             qs = qs.filter(Q(first_name__icontains=q) | Q(last_name__icontains=q) | Q(email__icontains=q)
-                           | Q(phone__icontains=q) | Q(patient_profile__patient_id__iexact=q))
+                           | Q(phone__icontains=q) | Q(patient_profile__patient_id__iexact=q)
+                           | Q(patient_profile__address__icontains=q))
         rows = list(qs.order_by("first_name", "last_name")[:200])
         links = {l.patient_id: l for l in HospitalPatient.objects.filter(hospital=hospital, patient__in=rows)}
         out = []
@@ -144,6 +145,7 @@ class PatientsView(APIView):
                 "name": p.get_full_name() or p.email,
                 "email": p.email if p.has_real_email else None,
                 "phone": p.phone,
+                "address": getattr(getattr(p, "patient_profile", None), "address", ""),
                 "added_by_you": link is not None,
                 "created_by_you": bool(link and link.created_account),
                 **pick_visit(link.visited_on if link else None, p.next_start, p.last_done),

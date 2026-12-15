@@ -22,7 +22,7 @@ import uuid
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Prefetch
-from rest_framework import serializers, status
+from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -178,7 +178,4 @@ class LabPatientsView(APIView):
 
 
 class NewLabPatientSerializer(NewPatientSerializer):
-    address = serializers.CharField(max_length=300, required=False, allow_blank=True, default="")
-
-    def validate_address(self, v):
-        return " ".join(v.split())
+    """The hospital's New patient form (address included since 2026-12-15)."""
