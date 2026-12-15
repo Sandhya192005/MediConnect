@@ -56,6 +56,11 @@ test("the hospital bills a patient, marks the slip paid, and the patient sees it
   await expect(row.getByRole("button", { name: `Edit ${number}` })).toHaveCount(0);
   await expect(row.getByRole("button", { name: `Set ${number} back to pending` })).toBeVisible();
 
+  // Patient Management: "Open bill" on the patient's row opens their newest slip (2026-12-15).
+  await page.goto("/admin/patients");
+  await page.getByRole("link", { name: `Open bill ${number} of Esha Patient` }).click();
+  await expect(page.getByRole("article", { name: `Payment slip ${number}` }).getByTestId("slip-total")).toHaveText("₹1,100.00");
+
   // The patient sees it in My Payments, with the slip.
   const p = await (await browser.newContext()).newPage();
   await login(p, patient.email);

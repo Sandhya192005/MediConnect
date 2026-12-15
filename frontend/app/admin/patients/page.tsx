@@ -78,12 +78,20 @@ export default function AdminPatientsPage() {
                       {p.payment === "pending" ? `Pending ${fmtMoney(p.pending_amount)}` : p.payment === "completed" ? "Completed" : "—"}
                     </dd></div>
                 </dl>
-                {/* Only Open here: editing is inside the patient's page (owner request 2026-11-22). */}
-                {p.patient_id && (
-                  <Link href={`/admin/patients/${p.patient_id}`} className="btn-outline shrink-0 px-3 py-1.5 text-xs" aria-label={`Open ${p.name}`}>
-                    Open
-                  </Link>
-                )}
+                {/* Only Open here: editing is inside the patient's page (owner request 2026-11-22); Open bill = the newest slip (2026-12-15). */}
+                <div className="flex shrink-0 gap-2">
+                  {p.last_bill && (
+                    <Link href={`/admin/payments/${p.last_bill.id}`} className="btn-outline px-3 py-1.5 text-xs"
+                          aria-label={`Open bill ${p.last_bill.number} of ${p.name}`} title={`Bill ${p.last_bill.number}`}>
+                      <Icon name="rupee" className="h-3.5 w-3.5" /> Open bill
+                    </Link>
+                  )}
+                  {p.patient_id && (
+                    <Link href={`/admin/patients/${p.patient_id}`} className="btn-outline px-3 py-1.5 text-xs" aria-label={`Open ${p.name}`}>
+                      Open
+                    </Link>
+                  )}
+                </div>
               </li>
             ))}
           </ul>

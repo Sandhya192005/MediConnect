@@ -113,6 +113,8 @@ class PatientsView(APIView):
         slips = PaymentSlip.objects.filter(patient=OuterRef("pk"), hospital=hospital)
         owed = (slips.filter(status=PaymentSlip.Status.PENDING).values("patient").annotate(t=Sum("total")).values("t"))
         paid = (slips.filter(status=PaymentSlip.Status.COMPLETED).values("patient").annotate(n=Count("id")).values("n"))
+        # The newest slip that isn't cancelled, for "Open bill" (owner request 2026-12-15).
+        newest = slips.exclude(status=PaymentSlip.Status.CANCELLED).order_by("-issued_on", "-id")
         from apps.appointments.queue import day_bounds
 
         from .patients import pick_visit
@@ -125,6 +127,8 @@ class PatientsView(APIView):
             records=Coalesce(Subquery(ours), 0),
             pending_amount=Coalesce(Subquery(owed), Decimal("0")),
             paid_slips=Coalesce(Subquery(paid), 0),
+            last_slip_id=Subquery(newest.values("id")[:1]),
+            last_slip_number=Subquery(newest.values("number")[:1]),
         )
         if q := request.query_params.get("q", "").strip():
             qs = qs.filter(Q(first_name__icontains=q) | Q(last_name__icontains=q) | Q(email__icontains=q)
@@ -146,6 +150,7 @@ class PatientsView(APIView):
                 "records": p.records,
                 "payment": payment,
                 "pending_amount": p.pending_amount,
+                "last_bill": {"id": p.last_slip_id, "number": p.last_slip_number} if p.last_slip_id else None,
             })
         return Response(out)
 

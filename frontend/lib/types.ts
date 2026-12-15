@@ -499,6 +499,7 @@ export type HospitalPatient = {
   created_by_you: boolean;
   /** What the patient still owes this hospital: pending payment slips (2026-11-21). */
   pending_amount: number;
+  last_bill: { id: number; number: string } | null; // the newest slip, for "Open bill" (2026-12-15)
   // Simple columns (2026-11-22):
   /** The visit date the hospital set, else today's / the next / the last appointment here. */
   visit_on: string | null;

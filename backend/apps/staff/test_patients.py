@@ -234,8 +234,10 @@ def test_the_list_shows_visited_date_hospital_records_and_payment(world):
 
     # Payment: pending while anything is unpaid, completed when every slip is paid.
     items = [{"description": "Consultation", "unit_price": "500"}]
+    assert row()["last_bill"] is None
     a = c.post("/api/hospital-admin/payments/", {"patient_id": pid, "items": items}, format="json").json()
     assert (row()["payment"], row()["pending_amount"]) == ("pending", 500)
+    assert row()["last_bill"] == {"id": a["id"], "number": a["number"]}  # for "Open bill"
     c.post(f"/api/hospital-admin/payments/{a['id']}/complete/", {"method": "cash"}, format="json")
     assert (row()["payment"], row()["pending_amount"]) == ("completed", 0)
 
