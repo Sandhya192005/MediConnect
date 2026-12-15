@@ -155,6 +155,8 @@ export function Counter({ onSold, customer = {}, rx = null, onClearRx }: {
   const [phone, setPhone] = useState(customer.phone ?? "");
   const [address, setAddress] = useState(customer.address ?? "");
   const [rxNote, setRxNote] = useState("");
+  // The patient a typed ID belongs to (2026-12-15): their name confirms it, and empty fields fill in from it.
+  const [who, setWho] = useState<{ ok: boolean; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<PharmacySale | null>(null);
@@ -166,6 +168,22 @@ export function Counter({ onSold, customer = {}, rx = null, onClearRx }: {
     }, 200);
     return () => clearTimeout(t);
   }, [q]);
+
+  useEffect(() => {
+    const id = patientId.trim().toUpperCase();
+    if (!/^P\d{6}$/.test(id)) return setWho(null);
+    const t = setTimeout(() => {
+      api<{ patient: { name: string; phone: string; address: string } }>(`/api/pharmacy/patients/${id}/prescriptions/`)
+        .then(({ patient: p }) => {
+          setWho({ ok: true, name: p.name });
+          setName((v) => v || p.name);
+          setPhone((v) => v || p.phone);
+          setAddress((v) => v || p.address);
+        })
+        .catch(() => setWho({ ok: false, name: "" }));
+    }, 400);
+    return () => clearTimeout(t);
+  }, [patientId]);
 
   async function add(m: FoundMedicine) {
     setDone(null);
@@ -280,6 +298,11 @@ export function Counter({ onSold, customer = {}, rx = null, onClearRx }: {
             <div className="grid gap-3 sm:grid-cols-4">
               <label className="block text-sm font-medium text-slate-700">Patient ID <span className="font-normal text-slate-400">(optional)</span>
                 <input className="input mt-1 font-mono uppercase" maxLength={20} placeholder="P123456" value={patientId} onChange={(e) => setPatientId(e.target.value)} />
+                {who && (
+                  <span data-testid="patient-found" className={`mt-1 block text-xs font-normal ${who.ok ? "text-emerald-700" : "text-red-600"}`}>
+                    {who.ok ? `✓ ${who.name}: details filled in` : "No patient with this ID"}
+                  </span>
+                )}
               </label>
               <label className="block text-sm font-medium text-slate-700">Customer name <span className="font-normal text-slate-400">(optional)</span>
                 <input className="input mt-1" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />

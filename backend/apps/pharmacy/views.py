@@ -366,6 +366,11 @@ class PatientPrescriptionsView(APIView):
                  "items": [f"{i.name} ×{i.quantity}" for i in s.items.all()]})
         return Response({
             "patient": {"patient_id": profile.patient_id, "name": patient.get_full_name() or patient.email,
-                        "age": profile.age, "gender": profile.get_gender_display() if profile.gender else ""},
+                        "age": profile.age, "gender": profile.get_gender_display() if profile.gender else "",
+                        # Filled in at the counter (owner request 2026-12-15): the account's phone, and the newest
+                        # address this pharmacy typed for them (patient accounts have no address).
+                        "phone": patient.phone or "",
+                        "address": Sale.objects.filter(pharmacy=shop, patient=patient).exclude(customer_address="")
+                                   .order_by("-sold_at").values_list("customer_address", flat=True).first() or ""},
             "prescriptions": [{**MedicalRecordSerializer(r).data, "filled": filled.get(r.id, [])} for r in records],
         })

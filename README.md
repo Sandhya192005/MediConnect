@@ -189,6 +189,7 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
   - The Patients list and the patient page show them, falling back to a home visit's phone and address, then the account phone. Search also matches phone and address.
   - Health details stay hidden.
 - **Pharmacy → Customers → Patient without ID** (the button was "New sale"): a quick sale with name, phone and address and **no account**. Such customers stay grouped by phone.
+- **The patient ID fills in the details**: at the pharmacy counter, typing a valid patient ID shows "✓ <name>: details filled in" and fills the empty Customer name, Phone (from the patient's account) and Address (the last one this pharmacy typed for them; patient accounts have no address) fields. An unknown ID shows "No patient with this ID". The lab already fills phone and address from the ID on the patient's page.
 - `e2e_cleanup` also removes accounts an "E2E …" lab created. Tests: `labs/test_walkin.py::test_patient_without_id_gets_an_account_and_the_lab_keeps_phone_and_address`; e2e `lab.spec.ts` (new test), `pharmacy-sales.spec.ts`. Database backup before the migration: `mediconnect-before-lab-patient-2026-12-15.dump`.
 
 #### Pharmacy Customers, like a hospital's Patient Management (2026-12-15)

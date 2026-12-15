@@ -68,7 +68,7 @@ def world():
 def test_a_pharmacy_sees_only_the_patients_prescriptions_and_every_look_is_logged(world):
     w = world
     data = w["c"].get(f"/api/pharmacy/patients/{w['pid'].lower()}/prescriptions/").json()
-    assert data["patient"] == {"patient_id": w["pid"], "name": "Nila R", "age": None, "gender": ""}
+    assert data["patient"] == {"patient_id": w["pid"], "name": "Nila R", "age": None, "gender": "", "phone": "", "address": ""}
     # Not the scan, not the hidden one, and not a "prescription" the patient uploaded themselves (2026-12-07).
     assert [x["title"] for x in data["prescriptions"]] == ["Dr. Asha – antibiotics"]
     assert "Penicillin" not in str(data)  # never health details
@@ -283,3 +283,16 @@ def test_customers_group_by_patient_id_or_phone(world):
     assert [s["number"] for s in one["sales"]] == [last["number"], first["number"]]
     assert c.get(f"/api/pharmacy/customers/{w['pid'].lower()}/").json()["customer"]["patient_id"] == w["pid"]
     assert c.get("/api/pharmacy/customers/phone-0000000000/").status_code == 404
+
+
+@pytest.mark.django_db
+def test_a_patient_id_fills_in_phone_and_the_last_address(world):
+    """Owner request 2026-12-15: the counter fills in the patient's details from their ID."""
+    w = world
+    w["patient"].phone = "99520 67462"
+    w["patient"].save(update_fields=["phone"])
+    url = f"/api/pharmacy/patients/{w['pid']}/prescriptions/"
+    assert w["c"].get(url).json()["patient"]["phone"] == "99520 67462"
+    w["c"].post("/api/pharmacy/sales/", {"items": [{"medicine": w["azi"].id, "quantity": 1}], "method": "cash",
+                                         "patient_id": w["pid"], "rx_note": "Seen", "customer_address": "7, Lake Road"}, format="json")
+    assert w["c"].get(url).json()["patient"]["address"] == "7, Lake Road"

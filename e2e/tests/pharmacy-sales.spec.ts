@@ -33,6 +33,9 @@ test("a pharmacy sells at the counter, first expiry first, and the patient sees 
   await counter.getByRole("list", { name: "Matches" }).getByRole("button", { name: /Dolo 650 mg/ }).click();
   await counter.getByLabel("Quantity of Dolo 650 mg").fill("8");
   await counter.getByLabel(/Patient ID/).fill(e2e().patient.patient_id);
+  // The ID fills in the patient's details from their account (2026-12-15).
+  await expect(counter.getByTestId("patient-found")).toContainText("Esha Patient");
+  await expect(counter.getByLabel(/Customer name/)).toHaveValue("Esha Patient");
   await counter.getByLabel(/^Phone/).fill("98400 12345");
   await counter.getByLabel(/^Address/).fill("12, Lake Road, Chennai");
   await counter.getByLabel("Paid by").selectOption("upi");
