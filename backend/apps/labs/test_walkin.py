@@ -104,6 +104,7 @@ def test_the_lab_patients_list_has_tests_reports_and_payment(world):
     # The world's order (waiting for its sample) and the walk-in: two tests, one report, ₹800 waiting.
     assert (p["tests"], p["in_progress"], p["reports"], p["payment"], p["pending_amount"]) == (2, 1, 1, "pending", 800)
     assert p["last_tests"] == ["Ultrasound - hand"] and "phone" not in p
+    assert p["last_bill"]["number"] == LabBill.objects.get().number
     assert w["c"].get("/api/lab/patients/?source=own").json()["patients"] == []
     assert len(w["c"].get("/api/lab/patients/?q=abc").json()["patients"]) == 1
     # Another lab sees nobody.

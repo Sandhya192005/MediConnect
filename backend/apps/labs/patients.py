@@ -36,6 +36,7 @@ def lab_patients(lab) -> list[dict]:
                 "gender": profile.get_gender_display() if profile and profile.gender else "",
                 "tests": 0, "last_tests": [], "reports": 0, "hospitals": set(), "kinds": set(), "last_visit": None,
                 "pending_amount": Decimal("0"), "paid_amount": Decimal("0"), "bills": 0, "in_progress": 0,
+                "last_bill": None,  # the newest bill, for "Open bill" (2026-12-15)
             }
         return rows[user.pk]
 
@@ -68,6 +69,8 @@ def lab_patients(lab) -> list[dict]:
     for b in LabBill.objects.filter(lab=lab).exclude(status=LabBill.Status.CANCELLED).select_related("patient__patient_profile"):
         r = row(b.patient)
         r["bills"] += 1
+        if r["last_bill"] is None or (b.issued_on, b.id) > (r["last_bill"]["issued_on"], r["last_bill"]["id"]):
+            r["last_bill"] = {"id": b.id, "number": b.number, "issued_on": b.issued_on}
         r["pending_amount" if b.status == LabBill.Status.PENDING else "paid_amount"] += b.total
 
     out = []

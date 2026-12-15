@@ -59,6 +59,9 @@ test("a lab uploads a report into a patient's records", async ({ page, request }
   await page.getByRole("link", { name: "← Patients" }).click();
   const listed = page.getByRole("listitem").filter({ hasText: patient_id });
   await expect(listed).toContainText("Paid ₹400");
+  await listed.getByRole("link", { name: /^Open bill / }).click();
+  await expect(page.getByTestId("slip-total")).toHaveText("₹400.00");
+  await page.goBack();
   await expect(page.getByRole("tab", { name: "My Own Customers (1)" })).toBeVisible();
 
   // The patient sees it, uploaded by the lab, and the lab's visit in the access history.
