@@ -309,6 +309,7 @@ export type RecordAccess = {
 /** A patient's details and health details: their own (My Profile) or, read-only, for doctors and admins. */
 export type PatientDetails = {
   patient_id: string;
+  address: string; // home address (2026-12-15): labs and pharmacies fill it in from the patient ID
   date_of_birth: string | null;
   gender: "" | "female" | "male" | "other";
   age: number | null;

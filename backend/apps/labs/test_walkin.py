@@ -141,3 +141,18 @@ def test_patient_without_id_gets_an_account_and_the_lab_keeps_phone_and_address(
     # Another lab sees none of it.
     _, other = make_lab("Other Labs")
     assert client_for(other).get("/api/lab/patients/").json()["patients"] == []
+
+
+@pytest.mark.django_db
+def test_the_lab_sees_the_address_on_the_patients_profile(world):
+    """Owner request 2026-12-15: with no address of the lab's own, the patient's profile address shows."""
+    from apps.accounts.models import PatientProfile
+
+    w = world
+    profile = PatientProfile.objects.get(patient_id=w["pid"])
+    profile.address = "9, Anna Nagar, Chennai"
+    profile.save(update_fields=["address"])
+    assert walk_in(w).status_code == 201
+    row = next(p for p in w["c"].get("/api/lab/patients/").json()["patients"] if p["patient_id"] == w["pid"])
+    assert row["address"] == "9, Anna Nagar, Chennai"
+    assert w["c"].get(f"/api/provider/patients/{w['pid']}/").json()["patient"]["address"] == "9, Anna Nagar, Chennai"

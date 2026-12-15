@@ -50,12 +50,17 @@ def remember(lab, patient, *, phone="", address="", by=None) -> None:
 
 
 def contact(lab, patient) -> dict:
-    """The phone and address the lab has for a patient: its own, else a home visit's, else the account's phone."""
+    """The phone and address the lab has for a patient: its own, else a home visit's, else the patient's own (account phone, profile address)."""
     row = LabPatient.objects.filter(lab=lab, patient=patient).first()
     visit = (HomeCollection.objects.filter(order__lab=lab, order__patient=patient).order_by("-slot_start").first())
     return {"phone": (row and row.phone) or (visit and visit.phone) or patient.phone or "",
-            "address": (row and row.address) or (visit and visit.address) or "",
+            "address": (row and row.address) or (visit and visit.address) or _profile_address(patient),
             "added_by_lab": bool(row and row.created_account)}
+
+
+def _profile_address(user) -> str:
+    profile = getattr(user, "patient_profile", None)
+    return profile.address if profile else ""
 
 
 def lab_patients(lab) -> list[dict]:
@@ -72,6 +77,7 @@ def lab_patients(lab) -> list[dict]:
                 "pending_amount": Decimal("0"), "paid_amount": Decimal("0"), "bills": 0, "in_progress": 0,
                 "last_bill": None,  # the newest bill, for "Open bill" (2026-12-15)
                 "phone": "", "address": "", "added_by_lab": False, "account_phone": user.phone or "",
+                "account_address": profile.address if profile else "",
                 "visit_phone": "", "visit_address": "",
             }
         return rows[user.pk]
@@ -124,8 +130,9 @@ def lab_patients(lab) -> list[dict]:
         hospitals = sorted(r.pop("hospitals"))
         kinds = r.pop("kinds")
         account_phone, visit_phone, visit_address = r.pop("account_phone"), r.pop("visit_phone"), r.pop("visit_address")
+        account_address = r.pop("account_address")
         r["phone"] = r["phone"] or visit_phone or account_phone
-        r["address"] = r["address"] or visit_address
+        r["address"] = r["address"] or visit_address or account_address
         out.append({
             **r, "hospitals": hospitals, "source": "hospital" if hospitals else "own",
             "visit": " & ".join(sorted(kinds)) if kinds else ("Added by you" if r["added_by_lab"] else "Report only"),
@@ -161,8 +168,8 @@ class LabPatientsView(APIView):
             user = User.objects.create_user(email, None, role="patient", first_name=d["first_name"],
                                             last_name=" ".join(d["last_name"].split()), phone=d["phone"])  # no password
             profile = PatientProfile.for_user(user)
-            profile.date_of_birth, profile.gender = d["date_of_birth"], d["gender"]
-            profile.save(update_fields=["date_of_birth", "gender"])
+            profile.date_of_birth, profile.gender, profile.address = d["date_of_birth"], d["gender"], d["address"]
+            profile.save(update_fields=["date_of_birth", "gender", "address"])
             LabPatient.objects.create(lab=request.provider, patient=user, phone=d["phone"], address=d["address"],
                                       created_account=True, added_by=request.user)
         log_access(viewer=request.user, patient=user, hospital=None, action=RecordAccess.Action.VIEW_LIST,

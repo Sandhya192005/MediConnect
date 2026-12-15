@@ -43,6 +43,7 @@ test("profile view, edit and change password", async ({ page, request }) => {
   const edit = await openEdit(page);
   const who = edit.getByRole("group", { name: "Personal information" });
   await who.getByLabel("First name").fill("Nilaa");
+  await who.getByLabel(/^Address/).fill("9, Anna Nagar, Chennai"); // 2026-12-15
   await edit.getByLabel("Date of birth").fill("1996-05-20");
   await edit.getByLabel("Gender").selectOption("female");
   await edit.getByRole("button", { name: "Save changes" }).click();
@@ -51,6 +52,7 @@ test("profile view, edit and change password", async ({ page, request }) => {
   await expect(personal).toContainText("Nilaa Tester");
   await expect(personal).toContainText("(30 years)");
   await expect(personal).toContainText("Female");
+  await expect(personal).toContainText(/Address\s*9, Anna Nagar, Chennai/);
   await expect(page.getByRole("button", { name: "Account menu for Nilaa Tester" })).toBeVisible(); // top bar updated
 
   // Cancel throws away changes.

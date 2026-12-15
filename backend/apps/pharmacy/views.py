@@ -368,9 +368,10 @@ class PatientPrescriptionsView(APIView):
             "patient": {"patient_id": profile.patient_id, "name": patient.get_full_name() or patient.email,
                         "age": profile.age, "gender": profile.get_gender_display() if profile.gender else "",
                         # Filled in at the counter (owner request 2026-12-15): the account's phone, and the newest
-                        # address this pharmacy typed for them (patient accounts have no address).
+                        # address this pharmacy typed for them, else the one on the patient's profile.
                         "phone": patient.phone or "",
                         "address": Sale.objects.filter(pharmacy=shop, patient=patient).exclude(customer_address="")
-                                   .order_by("-sold_at").values_list("customer_address", flat=True).first() or ""},
+                                   .order_by("-sold_at").values_list("customer_address", flat=True).first()
+                                   or profile.address},
             "prescriptions": [{**MedicalRecordSerializer(r).data, "filled": filled.get(r.id, [])} for r in records],
         })

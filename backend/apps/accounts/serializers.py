@@ -173,7 +173,7 @@ class PatientDetailsSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = PatientProfile
-        fields = ["patient_id", "date_of_birth", "gender", "age", "bmi", *HEALTH_FIELDS,
+        fields = ["patient_id", "date_of_birth", "gender", "age", "bmi", "address", *HEALTH_FIELDS,
                   "weight_updated_on", "health_updated_at", "completeness"]
         read_only_fields = ["patient_id", "weight_updated_on", "health_updated_at"]
 
@@ -187,6 +187,9 @@ class PatientDetailsSerializer(serializers.ModelSerializer):
             p.emergency_contact_name and p.emergency_contact_phone,
         ]
         return round(100 * sum(1 for a in answered if a) / len(answered))
+
+    def validate_address(self, value):
+        return " ".join(value.split())
 
     def validate_emergency_contact_phone(self, value):
         value = value.strip()

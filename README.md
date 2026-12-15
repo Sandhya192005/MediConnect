@@ -180,6 +180,12 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase D — Profit share (below)
 - [x] Phase E — Chatbot, README, full runs (below)
 
+#### Address on the patient's profile (2026-12-15)
+
+- **My Profile → Edit profile** has an optional **Address** under Personal information, and the profile shows it. New column `patient_profile.address` (migration `accounts.0011`). Database backup before it: `mediconnect-before-patient-address-2026-12-15.dump`.
+- Labs and pharmacies fill it in from the patient ID. The address they typed themselves comes first, then the patient's own. A lab's "Patient without ID" also saves the address on the new account's profile.
+- Tests: `pharmacy/test_prescriptions.py::test_the_address_on_the_patients_profile_fills_in_at_the_counter`, `labs/test_walkin.py::test_the_lab_sees_the_address_on_the_patients_profile`; e2e `settings.spec.ts`.
+
 #### Patient without ID; the lab collects phone and address (2026-12-15)
 
 - **Lab → Patients → Patient without ID** (owner request): like a hospital's New patient, the lab types first name, phone (required), last name, address, email, date of birth and gender. MediConnect creates a patient account **without a password** (placeholder email when none is given) and a patient ID. The lab lands on the patient's page, which shows "Patient ID P… created. Give it to the patient" and has **Add report and bill** open. `POST /api/lab/patients/` (`labs/patients.py`, reuses `staff.patients.NewPatientSerializer`).

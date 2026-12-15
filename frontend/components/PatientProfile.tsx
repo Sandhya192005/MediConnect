@@ -51,6 +51,7 @@ export default function PatientProfilePage() {
           <ProfileView details={details} flash={flash} onEdit={() => { setFlash(""); setMode("edit"); }} />
         ) : (
           <EditPatientProfile
+            details={details}
             onCancel={() => backToView()}
             onDone={async (d) => {
               setDetails(d);
@@ -129,6 +130,7 @@ function ProfileView({ details: d, flash, onEdit }: { details: PatientDetails | 
       <Section title="Personal information">
         <Row k="Full name" v={`${user.first_name} ${user.last_name}`.trim()} />
         <Row k="Phone" v={user.phone} />
+        {d && <Row k="Address" v={d.address} />}
         {d && (
           <>
             {/* Given once when the account is made; it never changes (owner request 2026-11-21). */}
@@ -210,10 +212,11 @@ export function Row({ k, v, warn = false }: { k: string; v: string; warn?: boole
 
 // ---------------------------------------------------------------- edit
 
-/** Name and phone, kept in this hook's state and saved just before the health details (one Save button). */
-function usePersonalFields() {
+/** Name, phone and address, kept in this hook's state and saved just before the health details (one Save button). */
+function usePersonalFields(details: PatientDetails | null) {
   const { user } = useAuth();
   const [p, setP] = useState({ first_name: user?.first_name ?? "", last_name: user?.last_name ?? "", phone: user?.phone ?? "" });
+  const [address, setAddress] = useState(details?.address ?? "");
   const fields = (
     <fieldset>
       <legend className="mb-2 text-sm font-[650] text-[#00295c]">Personal information</legend>
@@ -221,6 +224,11 @@ function usePersonalFields() {
         <label className={label}>First name<input className="input mt-1" required maxLength={150} value={p.first_name} onChange={(e) => setP((x) => ({ ...x, first_name: e.target.value }))} /></label>
         <label className={label}>Last name<input className="input mt-1" maxLength={150} value={p.last_name} onChange={(e) => setP((x) => ({ ...x, last_name: e.target.value }))} /></label>
         <label className={label}>Phone<input className="input mt-1" type="tel" maxLength={20} value={p.phone} onChange={(e) => setP((x) => ({ ...x, phone: e.target.value }))} /></label>
+        <label className={`${label} sm:col-span-3`}>
+          Address <span className="font-normal text-slate-400">(optional)</span>
+          <input className="input mt-1" maxLength={300} placeholder="House no., street, area, city" value={address} onChange={(e) => setAddress(e.target.value)} />
+          <span className="mt-1 block text-xs font-normal text-slate-500">Labs and pharmacies you visit see it, so you don&apos;t have to repeat it.</span>
+        </label>
       </div>
       {user?.patient_id && (
         <label className={`${label} mt-3 block sm:w-1/3`}>
@@ -231,12 +239,16 @@ function usePersonalFields() {
       )}
     </fieldset>
   );
-  const save = () => api("/api/auth/me/", { method: "PATCH", body: JSON.stringify(p) }).then(() => undefined);
+  const save = async () => {
+    await api("/api/auth/me/", { method: "PATCH", body: JSON.stringify(p) });
+    // Only once the saved address was loaded into the box: an empty box must never wipe it by accident.
+    if (details) await api("/api/auth/me/patient/", { method: "PATCH", body: JSON.stringify({ address }) });
+  };
   return { fields, save };
 }
 
-/** Name and phone plus health details, in one form with one Save. */
-function EditPatientProfile({ onDone, onCancel }: { onDone: (d: PatientDetails) => void; onCancel: () => void }) {
-  const personal = usePersonalFields();
+/** Name, phone and address plus health details, in one form with one Save. */
+function EditPatientProfile({ details, onDone, onCancel }: { details: PatientDetails | null; onDone: (d: PatientDetails) => void; onCancel: () => void }) {
+  const personal = usePersonalFields(details);
   return <HealthDetailsForm personal={personal.fields} beforeSave={personal.save} onDone={onDone} onCancel={onCancel} />;
 }

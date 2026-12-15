@@ -129,6 +129,8 @@ class PatientProfile(models.Model):
     emergency_contact_name = models.CharField(max_length=120, blank=True)
     emergency_contact_relation = models.CharField(max_length=60, blank=True)
     emergency_contact_phone = models.CharField(max_length=20, blank=True)
+    # The patient's home address (owner request 2026-12-15): labs and pharmacies fill it in from the patient ID.
+    address = models.CharField(max_length=300, blank=True)
     health_updated_at = models.DateTimeField(null=True, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)

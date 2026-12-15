@@ -296,3 +296,20 @@ def test_a_patient_id_fills_in_phone_and_the_last_address(world):
     w["c"].post("/api/pharmacy/sales/", {"items": [{"medicine": w["azi"].id, "quantity": 1}], "method": "cash",
                                          "patient_id": w["pid"], "rx_note": "Seen", "customer_address": "7, Lake Road"}, format="json")
     assert w["c"].get(url).json()["patient"]["address"] == "7, Lake Road"
+
+
+@pytest.mark.django_db
+def test_the_address_on_the_patients_profile_fills_in_at_the_counter(world):
+    """Owner request 2026-12-15: patients have an address on My Profile; the pharmacy's own last address wins."""
+    from rest_framework.test import APIClient
+
+    w = world
+    me = APIClient()
+    me.force_authenticate(w["patient"])
+    r = me.patch("/api/auth/me/patient/", {"address": "  9,  Anna Nagar,  Chennai "}, format="json")
+    assert r.status_code == 200 and r.json()["address"] == "9, Anna Nagar, Chennai"
+    url = f"/api/pharmacy/patients/{w['pid']}/prescriptions/"
+    assert w["c"].get(url).json()["patient"]["address"] == "9, Anna Nagar, Chennai"
+    w["c"].post("/api/pharmacy/sales/", {"items": [{"medicine": w["azi"].id, "quantity": 1}], "method": "cash",
+                                         "patient_id": w["pid"], "rx_note": "Seen", "customer_address": "7, Lake Road"}, format="json")
+    assert w["c"].get(url).json()["patient"]["address"] == "7, Lake Road"
