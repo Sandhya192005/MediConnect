@@ -53,24 +53,22 @@ export function LabPatientsPage() {
 
   return (
     <RoleGuard role="lab">
-      {/* Same order as the pharmacy's Customers page (owner request 2026-12-15): Patient without ID at the top right,
-          its form first, then Find patient. */}
       <PageHeader icon="users" title="Patients"
-                  subtitle="Every patient your lab has worked for: their tests, reports and bills in one place.">
-        <button onClick={() => setCreating(!creating)} aria-expanded={creating} className="btn-solid rounded-xl px-4 py-2.5">
-          <Icon name="user" className="h-4 w-4" /> {creating ? "Close the form" : "Patient without ID"}
-        </button>
-      </PageHeader>
+                  subtitle="Every patient your lab has worked for: their tests, reports and bills in one place. A walk-in patient: enter their ID below, or use Patient without ID." />
       <div className="mt-6 space-y-6">
-        {creating && <NewLabPatient onClose={() => setCreating(false)} />}
         <form onSubmit={(e) => { e.preventDefault(); if (pid.trim()) router.push(`/lab/patients/${pid.trim().toUpperCase()}`); }}
-              aria-label="Find a patient" className="dash-card flex flex-col gap-3 p-5 sm:flex-row sm:items-end">
+              aria-label="Add a patient" className="dash-card flex flex-col gap-3 p-5 sm:flex-row sm:items-end">
           <label className="block flex-1 text-sm font-medium text-slate-700">
-            Patient ID <span className="font-normal text-slate-400">(to see their reports and add a report and bill)</span>
-            <input className="input mt-1 font-mono uppercase" required maxLength={20} placeholder="e.g. P123456" value={pid} onChange={(e) => setPid(e.target.value)} />
+            Add a patient: Patient ID <span className="font-normal text-slate-400">(they find it on My Medical Records)</span>
+            <input className="input mt-1 font-mono uppercase" required maxLength={20} placeholder="e.g. P123456"
+                   value={pid} onChange={(e) => setPid(e.target.value)} />
           </label>
-          <button className="btn-outline rounded-xl px-5 py-2.5"><Icon name="search" className="h-4 w-4" /> Find patient</button>
+          <button className="btn-solid rounded-xl px-5 py-2.5"><Icon name="search" className="h-4 w-4" /> Find patient</button>
+          <button type="button" onClick={() => setCreating(!creating)} aria-expanded={creating} className="btn-outline rounded-xl px-5 py-2.5">
+            <Icon name="user" className="h-4 w-4" /> Patient without ID
+          </button>
         </form>
+        {creating && <NewLabPatient onClose={() => setCreating(false)} />}
         {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
 
         <div role="tablist" aria-label="Customers" className="flex flex-wrap gap-2">
@@ -87,7 +85,7 @@ export function LabPatientsPage() {
                  value={q} onChange={(e) => setQ(e.target.value)} />
           {data === null ? <SkeletonRows rows={4} /> : data.patients.length === 0 ? (
             <EmptyState icon="users" title={q ? "No patients match" : "No patients here yet"}
-                        text='Use "Patient without ID", or find a patient by ID. Patients who book a test online appear here too.' />
+                        text="Enter a walk-in patient's ID above, or patients appear when they book a test online." />
           ) : (
             <ul className="divide-y divide-slate-100">
               {data.patients.map((p) => (

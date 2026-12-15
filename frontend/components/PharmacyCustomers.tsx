@@ -50,23 +50,23 @@ export function PharmacyCustomersPage() {
 
   return (
     <RoleGuard role="pharmacy">
+      {/* Same layout as the lab's Patients page (owner request 2026-12-15): Patient without ID next to Find patient.
+          Here it is a quick sale with name, phone and address, no account. */}
       <PageHeader icon="users" title="Customers"
-                  subtitle="Everyone you sell to: their phone, address, medicines and bills in one place. Stock comes off the batch that expires first.">
-        {/* "Patient without ID" (owner request 2026-12-15): a quick sale with name, phone and address, no account. */}
-        <button onClick={() => setSelling(!selling)} aria-expanded={selling} className="btn-solid rounded-xl px-4 py-2.5">
-          <Icon name="user" className="h-4 w-4" /> {selling ? "Close the counter" : "Patient without ID"}
-        </button>
-      </PageHeader>
+                  subtitle="Everyone you sell to: their phone, address, medicines and bills in one place. Stock comes off the batch that expires first." />
       <div className="mt-6 space-y-6">
-        {selling && <Counter onSold={load} />}
         <form onSubmit={(e) => { e.preventDefault(); if (pid.trim()) router.push(`/pharmacy/customers/${pid.trim().toUpperCase()}`); }}
               aria-label="Find a patient" className="dash-card flex flex-col gap-3 p-5 sm:flex-row sm:items-end">
           <label className="block flex-1 text-sm font-medium text-slate-700">
             Patient ID <span className="font-normal text-slate-400">(to see their prescriptions and sell on one)</span>
             <input className="input mt-1 font-mono uppercase" required maxLength={20} placeholder="e.g. P123456" value={pid} onChange={(e) => setPid(e.target.value)} />
           </label>
-          <button className="btn-outline rounded-xl px-5 py-2.5"><Icon name="search" className="h-4 w-4" /> Find patient</button>
+          <button className="btn-solid rounded-xl px-5 py-2.5"><Icon name="search" className="h-4 w-4" /> Find patient</button>
+          <button type="button" onClick={() => setSelling(!selling)} aria-expanded={selling} className="btn-outline rounded-xl px-5 py-2.5">
+            <Icon name="user" className="h-4 w-4" /> Patient without ID
+          </button>
         </form>
+        {selling && <Counter onSold={load} />}
         {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
 
         <div role="tablist" aria-label="Customers" className="flex flex-wrap gap-2">
