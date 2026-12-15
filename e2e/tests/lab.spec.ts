@@ -169,3 +169,43 @@ test("a patient books a lab test and sees the flagged result and trend", async (
     if (r.uploaded_by_provider_name === lab.name) await request.delete(`${API}/api/records/${r.id}/`, { headers: T });
   }
 });
+
+/** "Patient without ID" (owner request 2026-12-15): the lab creates the patient's account, then adds the report and bill. */
+test("a lab adds a patient without an ID, with phone and address", async ({ page, request }) => {
+  test.setTimeout(120_000);
+  const stamp = Date.now();
+  const lab = { email: `e2e.lab.${stamp}@mediconnect.dev`, name: `E2E NoID Lab ${stamp}`, password: "Lab-E2e-4821!" };
+  expect((await request.post(`${API}/api/auth/register-provider/`, {
+    data: { kind: "lab", email: lab.email, password: lab.password, name: lab.name, city: "Chennai", phone: "044 2000" },
+  })).status()).toBe(201);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await login(page, lab.email, lab.password, "Lab");
+  await page.getByRole("link", { name: "Patients", exact: true }).click();
+  await page.getByRole("button", { name: "Patient without ID" }).click();
+  const form = page.getByRole("form", { name: "Patient without ID" });
+  await form.getByLabel("First name").fill("Selvi");
+  await form.getByLabel("Last name").fill(`E2E ${stamp}`);
+  await form.getByLabel("Phone").fill("98400 11111");
+  await form.getByLabel(/^Address/).fill("4, Gandhi Street, Chennai");
+  await form.getByLabel(/^Email/).fill(`e2e.new.${stamp}@mediconnect.dev`); // so e2e_cleanup removes the account
+  await form.getByRole("button", { name: "Create patient ID" }).click();
+
+  // The new ID shows, and Add report and bill is open with the phone and address filled in.
+  await expect(page.getByRole("status").first()).toContainText("created");
+  await expect(page.getByRole("region", { name: "Patient" })).toContainText("98400 11111");
+  const walkIn = page.getByRole("form", { name: "Walk-in patient report" });
+  await expect(walkIn.getByLabel(/^Phone/)).toHaveValue("98400 11111");
+  await expect(walkIn.getByLabel(/^Address/)).toHaveValue("4, Gandhi Street, Chennai");
+  await walkIn.getByLabel("Test 1", { exact: true }).fill("Ultrasound - hand");
+  await walkIn.getByLabel("Test 1 price").fill("800");
+  await walkIn.getByLabel("Report file").setInputFiles({ name: "usg.pdf", mimeType: "application/pdf", buffer: PDF });
+  await walkIn.getByLabel("Payment").selectOption("upi");
+  await walkIn.getByRole("button", { name: "Save report and bill" }).click();
+  await expect(page.getByRole("region", { name: /^Bills \(1\)/ })).toContainText("Ultrasound - hand");
+
+  // On the list with phone and address.
+  await page.getByRole("link", { name: "← Patients" }).click();
+  const row = page.getByRole("listitem").filter({ hasText: `Selvi E2E ${stamp}` });
+  await expect(row).toContainText("98400 11111 · 4, Gandhi Street, Chennai");
+  await expect(row).toContainText("Paid ₹800");
+});

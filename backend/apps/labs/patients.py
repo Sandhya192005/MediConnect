@@ -2,26 +2,60 @@
 The lab's Patients page (owner request 2026-12-15), like a hospital's Patient Management: one row per patient the
 lab has worked for, with their tests, reports and payment; opening a patient shows the reports and bills together.
 
-  GET /api/lab/patients/?q=&source=hospital|own    rows + counts {all, hospital, own}
+  GET  /api/lab/patients/?q=&source=hospital|own    rows + counts {all, hospital, own}
+  POST /api/lab/patients/ {first_name, phone, last_name?, address?, email?, date_of_birth?, gender?}
+       "Patient without ID" (2026-12-15): a MediConnect patient account without a password, like a hospital's
+       New patient; the lab gets the new patient ID and continues with Add report and bill.
 
-A patient is in the list once the lab has an order or a bill for them, or has uploaded a report for them.
+A patient is in the list once the lab has an order or a bill for them, has uploaded a report for them, or has
+added them (LabPatient: the phone and address the lab's counter collected, 2026-12-15).
 "Customers from Hospital" = at least one of their tests came through a hospital (a doctor there recommended it,
 or the walk-in's prescription named a connected hospital); everyone else is the lab's own customer.
-Only what the lab already sees elsewhere: name, patient ID, age, gender (never health details or contact data).
+Name, patient ID, age and gender, plus the phone and address the lab collected (owner decision 2026-12-15; else a
+home visit's, else the account's phone). Never health details.
 """
 
 from decimal import Decimal
 
+import uuid
+
+from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models import Prefetch
+from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.models import NO_EMAIL_DOMAIN, PatientProfile
 from apps.accounts.permissions import IsLab
-from apps.records.models import MedicalRecord
+from apps.records.models import MedicalRecord, RecordAccess
+from apps.records.services import log_access
+from apps.staff.patients import NewPatientSerializer
 
-from .models import LabBill, LabOrder, LabRecommendation
+from .models import HomeCollection, LabBill, LabOrder, LabPatient, LabRecommendation
+
+User = get_user_model()
 
 MAX_ROWS = 300
+
+
+def remember(lab, patient, *, phone="", address="", by=None) -> None:
+    """Keep the phone and address the counter typed (blank answers don't wipe what's there)."""
+    phone, address = " ".join(str(phone or "").split())[:20], " ".join(str(address or "").split())[:300]
+    row, created = LabPatient.objects.get_or_create(lab=lab, patient=patient, defaults={
+        "phone": phone, "address": address, "added_by": by})
+    if not created and ((phone and phone != row.phone) or (address and address != row.address)):
+        row.phone, row.address = phone or row.phone, address or row.address
+        row.save(update_fields=["phone", "address", "updated_at"])
+
+
+def contact(lab, patient) -> dict:
+    """The phone and address the lab has for a patient: its own, else a home visit's, else the account's phone."""
+    row = LabPatient.objects.filter(lab=lab, patient=patient).first()
+    visit = (HomeCollection.objects.filter(order__lab=lab, order__patient=patient).order_by("-slot_start").first())
+    return {"phone": (row and row.phone) or (visit and visit.phone) or patient.phone or "",
+            "address": (row and row.address) or (visit and visit.address) or "",
+            "added_by_lab": bool(row and row.created_account)}
 
 
 def lab_patients(lab) -> list[dict]:
@@ -37,6 +71,8 @@ def lab_patients(lab) -> list[dict]:
                 "tests": 0, "last_tests": [], "reports": 0, "hospitals": set(), "kinds": set(), "last_visit": None,
                 "pending_amount": Decimal("0"), "paid_amount": Decimal("0"), "bills": 0, "in_progress": 0,
                 "last_bill": None,  # the newest bill, for "Open bill" (2026-12-15)
+                "phone": "", "address": "", "added_by_lab": False, "account_phone": user.phone or "",
+                "visit_phone": "", "visit_address": "",
             }
         return rows[user.pk]
 
@@ -66,6 +102,16 @@ def lab_patients(lab) -> list[dict]:
         r["reports"] += 1
         seen(r, rec.created_at)
 
+    for lp in LabPatient.objects.filter(lab=lab).select_related("patient__patient_profile"):
+        r = row(lp.patient)
+        r["phone"], r["address"], r["added_by_lab"] = lp.phone, lp.address, lp.created_account
+        seen(r, lp.created_at)
+
+    for v in HomeCollection.objects.filter(order__lab=lab).select_related("order").order_by("slot_start"):
+        r = rows.get(v.order.patient_id)
+        if r is not None:  # the newest visit wins, unless the counter typed something
+            r["visit_phone"], r["visit_address"] = v.phone, v.address
+
     for b in LabBill.objects.filter(lab=lab).exclude(status=LabBill.Status.CANCELLED).select_related("patient__patient_profile"):
         r = row(b.patient)
         r["bills"] += 1
@@ -77,9 +123,12 @@ def lab_patients(lab) -> list[dict]:
     for r in rows.values():
         hospitals = sorted(r.pop("hospitals"))
         kinds = r.pop("kinds")
+        account_phone, visit_phone, visit_address = r.pop("account_phone"), r.pop("visit_phone"), r.pop("visit_address")
+        r["phone"] = r["phone"] or visit_phone or account_phone
+        r["address"] = r["address"] or visit_address
         out.append({
             **r, "hospitals": hospitals, "source": "hospital" if hospitals else "own",
-            "visit": " & ".join(sorted(kinds)) if kinds else "Report only",
+            "visit": " & ".join(sorted(kinds)) if kinds else ("Added by you" if r["added_by_lab"] else "Report only"),
             "payment": "pending" if r["pending_amount"] else "completed" if r["bills"] else None,
         })
     out.sort(key=lambda x: x["last_visit"].isoformat() if x["last_visit"] else "", reverse=True)
@@ -96,6 +145,33 @@ class LabPatientsView(APIView):
         if (source := request.query_params.get("source")) in ("hospital", "own"):
             rows = [r for r in rows if r["source"] == source]
         if q := request.query_params.get("q", "").strip().lower():
+            digits = "".join(c for c in q if c.isdigit())
             rows = [r for r in rows if q in r["name"].lower() or q == (r["patient_id"] or "").lower()
-                    or any(q in h.lower() for h in r["hospitals"])]
+                    or any(q in h.lower() for h in r["hospitals"]) or q in r["address"].lower()
+                    or (len(digits) >= 4 and digits in "".join(c for c in r["phone"] if c.isdigit()))]
         return Response({"counts": counts, "patients": rows[:MAX_ROWS]})
+
+    def post(self, request):
+        """Patient without ID: create the account (no password) and put them on this lab's list."""
+        s = NewLabPatientSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        with transaction.atomic():
+            email = d["email"] or f"patient-{uuid.uuid4().hex[:16]}@{NO_EMAIL_DOMAIN}"
+            user = User.objects.create_user(email, None, role="patient", first_name=d["first_name"],
+                                            last_name=" ".join(d["last_name"].split()), phone=d["phone"])  # no password
+            profile = PatientProfile.for_user(user)
+            profile.date_of_birth, profile.gender = d["date_of_birth"], d["gender"]
+            profile.save(update_fields=["date_of_birth", "gender"])
+            LabPatient.objects.create(lab=request.provider, patient=user, phone=d["phone"], address=d["address"],
+                                      created_account=True, added_by=request.user)
+        log_access(viewer=request.user, patient=user, hospital=None, action=RecordAccess.Action.VIEW_LIST,
+                   place=request.provider.name)
+        return Response({"patient_id": profile.patient_id}, status=status.HTTP_201_CREATED)
+
+
+class NewLabPatientSerializer(NewPatientSerializer):
+    address = serializers.CharField(max_length=300, required=False, allow_blank=True, default="")
+
+    def validate_address(self, v):
+        return " ".join(v.split())

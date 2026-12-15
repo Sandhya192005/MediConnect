@@ -26,11 +26,15 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         if not settings.DEBUG:
             raise CommandError("e2e_cleanup only runs with DEBUG=1.")
+        from apps.labs.models import LabPatient
+
         with transaction.atomic():
             users = User.objects.filter(
                 Q(email__startswith="e2e.", email__endswith="@mediconnect.dev")
                 # patients an E2E hospital created in Patient Management (they may have no email)
                 | Q(hospital_links__created_account=True, hospital_links__hospital__name__startswith="E2E ")
+                # patients an E2E lab created with "Patient without ID" (2026-12-15)
+                | Q(pk__in=LabPatient.objects.filter(created_account=True, lab__name__startswith="E2E ").values("patient"))
             ).distinct()
             n_users = users.count()
             # Test labs and pharmacies (2026-11-30): named "E2E …" or run by an e2e account. Found before the

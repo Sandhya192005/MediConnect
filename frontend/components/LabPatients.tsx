@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
-import { fmtDate, fmtMoney, type LabPatient } from "@/lib/types";
+import { fmtDate, fmtMoney, isoDate, type LabPatient } from "@/lib/types";
 import { EmptyState, IconTile, Panel, SkeletonRows } from "./DashboardShell";
 import Icon from "./Icons";
 import { BillsTable, type LabBill } from "./LabBills";
@@ -22,7 +22,7 @@ import WalkInReportForm from "./WalkInReportForm";
 type LabPatientRow = {
   patient_id: string | null; name: string; age: number | null; gender: string;
   tests: number; in_progress: number; last_tests: string[]; reports: number; bills: number;
-  source: "hospital" | "own"; hospitals: string[]; visit: string; last_visit: string | null;
+  source: "hospital" | "own"; hospitals: string[]; visit: string; last_visit: string | null; phone: string; address: string;
   payment: "pending" | "completed" | null; pending_amount: number; paid_amount: number;
   last_bill: { id: number; number: string; issued_on: string } | null;
 };
@@ -40,6 +40,7 @@ export function LabPatientsPage() {
   const [q, setQ] = useState("");
   const [data, setData] = useState<{ counts: Counts; patients: LabPatientRow[] } | null>(null);
   const [pid, setPid] = useState("");
+  const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -53,7 +54,7 @@ export function LabPatientsPage() {
   return (
     <RoleGuard role="lab">
       <PageHeader icon="users" title="Patients"
-                  subtitle="Every patient your lab has worked for: their tests, reports and bills in one place. A walk-in patient: enter their ID below." />
+                  subtitle="Every patient your lab has worked for: their tests, reports and bills in one place. A walk-in patient: enter their ID below, or use Patient without ID." />
       <div className="mt-6 space-y-6">
         <form onSubmit={(e) => { e.preventDefault(); if (pid.trim()) router.push(`/lab/patients/${pid.trim().toUpperCase()}`); }}
               aria-label="Add a patient" className="dash-card flex flex-col gap-3 p-5 sm:flex-row sm:items-end">
@@ -63,7 +64,11 @@ export function LabPatientsPage() {
                    value={pid} onChange={(e) => setPid(e.target.value)} />
           </label>
           <button className="btn-solid rounded-xl px-5 py-2.5"><Icon name="search" className="h-4 w-4" /> Find patient</button>
+          <button type="button" onClick={() => setCreating(!creating)} aria-expanded={creating} className="btn-outline rounded-xl px-5 py-2.5">
+            <Icon name="user" className="h-4 w-4" /> Patient without ID
+          </button>
         </form>
+        {creating && <NewLabPatient onClose={() => setCreating(false)} />}
         {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
 
         <div role="tablist" aria-label="Customers" className="flex flex-wrap gap-2">
@@ -94,6 +99,7 @@ export function LabPatientsPage() {
                       <p className="truncate text-xs text-slate-500">
                         {[p.age !== null ? `${p.age} years` : "", p.gender, p.last_visit ? `last visit ${fmtDate(p.last_visit)}` : ""].filter(Boolean).join(" · ")}
                       </p>
+                      {(p.phone || p.address) && <p className="text-xs text-slate-500">{[p.phone, p.address].filter(Boolean).join(" · ")}</p>}
                     </div>
                   </div>
                   <dl className="grid grid-cols-2 gap-4 text-xs sm:grid-cols-4 md:w-[38rem]">
@@ -133,12 +139,73 @@ export function LabPatientsPage() {
   );
 }
 
+/**
+ * Patient without ID (owner request 2026-12-15), like a hospital's New patient: MediConnect creates the patient's
+ * account without a password and gives a patient ID; the lab goes straight on to Add report and bill.
+ */
+function NewLabPatient({ onClose }: { onClose: () => void }) {
+  const router = useRouter();
+  const [f, setF] = useState({ first_name: "", last_name: "", phone: "", address: "", email: "", date_of_birth: "", gender: "" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
+  const label = "block text-sm font-medium text-slate-700";
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const r = await api<{ patient_id: string }>("/api/lab/patients/", { method: "POST", body: JSON.stringify({ ...f, date_of_birth: f.date_of_birth || null }) });
+      router.push(`/lab/patients/${r.patient_id}?new=1`);
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} aria-label="Patient without ID" className="dash-card space-y-4 p-5">
+      <div>
+        <p className="text-base font-[650] text-[#00295c]">Patient without ID</p>
+        <p className="mt-1 text-sm text-slate-500">
+          MediConnect gives the patient a patient ID (no password needed). Tell them the ID: they can use it at any hospital, lab or pharmacy.
+          With an email, they can later sign in with &quot;Forgot password?&quot;.
+        </p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className={label}>First name<input className="input mt-1" required maxLength={150} value={f.first_name} onChange={set("first_name")} /></label>
+        <label className={label}>Last name<input className="input mt-1" maxLength={150} value={f.last_name} onChange={set("last_name")} /></label>
+        <label className={label}>Phone<input className="input mt-1" required type="tel" maxLength={20} value={f.phone} onChange={set("phone")} /></label>
+        <label className={`${label} sm:col-span-3`}>Address <span className="font-normal text-slate-400">(optional)</span><input className="input mt-1" maxLength={300} value={f.address} onChange={set("address")} /></label>
+        <label className={label}>Email <span className="font-normal text-slate-400">(optional)</span><input className="input mt-1" type="email" value={f.email} onChange={set("email")} /></label>
+        <label className={label}>Date of birth <span className="font-normal text-slate-400">(optional)</span><input className="input mt-1" type="date" max={isoDate(new Date())} value={f.date_of_birth} onChange={set("date_of_birth")} /></label>
+        <label className={label}>
+          Gender <span className="font-normal text-slate-400">(optional)</span>
+          <select className="input mt-1" value={f.gender} onChange={set("gender")}>
+            <option value="">Prefer not to say</option>
+            <option value="female">Female</option>
+            <option value="male">Male</option>
+            <option value="other">Other</option>
+          </select>
+        </label>
+      </div>
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      <div className="flex flex-wrap gap-3">
+        <button className="btn-solid rounded-xl px-5 py-2.5" disabled={busy}>{busy ? "Creating…" : "Create patient ID"}</button>
+        <button type="button" onClick={onClose} className="btn-ghost px-4 py-2.5">Cancel</button>
+      </div>
+    </form>
+  );
+}
+
 /** One patient: details, "Add report and bill" (walk-in), the lab's reports and the bills. */
 export function LabPatientPage({ patientId }: { patientId: string }) {
+  const justCreated = useSearchParams().get("new") === "1";
   const [patient, setPatient] = useState<LabPatient | null>(null);
   const [bills, setBills] = useState<LabBill[] | null>(null);
   const [open, setOpen] = useState<number | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(justCreated);
   const [done, setDone] = useState("");
   const [error, setError] = useState("");
   const pid = patientId.toUpperCase();
@@ -167,6 +234,9 @@ export function LabPatientPage({ patientId }: { patientId: string }) {
                 {patient.patient.age !== null && ` · ${patient.patient.age} years`}
                 {patient.patient.gender && ` · ${patient.patient.gender}`}
               </p>
+              {(patient.patient.phone || patient.patient.address) && (
+                <p className="text-sm text-slate-500">{[patient.patient.phone, patient.patient.address].filter(Boolean).join(" · ")}</p>
+              )}
             </div>
             <dl className="flex gap-6 text-sm">
               <div><dt className="text-xs text-slate-400">Reports</dt><dd className="font-[650] text-[#00295c]">{patient.records.length}</dd></div>
@@ -178,11 +248,17 @@ export function LabPatientPage({ patientId }: { patientId: string }) {
               </button>
             )}
           </section>
+          {justCreated && (
+            <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+              Patient ID <span className="font-mono font-[650]">{patient.patient.patient_id}</span> created. Give it to the patient: it is also on their bill.
+              Now add their report and bill below.
+            </p>
+          )}
           <p className="-mt-3 text-xs text-slate-500">Check the name with the patient. They are told when you add a report, and your visit is in their access history.</p>
           {done && <p role="status" className="rounded-xl bg-emerald-50 px-4 py-2 text-sm text-emerald-800">{done}</p>}
           {adding && (
             <div>
-              <WalkInReportForm patientId={patient.patient.patient_id} onDone={(m) => { setDone(m); setAdding(false); load(); }} />
+              <WalkInReportForm patientId={patient.patient.patient_id} phone={patient.patient.phone} address={patient.patient.address} onDone={(m) => { setDone(m); setAdding(false); load(); }} />
               <button onClick={() => setAdding(false)} className="btn-ghost mt-2 px-4 py-2 text-sm">Close the form</button>
             </div>
           )}

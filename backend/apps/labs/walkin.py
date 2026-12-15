@@ -5,7 +5,7 @@ uploads the report by patient ID and makes the bill.
   POST /api/lab/walk-in-reports/  (multipart)
        patient_id, tests (JSON: [{"name", "price", "test"?}]), file, record_type? (lab_report | scan | xray | other),
        title?, hospital? (a connected hospital the patient's prescription names), method? ("" = not paid yet),
-       discount?, notes?
+       discount?, notes?, phone?, address? (the lab keeps them on its Patients list, 2026-12-15)
 
 Behind the scenes it is an ordinary lab order that is already finished (status "report ready"), so everything
 else keeps working with it: the report is in the patient's My Medical Records and the lab's Patient Reports, the
@@ -18,7 +18,7 @@ from decimal import Decimal
 
 from django.db import transaction
 from django.utils import timezone
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
@@ -30,6 +30,7 @@ from apps.providers.models import Provider
 from apps.providers.records import LAB_RECORD_TYPES
 from apps.records.models import MedicalRecord, RecordAccess
 from apps.records.services import log_access
+from apps.staff.patients import _clean_phone
 
 from . import billing, services
 from .billing import METHODS
@@ -80,6 +81,10 @@ def walk_in_report(lab: Provider, *, request, patient, data) -> tuple[LabOrder, 
     if money(data.get("discount") or 0, "discount") > subtotal:
         raise ValidationError({"discount": "The discount can't be more than the bill."})
     hospital = services.connected_hospital(lab, data.get("hospital"))
+    try:
+        phone = _clean_phone(str(data.get("phone") or ""))
+    except serializers.ValidationError as e:
+        raise ValidationError({"phone": e.detail})
     names = ", ".join(r["name"] for r in rows)
     title = (str(data.get("title") or "").strip() or f"{names} report")[:150]
 
@@ -103,6 +108,9 @@ def walk_in_report(lab: Provider, *, request, patient, data) -> tuple[LabOrder, 
             **({"status": LabBill.Status.COMPLETED, "method": method} if method else {}),
         })
 
+    from .patients import remember
+
+    remember(lab, patient, phone=phone, address=data.get("address", ""), by=request.user)
     services._notify([patient], "lab_report_ready", "Lab report ready",
                      f"{lab.name}: your report for {names} is ready. It's in your medical records.", "/patient/records")
     # The lab learned who the patient is from their ID: in the patient's access history, as for any lookup.

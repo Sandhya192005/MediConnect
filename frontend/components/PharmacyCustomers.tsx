@@ -52,8 +52,9 @@ export function PharmacyCustomersPage() {
     <RoleGuard role="pharmacy">
       <PageHeader icon="users" title="Customers"
                   subtitle="Everyone you sell to: their phone, address, medicines and bills in one place. Stock comes off the batch that expires first.">
-        <button onClick={() => setSelling(!selling)} className="btn-solid rounded-xl px-4 py-2.5">
-          <Icon name="pill" className="h-4 w-4" /> {selling ? "Close the counter" : "New sale"}
+        {/* "Patient without ID" (owner request 2026-12-15): a quick sale with name, phone and address, no account. */}
+        <button onClick={() => setSelling(!selling)} aria-expanded={selling} className="btn-solid rounded-xl px-4 py-2.5">
+          <Icon name="user" className="h-4 w-4" /> {selling ? "Close the counter" : "Patient without ID"}
         </button>
       </PageHeader>
       <div className="mt-6 space-y-6">
@@ -81,7 +82,7 @@ export function PharmacyCustomersPage() {
           <input className="input mb-4 rounded-xl py-2" placeholder="Search by name, phone, patient ID, medicine, address or hospital" aria-label="Search customers"
                  value={q} onChange={(e) => setQ(e.target.value)} />
           {data === null ? <SkeletonRows rows={4} /> : data.customers.length === 0 ? (
-            <EmptyState icon="users" title={q ? "No customers match" : "No customers here yet"} text='Use "New sale" to sell at the counter.' />
+            <EmptyState icon="users" title={q ? "No customers match" : "No customers here yet"} text='Use "Patient without ID" to sell at the counter, or find a patient by ID.' />
           ) : (
             <ul className="divide-y divide-slate-100">
               {data.customers.map((c) => (

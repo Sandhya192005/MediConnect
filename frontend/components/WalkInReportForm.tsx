@@ -15,7 +15,9 @@ type Line = { name: string; price: string; test?: number };
  * in one step. The report goes into the patient's My Medical Records, the test shows Completed in their Lab
  * Tests, and the bill is made at once (in Bills and the patient's My Payments).
  */
-export default function WalkInReportForm({ patientId, onDone }: { patientId: string; onDone: (message: string) => void }) {
+export default function WalkInReportForm({ patientId, phone: knownPhone = "", address: knownAddress = "", onDone }: {
+  patientId: string; phone?: string; address?: string; onDone: (message: string) => void;
+}) {
   const [catalog, setCatalog] = useState<LabTest[]>([]);
   const [hospitals, setHospitals] = useState<{ id: number; name: string }[]>([]);
   const [lines, setLines] = useState<Line[]>([{ name: "", price: "" }]);
@@ -25,6 +27,8 @@ export default function WalkInReportForm({ patientId, onDone }: { patientId: str
   const [method, setMethod] = useState("");
   const [discount, setDiscount] = useState("");
   const [notes, setNotes] = useState("");
+  const [phone, setPhone] = useState(knownPhone);
+  const [address, setAddress] = useState(knownAddress);
   const [file, setFile] = useState<File | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -68,10 +72,12 @@ export default function WalkInReportForm({ patientId, onDone }: { patientId: str
     if (method) form.append("method", method);
     if (discount) form.append("discount", discount);
     if (notes.trim()) form.append("notes", notes.trim());
+    form.append("phone", phone.trim());
+    form.append("address", address.trim());
     try {
       const r = await api<{ bill: { number: string } }>("/api/lab/walk-in-reports/", { method: "POST", body: form });
       setLines([{ name: "", price: "" }]);
-      setTitle(""); setHospital(""); setMethod(""); setDiscount(""); setNotes(""); setFile(null);
+      setTitle(""); setHospital(""); setMethod(""); setDiscount(""); setNotes(""); setFile(null); // phone/address stay
       if (fileInput.current) fileInput.current.value = "";
       onDone(`Report saved to the patient's records and bill ${r.bill.number} made${method ? " (paid)" : " (waiting for payment)"}.`);
     } catch (err) {
@@ -86,6 +92,17 @@ export default function WalkInReportForm({ patientId, onDone }: { patientId: str
       <div>
         <p className="text-base font-[650] text-[#00295c]">Walk-in patient: report and bill</p>
         <p className="mt-1 text-xs text-slate-500">The report goes into the patient&apos;s medical records, and the bill into Bills below and their My Payments.</p>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-[12rem_1fr]">
+        <label className="block text-sm font-medium text-slate-700">
+          Phone <span className="font-normal text-slate-400">(optional)</span>
+          <input className="input mt-1" type="tel" maxLength={20} placeholder="98400 12345" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        </label>
+        <label className="block text-sm font-medium text-slate-700">
+          Address <span className="font-normal text-slate-400">(optional)</span>
+          <input className="input mt-1" maxLength={300} value={address} onChange={(e) => setAddress(e.target.value)} />
+        </label>
       </div>
 
       <fieldset className="space-y-2">

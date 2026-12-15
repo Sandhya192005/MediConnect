@@ -22,10 +22,10 @@ test("a pharmacy sells at the counter, first expiry first, and the patient sees 
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await login(page, shop.email, shop.password, "Pharmacy");
-  // Customers (2026-12-15) replaces Sales & Bills: New sale opens the counter.
+  // Customers (2026-12-15) replaces Sales & Bills: "Patient without ID" opens the counter (a quick sale, no account).
   await page.getByRole("link", { name: "Customers", exact: true }).click();
   await expect(page.getByRole("link", { name: "Sales & Bills" })).toHaveCount(0);
-  await page.getByRole("button", { name: "New sale" }).click();
+  await page.getByRole("button", { name: "Patient without ID" }).click();
   const counter = page.getByRole("region", { name: "Counter" });
 
   // Sell 8 Dolo to the E2E patient by UPI.

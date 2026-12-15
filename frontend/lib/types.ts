@@ -743,7 +743,8 @@ export type ProviderOverview = {
 
 /** What a lab sees about a patient: enough to know it's the right person, never health details. */
 export type LabPatient = {
-  patient: { patient_id: string; name: string; age: number | null; gender: string };
+  // phone/address: what the lab's counter collected (2026-12-15); added_by_lab: the lab created the account.
+  patient: { patient_id: string; name: string; age: number | null; gender: string; phone?: string; address?: string; added_by_lab?: boolean };
   records: MedicalRecord[];
 };
 

@@ -33,7 +33,7 @@ test("a lab bills an order, the patient sees the bill, the dashboard counts it",
   const patientRow = page.getByRole("listitem").filter({ hasText: e2e().patient.patient_id });
   await expect(patientRow).toContainText("Pending ₹600");
   // The patient's page has the bill: a home-collection line and a discount, then paid by UPI.
-  await patientRow.getByRole("link", { name: /^Open / }).click();
+  await patientRow.getByRole("link", { name: /^Open (?!bill)/ }).click();
   const bill = page.getByRole("row", { name: /Bill [A-Z]/ }).first();
   await expect(bill).toContainText("Own customer");
   await bill.getByRole("button", { name: "Edit / mark paid" }).click();

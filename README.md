@@ -180,6 +180,17 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase D — Profit share (below)
 - [x] Phase E — Chatbot, README, full runs (below)
 
+#### Patient without ID; the lab collects phone and address (2026-12-15)
+
+- **Lab → Patients → Patient without ID** (owner request): like a hospital's New patient, the lab types first name, phone (required), last name, address, email, date of birth and gender. MediConnect creates a patient account **without a password** (placeholder email when none is given) and a patient ID. The lab lands on the patient's page, which shows "Patient ID P… created. Give it to the patient" and has **Add report and bill** open. `POST /api/lab/patients/` (`labs/patients.py`, reuses `staff.patients.NewPatientSerializer`).
+- **Phone and address at the lab** (owner decision; replaces "the lab sees name, ID, age and gender only"):
+  - "Add report and bill" has Phone and Address, filled in with what the lab already has.
+  - The new table `lab_patient` (`labs.LabPatient`, migration `labs.0008`) keeps the lab's own copy. A blank answer never wipes it, and the patient's account is not changed.
+  - The Patients list and the patient page show them, falling back to a home visit's phone and address, then the account phone. Search also matches phone and address.
+  - Health details stay hidden.
+- **Pharmacy → Customers → Patient without ID** (the button was "New sale"): a quick sale with name, phone and address and **no account**. Such customers stay grouped by phone.
+- `e2e_cleanup` also removes accounts an "E2E …" lab created. Tests: `labs/test_walkin.py::test_patient_without_id_gets_an_account_and_the_lab_keeps_phone_and_address`; e2e `lab.spec.ts` (new test), `pharmacy-sales.spec.ts`. Database backup before the migration: `mediconnect-before-lab-patient-2026-12-15.dump`.
+
 #### Pharmacy Customers, like a hospital's Patient Management (2026-12-15)
 
 - Owner request: the pharmacy keeps each customer's details (phone, address, medicines, bills) together instead of separate Sales & Bills and Prescriptions pages. Menu: Dashboard · Medicines · Shelves · **Customers** · Connected Hospitals · Employees · Pharmacy Profile · Settings.

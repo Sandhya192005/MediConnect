@@ -86,7 +86,9 @@ def test_a_lab_sees_only_its_own_uploads_never_other_records_or_health_details(w
     upload(client_for(w["other_user"]), w["pid"], title="Other lab's report")
 
     data = client_for(w["lab_user"]).get(f"/api/provider/patients/{w['pid']}/").json()
-    assert data["patient"] == {"patient_id": w["pid"], "name": "Nila R", "age": None, "gender": "Female"}
+    # Name, ID, age, gender, plus only the phone/address the lab collected (2026-12-15): no health details.
+    assert data["patient"] == {"patient_id": w["pid"], "name": "Nila R", "age": None, "gender": "Female",
+                               "phone": "", "address": "", "added_by_lab": False}
     assert [x["title"] for x in data["records"]] == ["CBC"]
     assert "details" not in data and "Penicillin" not in str(data)
 

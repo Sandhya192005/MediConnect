@@ -103,10 +103,41 @@ def test_the_lab_patients_list_has_tests_reports_and_payment(world):
     assert (p["patient_id"], p["name"], p["source"], p["hospitals"]) == (w["pid"], "Nila R", "hospital", ["ABC Hospital"])
     # The world's order (waiting for its sample) and the walk-in: two tests, one report, ₹800 waiting.
     assert (p["tests"], p["in_progress"], p["reports"], p["payment"], p["pending_amount"]) == (2, 1, 1, "pending", 800)
-    assert p["last_tests"] == ["Ultrasound - hand"] and "phone" not in p
+    assert p["last_tests"] == ["Ultrasound - hand"] and (p["phone"], p["address"]) == ("", "")
     assert p["last_bill"]["number"] == LabBill.objects.get().number
     assert w["c"].get("/api/lab/patients/?source=own").json()["patients"] == []
     assert len(w["c"].get("/api/lab/patients/?q=abc").json()["patients"]) == 1
     # Another lab sees nobody.
+    _, other = make_lab("Other Labs")
+    assert client_for(other).get("/api/lab/patients/").json()["patients"] == []
+
+
+@pytest.mark.django_db
+def test_patient_without_id_gets_an_account_and_the_lab_keeps_phone_and_address(world):
+    """Owner request 2026-12-15: "Patient without ID" (like a hospital's New patient) + phone/address at the counter."""
+    from apps.accounts.models import NO_EMAIL_DOMAIN, PatientProfile
+
+    w = world
+    r = w["c"].post("/api/lab/patients/", {"first_name": "Selvi", "last_name": "K", "phone": "98400 11111",
+                                           "address": " 4,  Gandhi Street ", "gender": "female"}, format="json")
+    assert r.status_code == 201, r.json()
+    pid = r.json()["patient_id"]
+    profile = PatientProfile.objects.select_related("user").get(patient_id=pid)
+    assert profile.user.email.endswith(NO_EMAIL_DOMAIN) and not profile.user.has_usable_password()
+    row = next(p for p in w["c"].get("/api/lab/patients/").json()["patients"] if p["patient_id"] == pid)
+    assert (row["phone"], row["address"], row["visit"], row["tests"]) == ("98400 11111", "4, Gandhi Street", "Added by you", 0)
+    card = w["c"].get(f"/api/provider/patients/{pid}/").json()["patient"]
+    assert (card["name"], card["phone"], card["address"], card["added_by_lab"]) == ("Selvi K", "98400 11111", "4, Gandhi Street", True)
+    assert w["c"].post("/api/lab/patients/", {"first_name": "", "phone": "12"}, format="json").status_code == 400
+
+    # A walk-in report with a new phone/address updates the lab's copy; blank answers keep it.
+    w["pid"] = pid
+    assert walk_in(w, phone="044 2222 3333", address="New address").status_code == 201
+    assert walk_in(w).status_code == 201
+    row = next(p for p in w["c"].get("/api/lab/patients/").json()["patients"] if p["patient_id"] == pid)
+    assert (row["phone"], row["address"], row["tests"]) == ("044 2222 3333", "New address", 2)
+    assert w["c"].get("/api/lab/patients/", {"q": "2222 3333"}).json()["patients"][0]["patient_id"] == pid
+    assert walk_in(w, phone="abc").status_code == 400
+    # Another lab sees none of it.
     _, other = make_lab("Other Labs")
     assert client_for(other).get("/api/lab/patients/").json()["patients"] == []

@@ -59,10 +59,13 @@ class LabPatientView(APIView):
         log_access(viewer=request.user, patient=profile.user, hospital=None, action=RecordAccess.Action.VIEW_LIST,
                    place=lab.name)
         records = records_visible_to(request.user, profile.user).select_related("uploaded_by_provider")
-        return Response({
-            "patient": _patient_card(profile),
-            "records": [{**MedicalRecordSerializer(r).data, "can_delete": True} for r in records],
-        })
+        out = {"patient": _patient_card(profile),
+               "records": [{**MedicalRecordSerializer(r).data, "can_delete": True} for r in records]}
+        if lab.kind == lab.Kind.LAB:
+            from apps.labs.patients import contact
+
+            out["patient"].update(contact(lab, profile.user))  # what the lab collected (owner decision 2026-12-15)
+        return Response(out)
 
 
 class LabPatientRecordsView(APIView):

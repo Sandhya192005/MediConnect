@@ -345,3 +345,28 @@ class LabRecommendation(models.Model):
 
     def __str__(self):
         return f"Recommendation {self.pk}: {', '.join(self.tests)} ({self.get_status_display()})"
+
+
+class LabPatient(models.Model):
+    """
+    A patient on the lab's Patients list, with the phone and address the lab's counter collected (owner request
+    2026-12-15). Made when the lab creates a patient without an ID ("Patient without ID": a MediConnect account
+    without a password, like a hospital's New patient) or saves a walk-in's report; orders and bills put patients on
+    the list too. Only the lab's own copy: the patient's account is not changed.
+    """
+
+    lab = models.ForeignKey("providers.Provider", on_delete=models.CASCADE, related_name="lab_patients")
+    patient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    phone = models.CharField(max_length=20, blank=True)
+    address = models.CharField(max_length=300, blank=True)
+    created_account = models.BooleanField(default=False, help_text="The lab created this patient's account")
+    added_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "lab_patient"
+        constraints = [models.UniqueConstraint(fields=["lab", "patient"], name="one_lab_patient_row")]
+
+    def __str__(self):
+        return f"{self.patient} at {self.lab.name}"
