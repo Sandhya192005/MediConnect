@@ -176,8 +176,8 @@ function SalesTable({ sales, source, cancelling, reason, onCancelStart, onCancel
                   <SlipStatus s={s as unknown as PaymentSlip} />
                   {s.status === "cancelled" && s.cancel_reason && <span className="mt-1 block text-xs text-slate-500">Cancelled: {s.cancel_reason}</span>}
                   <span className="mt-2 flex items-center gap-2 whitespace-nowrap">
-                    <Link href={`/pharmacy/sales/${s.id}`} className="btn-outline px-3 py-1.5 text-xs" aria-label={`Print bill ${s.number}`}>
-                      <Icon name="file" className="h-3.5 w-3.5" /> Bill
+                    <Link href={`/pharmacy/sales/${s.id}`} className="btn-outline px-3 py-1.5 text-xs" aria-label={`Open bill ${s.number}`}>
+                      <Icon name="rupee" className="h-3.5 w-3.5" /> Open bill
                     </Link>
                     {s.status === "completed" && cancelling !== s.id && (
                       <button onClick={() => onCancelStart(s.id)} className="text-xs font-medium text-red-700 hover:underline">Cancel</button>

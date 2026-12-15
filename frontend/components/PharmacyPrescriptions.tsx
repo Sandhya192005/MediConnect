@@ -78,9 +78,15 @@ export default function PharmacyPrescriptionsPage() {
                       {r.filled.length > 0 && (
                         <ul className="mt-3 space-y-1 rounded-xl bg-slate-50 p-3 text-xs text-slate-600" aria-label="Filled here">
                           {r.filled.map((f) => (
-                            <li key={f.id}>
-                              <span className="font-[650] text-[#00295c]">Filled here {fmtDateTime(f.sold_at)}</span> · <span className="font-mono">{f.number}</span> · {f.items.join(", ")} · {fmtMoney(f.total)}
-                              {f.status === "cancelled" && " · cancelled"}
+                            <li key={f.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <span className="min-w-0 flex-1">
+                                <span className="font-[650] text-[#00295c]">Filled here {fmtDateTime(f.sold_at)}</span> · <span className="font-mono">{f.number}</span> · {f.items.join(", ")} · {fmtMoney(f.total)}
+                                {f.status === "cancelled" && " · cancelled"}
+                              </span>
+                              {/* Open bill (owner request 2026-12-15), as on Sales & Bills. */}
+                              <Link href={`/pharmacy/sales/${f.id}`} className="btn-outline bg-white px-2.5 py-1 text-xs" aria-label={`Open bill ${f.number}`}>
+                                <Icon name="rupee" className="h-3.5 w-3.5" /> Open bill
+                              </Link>
                             </li>
                           ))}
                         </ul>

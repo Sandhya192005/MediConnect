@@ -51,7 +51,12 @@ test("a pharmacy fills a patient's prescription by patient ID", async ({ page, r
   await page.getByRole("link", { name: "Prescriptions", exact: true }).click();
   await page.getByLabel("Patient ID").fill(e2e().patient.patient_id);
   await page.getByRole("button", { name: "Find prescriptions" }).click();
-  await expect(page.getByRole("listitem", { name: `Prescription ${title}` }).getByLabel("Filled here")).toContainText("Azithral 500 mg (Tablet) ×3");
+  const filled = page.getByRole("listitem", { name: `Prescription ${title}` }).getByLabel("Filled here");
+  await expect(filled).toContainText("Azithral 500 mg (Tablet) ×3");
+  // Open bill (2026-12-15): straight to the printable bill.
+  await filled.getByRole("link", { name: /^Open bill / }).click();
+  await expect(page.getByTestId("slip-total")).toBeVisible();
+  await page.goBack();
   await page.getByRole("button", { name: "Log out" }).click();
 
   // The patient sees the pharmacy's look and the bill.
