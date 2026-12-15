@@ -106,7 +106,7 @@ test("a patient books a lab test and sees the flagged result and trend", async (
   // The lab adds a test with one measured value.
   await page.setViewportSize({ width: 1280, height: 900 });
   await login(page, lab.email, lab.password, "Lab");
-  await page.getByRole("link", { name: "Lab Profile", exact: true }).click(); // "Tests & prices" (2026-12-14)
+  await page.getByLabel("Main menu").getByRole("link", { name: "Lab Profile", exact: true }).click(); // "Tests & prices" (2026-12-14)
   await expect(page.getByRole("link", { name: "Test Catalog" })).toHaveCount(0);
   await page.getByRole("button", { name: "Add test" }).click();
   const form = page.getByRole("form", { name: "Add test" });
