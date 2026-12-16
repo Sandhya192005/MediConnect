@@ -117,25 +117,29 @@ function Report({ side }: { side: Side }) {
 
           {side === "hospital" && <HospitalCustomers kind="pharmacy" linkId={data.link.id} rows={custRows(data)} />}
 
-          <Panel title={`Orders (${orders.length})`}>
-            <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-              <input className="input rounded-xl py-2" placeholder="Search patient, patient ID or medicine" aria-label="Search orders"
-                     value={q} onChange={(e) => setQ(e.target.value)} />
-              <div className="flex gap-2" role="group" aria-label="Payment status">
-                {(["all", "completed", "cancelled"] as const).map((s) => (
-                  <button key={s} onClick={() => setShow(s)} aria-pressed={show === s} className={show === s ? "chip-active" : "chip"}>
-                    {s === "all" ? "All" : s === "completed" ? "Completed" : "Cancelled"}
-                  </button>
-                ))}
+          {/* The hospital sees each customer's orders inside the customer's page (Open), not as one long list
+              here (owner request 2026-12-16). The pharmacy keeps the list: it has no customers list on this page. */}
+          {side === "provider" && (
+            <Panel title={`Orders (${orders.length})`}>
+              <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <input className="input rounded-xl py-2" placeholder="Search patient, patient ID or medicine" aria-label="Search orders"
+                       value={q} onChange={(e) => setQ(e.target.value)} />
+                <div className="flex gap-2" role="group" aria-label="Payment status">
+                  {(["all", "completed", "cancelled"] as const).map((s) => (
+                    <button key={s} onClick={() => setShow(s)} aria-pressed={show === s} className={show === s ? "chip-active" : "chip"}>
+                      {s === "all" ? "All" : s === "completed" ? "Completed" : "Cancelled"}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-            {orders.length === 0 ? (
-              <EmptyState icon="pill" title={data.orders.length ? "No orders match" : "No orders yet"}
-                          text="Orders appear here when a patient buys medicines on a prescription from this hospital." />
-            ) : (
-              <ul className="space-y-3">{orders.map((o) => <OrderRow key={o.id} o={o} side={side} />)}</ul>
-            )}
-          </Panel>
+              {orders.length === 0 ? (
+                <EmptyState icon="pill" title={data.orders.length ? "No orders match" : "No orders yet"}
+                            text="Orders appear here when a patient buys medicines on a prescription from this hospital." />
+              ) : (
+                <ul className="space-y-3">{orders.map((o) => <OrderRow key={o.id} o={o} side={side} />)}</ul>
+              )}
+            </Panel>
+          )}
         </>
       )}
     </div>

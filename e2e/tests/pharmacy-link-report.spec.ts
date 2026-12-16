@@ -62,8 +62,9 @@ test("a connected pharmacy and hospital see the hospital's prescription purchase
   await login(page, e2e().admin.email);
   await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Connect Pharmacy" }).click();
   await page.getByRole("link", { name: `View ${shop.name}` }).click();
-  await expect(page.getByRole("listitem", { name: `Order ${sale.number}` })).toContainText("Azithral 500 mg");
   await expect(page.getByText("Profit", { exact: true })).toHaveCount(0);
+  // No long Orders list here: each customer's orders are inside their page (2026-12-16).
+  await expect(page.getByRole("region", { name: /^Orders \(/ })).toHaveCount(0);
 
   // Customers from the hospital (2026-12-16), like Patient Management: phone, address, Open bill, Open; no profit.
   const customers = page.getByRole("region", { name: /^Customers from your hospital/ });
@@ -78,11 +79,11 @@ test("a connected pharmacy and hospital see the hospital's prescription purchase
   await expect(card).toContainText("98400 44444 · 6, Beach Road, Chennai");
   const bills = page.getByRole("region", { name: /^Bills \(/ });
   await expect(bills.getByRole("row", { name: `Bill ${sale.number}` })).toContainText("Azithral 500 mg (Tablet) × 2");
+  await expect(page.getByRole("listitem", { name: `Order ${sale.number}` }).getByText(rxTitle)).toBeVisible(); // its prescription
   await expect(page.getByText("Profit", { exact: true })).toHaveCount(0);
   await bills.getByRole("link", { name: "Open bill" }).first().click();
   await expect(page.getByTestId("slip-total")).toContainText("50");
   await page.goBack();
-  await page.getByRole("link", { name: shop.name }).click();
 
   // The patient deletes the prescription: the sale stays in the report, the prescription isn't shown any more.
   const del = await request.delete(`${API}/api/records/${rx.id}/`, { headers: { Authorization: `Bearer ${await patientToken(request)}` } });
@@ -91,5 +92,6 @@ test("a connected pharmacy and hospital see the hospital's prescription purchase
   const kept = page.getByRole("listitem", { name: `Order ${sale.number}` });
   await expect(kept).toContainText("This prescription was removed from the records.");
   await expect(page.getByText(rxTitle)).toHaveCount(0);
+  await page.getByRole("link", { name: shop.name }).click();
   await expect(page.getByText("Total sales").locator("..")).toContainText("₹50");
 });
