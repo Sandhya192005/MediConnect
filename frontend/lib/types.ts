@@ -401,6 +401,7 @@ export type StaffMember = {
   qualification: string;
   phone: string;
   email: string;
+  address: string; // home address (2026-12-15); hospital pages only
   join_date: string;
   left_on: string | null;
   monthly_salary: string;

@@ -13,7 +13,7 @@ from apps.search.tests import es_available, make_doctor
 
 from .models import StaffMember
 
-PRIVATE = {"phone", "email", "monthly_salary", "salary", "join_date", "left_on"}
+PRIVATE = {"phone", "email", "monthly_salary", "salary", "join_date", "left_on", "address"}
 
 
 def staff(hospital, name, kind="doctor", **extra):

@@ -14,6 +14,7 @@ test("a nurse's page: details, edit and delete", async ({ page }) => {
   await form.getByLabel(/Specialization/).fill("ICU nursing");
   await form.getByLabel(/Qualification/).fill("B.Sc Nursing");
   await form.getByLabel("Phone").fill("98400 22222");
+  await form.getByLabel(/^Address/).fill("12, Gandhi Road, Chennai"); // 2026-12-15
   await form.getByLabel("Monthly salary (₹)").fill("35000");
   await form.getByRole("button", { name: "Add nurse" }).click();
 
@@ -34,6 +35,7 @@ test("a nurse's page: details, edit and delete", async ({ page }) => {
   await expect(work).toContainText(/Qualification\s*B\.Sc Nursing/);
   const pay = page.getByRole("region", { name: "Contact and salary" });
   await expect(pay).toContainText(/Contact number\s*98400 22222/);
+  await expect(pay).toContainText(/Address\s*12, Gandhi Road, Chennai/);
   await expect(pay).toContainText("₹35,000 / month");
   await expect(pay).toContainText(/Yearly salary\s*₹4,20,000/);
   await expect(page.getByRole("region", { name: "Staff member" })).toContainText("Working here");

@@ -23,7 +23,7 @@ class StaffMemberSerializer(serializers.ModelSerializer):
         model = StaffMember
         fields = [
             "id", "kind", "kind_label", "full_name", "doctor", "doctor_email", "department", "department_name", "designation",
-            "specialization", "qualification", "phone", "email", "join_date", "left_on", "monthly_salary", "is_active",
+            "specialization", "qualification", "phone", "email", "address", "join_date", "left_on", "monthly_salary", "is_active",
             "doctor_profile", "created_at",
         ]
         read_only_fields = ["created_at"]
@@ -35,6 +35,9 @@ class StaffMemberSerializer(serializers.ModelSerializer):
         return {"id": d.id, "specialization": d.specialization, "qualification": d.qualification,
                 "experience_years": d.experience_years, "fee": d.fee, "slot_minutes": d.slot_minutes,
                 "is_bookable": d.is_bookable}
+
+    def validate_address(self, value):
+        return " ".join(value.split())
 
     def validate_monthly_salary(self, value):
         if value < 0:

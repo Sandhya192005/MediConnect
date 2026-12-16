@@ -154,6 +154,7 @@ export function StaffForm({ kind, member, onClose, onSaved }: { kind: StaffPage;
     qualification: member?.qualification ?? "",
     phone: member?.phone ?? "",
     email: member?.email ?? "",
+    address: member?.address ?? "",
     join_date: member?.join_date ?? isoDate(new Date()),
     left_on: member?.left_on ?? "",
     monthly_salary: member ? String(Number(member.monthly_salary)) : "",
@@ -193,6 +194,7 @@ export function StaffForm({ kind, member, onClose, onSaved }: { kind: StaffPage;
       qualification: f.qualification,
       phone: f.phone,
       email: f.email,
+      address: f.address,
       join_date: f.join_date,
       left_on: f.left_on || null,
       monthly_salary: f.monthly_salary,
@@ -268,6 +270,10 @@ export function StaffForm({ kind, member, onClose, onSaved }: { kind: StaffPage;
         {member && <label className={label}>Left on <span className="font-normal text-slate-400">(if they left)</span><input className="input mt-1" type="date" value={f.left_on} onChange={set("left_on")} /></label>}
         <label className={label}>Phone<input className="input mt-1" value={f.phone} onChange={set("phone")} maxLength={20} /></label>
         <label className={label}>Email<input className="input mt-1" type="email" value={f.email} onChange={set("email")} /></label>
+        <label className={`${label} sm:col-span-2 lg:col-span-3`}>
+          Address <span className="font-normal text-slate-400">(optional)</span>
+          <input className="input mt-1" maxLength={300} placeholder="House no., street, area, city" value={f.address} onChange={set("address")} />
+        </label>
         {error && <p role="alert" className="text-sm text-red-600 sm:col-span-2 lg:col-span-3">{error}</p>}
         <div className="flex gap-2 sm:col-span-2 lg:col-span-3">
           <button className="btn-solid rounded-xl px-5 py-2.5" disabled={busy}>{busy ? "Saving…" : member ? "Save changes" : `Add ${w.one}`}</button>

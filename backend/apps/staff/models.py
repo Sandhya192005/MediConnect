@@ -93,6 +93,8 @@ class StaffMember(models.Model):
     qualification = models.CharField(max_length=200, blank=True, help_text="e.g. MBBS, MD · B.Sc Nursing")
     phone = models.CharField(max_length=20, blank=True)
     email = models.EmailField(blank=True)
+    # Home address (owner request 2026-12-15). Like phone and salary: the hospital's own pages only, never patients.
+    address = models.CharField(max_length=300, blank=True)
     join_date = models.DateField()
     left_on = models.DateField(null=True, blank=True, help_text="Last day at the hospital, if they have left")
     monthly_salary = models.DecimalField(max_digits=10, decimal_places=2, help_text="In rupees")

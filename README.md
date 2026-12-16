@@ -180,6 +180,12 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase D — Profit share (below)
 - [x] Phase E — Chatbot, README, full runs (below)
 
+#### Address for doctors, nurses and other staff (2026-12-15)
+
+- **Hospital → Doctors / Nurses / Staff** (all one `StaffMember` form): an optional **Address** box next to Phone and Email. The person's page shows it under **Contact and salary**. New column `staff_member.address` (migration `staff.0008`). Database backup before it: `mediconnect-before-staff-address-2026-12-15.dump`.
+- Like phone, email and salary, it appears on the hospital's own pages only. It is never shown to patients: "Listed by the hospital" doctors keep public fields only, and `test_listed.py::test_only_safe_details_are_public` now also checks for `address`.
+- Tests: `staff/tests.py::test_doctors_nurses_and_other_staff_have_an_address`; e2e `staff-pages.spec.ts`.
+
 #### Address on the patient's profile (2026-12-15)
 
 - **My Profile → Edit profile** has an optional **Address** under Personal information, and the profile shows it. New column `patient_profile.address` (migration `accounts.0011`). Database backup before it: `mediconnect-before-patient-address-2026-12-15.dump`.

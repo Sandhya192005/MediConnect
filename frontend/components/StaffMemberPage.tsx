@@ -109,6 +109,7 @@ export default function StaffMemberPage({ page }: { page: StaffPage }) {
               <Details title="Contact and salary">
                 <Row k="Contact number" v={s.phone} />
                 <Row k="Email" v={s.email} />
+                <Row k="Address" v={s.address} />
                 <Row k="Monthly salary" v={`${fmtRupees(s.monthly_salary)} / month`} />
                 <Row k="Yearly salary" v={fmtRupees(Number(s.monthly_salary) * 12)} />
                 {page === "doctor" && <Row k="MediConnect account" v={s.doctor_email ?? "None (staff record only)"} />}

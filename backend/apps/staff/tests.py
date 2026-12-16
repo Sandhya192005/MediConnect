@@ -341,3 +341,15 @@ def test_a_staff_members_page_has_specialization_qualification_and_the_linked_do
     assert [s["id"] for s in c.get("/api/hospital-admin/staff/?q=98400").json()] == [nurse["id"]]
     # Another hospital can't open it.
     assert client_for(world["other_admin"]).get(f"/api/hospital-admin/staff/{nurse['id']}/").status_code == 404
+
+
+@pytest.mark.django_db
+def test_doctors_nurses_and_other_staff_have_an_address(world):
+    """Owner request 2026-12-15: an address for every staff member (hospital pages only)."""
+    c = client_for(world["admin"])
+    nurse = add_staff(c, address="  12,  Gandhi Road, Chennai ").json()
+    assert nurse["address"] == "12, Gandhi Road, Chennai"
+    r = c.patch(f"/api/hospital-admin/staff/{nurse['id']}/", {"address": "4, Lake View"}, format="json")
+    assert r.json()["address"] == "4, Lake View"
+    doctor = add_staff(c, kind="doctor", full_name="Dr Ravi", address="7, Temple Street").json()
+    assert doctor["address"] == "7, Temple Street"
