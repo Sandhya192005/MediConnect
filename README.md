@@ -180,6 +180,18 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase D — Profit share (below)
 - [x] Phase E — Chatbot, README, full runs (below)
 
+#### Every notification opens its own page: phase 1 (2026-12-16)
+
+Owner request: in every role, clicking a notification opens the page of the thing it is about, not a general list. Phase 1 covers notifications whose item already has its own page:
+- **Patient:** hospital payment slip → `/patient/payments/<slip>`; lab bill → `/patient/payments/lab/<bill>`; pharmacy bill → `/patient/payments/pharmacy/<sale>`.
+- **Lab:** "New test order" and "Test order cancelled" → that patient's page `/lab/patients/<patient ID>`, with their orders, reports and bills (`labs.services.lab_patient_page`).
+- **Platform admin:** "Lab/Pharmacy details changed" → `/admin/labs/<id>` or `/admin/pharmacies/<id>`; "Hospital details changed" → `/admin/hospitals/<id>` (connected hospitals).
+- Already direct: connection and profit-share notifications (above), scraping results (`/hospitals/<id>`), stock alerts (`/pharmacy/medicines?show=low`).
+- Notifications saved before this change keep their old link.
+
+Phase 2 (still to do) covers items that have only a list page: appointments, medical records, lab tests, connection requests and support. That list will open with the item highlighted.
+- Test: `labs/test_hospital_report.py::test_lab_and_bill_notifications_open_their_own_page`.
+
 #### Connection notifications open the connection's own page (2026-12-16)
 
 Owner request: clicking a "Profit share proposed" notification used to open the list (Connected Hospitals / Connect Labs / Connect Pharmacy), so you had to find the hospital yourself. Now the Profit share proposed / agreed / declined notifications and "Connected" open **that connection's details page**, where the share is accepted or declined: `/lab/hospitals/<id>`, `/pharmacy/hospitals/<id>`, `/admin/connect-labs/<id>`, `/admin/connect-pharmacy/<id>`. Request, declined and disconnected notifications still open the list, since there's no details page then. Code: `tell_other_side(..., details=True)` in `providers/links.py`. The bell now reloads its list each time it opens (`reload` in `lib/notifications.tsx`): before, a list loaded at login kept old links until the page was refreshed. Notifications saved before the fix were updated to their connection's page. Test: `providers/test_shares.py::test_share_notifications_open_the_connections_own_page`.

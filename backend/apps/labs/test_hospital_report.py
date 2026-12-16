@@ -215,3 +215,17 @@ def test_the_revenue_page_splits_the_total_between_the_lab_and_each_hospital(lin
     assert Decimal(str(d["lab"]["share"])) + Decimal(str(abc["share"])) == Decimal(str(d["total"]))
     # Other roles can't read it.
     assert client_for(w["desk"]).get("/api/lab/revenue/").status_code == 403
+
+
+@pytest.mark.django_db
+def test_lab_and_bill_notifications_open_their_own_page(linked, django_capture_on_commit_callbacks):
+    """Owner request 2026-12-16: every notification opens the page of the thing it is about."""
+    from apps.notifications.models import Notification
+
+    w = linked
+    with django_capture_on_commit_callbacks(execute=True):
+        r = client_for(w["patient"]).post("/api/labs/orders/", {"lab": w["lab"].id, "tests": [w["cbc"].id]}, format="json")
+        bill = billing.create(w["lab"], r.json()["id"], w["lab_user"], {})
+    new = Notification.objects.filter(user=w["lab_user"], kind="lab_order_new").latest("id")
+    assert new.link == f"/lab/patients/{w['pid']}"
+    assert Notification.objects.filter(user=w["patient"], kind__startswith="lab_bill_").latest("id").link == f"/patient/payments/lab/{bill.id}"

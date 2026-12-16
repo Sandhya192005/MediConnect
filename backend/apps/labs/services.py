@@ -23,6 +23,14 @@ MAX_TESTS = 20
 S = LabOrder.Status
 
 
+def lab_patient_page(patient) -> str:
+    """The lab's page for one patient (orders, reports, bills); the orders list if they have no patient ID."""
+    from apps.accounts.models import PatientProfile
+
+    pid = PatientProfile.objects.filter(user=patient).values_list("patient_id", flat=True).first()
+    return f"/lab/patients/{pid}" if pid else "/lab/orders"
+
+
 def _notify(users, kind, title, message, link):
     from apps.notifications.realtime import create_notification
 
@@ -90,7 +98,7 @@ def create_order(*, lab: Provider, patient, source: str, by, test_ids, notes: st
     names = test_names(order)
     if source != LabOrder.Source.LAB:
         who = f"Dr. {by.get_full_name()}" if source == LabOrder.Source.DOCTOR else (patient.get_full_name() or "A patient")
-        _notify(lab_accounts(lab), "lab_order_new", "New test order", f"{who} ordered {names}.", "/lab/orders")
+        _notify(lab_accounts(lab), "lab_order_new", "New test order", f"{who} ordered {names}.", lab_patient_page(patient))
     if source != LabOrder.Source.PATIENT:
         _notify([patient], "lab_order_new", "Tests ordered for you",
                 f"{lab.name}: {names}." + (f" Ordered by Dr. {by.get_full_name()}." if source == LabOrder.Source.DOCTOR else ""),
@@ -282,7 +290,7 @@ def cancel(order: LabOrder, *, by, reason: str, as_lab: bool) -> LabOrder:
         _notify([order.patient], "lab_order_cancelled", "Lab order cancelled", msg, "/patient/lab-tests")
     else:
         _notify(lab_accounts(order.lab), "lab_order_cancelled", "Test order cancelled",
-                f"The order for {names} ({order.patient.get_full_name() or 'a patient'}) was cancelled.", "/lab/orders")
+                f"The order for {names} ({order.patient.get_full_name() or 'a patient'}) was cancelled.", lab_patient_page(order.patient))
     return order
 
 

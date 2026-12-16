@@ -177,4 +177,4 @@ def _tell_patient(slip: PaymentSlip, what: str) -> None:
         title, msg = "New payment slip", f"{slip.hospital.name}: {slip.number}, {amount} ({slip.get_status_display().lower()})."
     else:
         title, msg = "Payment received", f"{slip.hospital.name} marked {slip.number} ({amount}) as paid."
-    transaction.on_commit(lambda: create_notification(slip.patient, f"payment_{what}", title, msg, "/patient/payments"))
+    transaction.on_commit(lambda: create_notification(slip.patient, f"payment_{what}", title, msg, f"/patient/payments/{slip.id}"))

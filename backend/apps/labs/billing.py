@@ -143,7 +143,7 @@ def _tell_patient(bill: LabBill, what: str) -> None:
         title, msg = "New lab bill", f"{bill.lab.name}: {bill.number}, {amount} ({bill.get_status_display().lower()})."
     else:
         title, msg = "Payment received", f"{bill.lab.name} marked {bill.number} ({amount}) as paid."
-    transaction.on_commit(lambda: create_notification(bill.patient, f"lab_bill_{what}", title, msg, "/patient/payments"))
+    transaction.on_commit(lambda: create_notification(bill.patient, f"lab_bill_{what}", title, msg, f"/patient/payments/lab/{bill.id}"))
 
 
 def bill_source(order: LabOrder) -> dict:

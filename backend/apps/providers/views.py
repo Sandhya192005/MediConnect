@@ -100,7 +100,7 @@ class ProviderProfileView(APIView):
             if p.is_approved and (p.name != old_name or p.city != old_city):
                 notify(superusers(), "provider_renamed", f"{p.get_kind_display()} details changed",
                        f"{old_name}, {old_city} is now {p.name}, {p.city}.",
-                       "/admin/labs" if p.kind == "lab" else "/admin/pharmacies")
+                       f"/admin/labs/{p.id}" if p.kind == "lab" else f"/admin/pharmacies/{p.id}")
         return Response(ProviderSerializer(p).data)
 
 

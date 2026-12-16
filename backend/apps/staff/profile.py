@@ -178,7 +178,7 @@ class HospitalProfileView(APIView):
 
                 _notify(User.objects.filter(is_superuser=True, is_active=True), "hospital_updated",
                         "Hospital details changed", f"{h.name} changed its " + " and ".join(changes) + ".",
-                        "/admin/hospitals")  # Connected Hospitals
+                        f"/admin/hospitals/{h.id}" if h.is_approved else "/admin/hospitals")  # its Connected Hospitals page
         return Response(HospitalProfileSerializer(h).data)
 
 

@@ -148,7 +148,7 @@ def _tell_patient(sale: Sale) -> None:
     amount = f"₹{sale.total:,.2f}".replace(".00", "")
     transaction.on_commit(lambda: create_notification(
         sale.patient, "pharmacy_bill", "Pharmacy bill", f"{sale.pharmacy.name}: {sale.number}, {amount} (paid).",
-        "/patient/payments"))
+        f"/patient/payments/pharmacy/{sale.id}"))
 
 
 def _doctor_name(rx) -> str:
