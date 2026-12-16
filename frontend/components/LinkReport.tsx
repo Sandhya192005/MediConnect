@@ -215,7 +215,7 @@ type LabRow = {
 type LabReport = {
   link: HospitalLink;
   kind: "lab";
-  totals: { requests: number; in_progress: number; completed: number; cancelled: number; patients: number; tests: number; revenue: string; received?: string; pending?: string };
+  totals: { requests: number; in_progress: number; completed: number; cancelled: number; patients: number; tests: number; revenue: string };
   orders: LabRow[];
   share: LinkShare;
 };
@@ -292,14 +292,12 @@ function LabReportView({ side }: { side: Side }) {
 
           <SharePanel share={data.share} side={side} kind={data.kind} linkId={data.link.id} onChange={() => setReloads((n) => n + 1)} />
 
-          <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${side === "provider" ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
+          {/* No Received / Pending card (owner request 2026-12-16): both sides see the same four cards. */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard icon="flask" label="Test requests" value={t.requests} detail={t.cancelled ? `${t.cancelled} cancelled` : "None cancelled"} />
             <StatCard icon="clock" label="In progress" value={t.in_progress} detail={`${t.completed} completed`} />
             <StatCard icon="users" label="Patients" value={t.patients} detail={`${t.tests} test${t.tests === 1 ? "" : "s"}`} />
             <StatCard icon="rupee" label="Total revenue" value={fmtRupees(t.revenue)} detail="From the lab's bills" />
-            {side === "provider" && t.received !== undefined && (
-              <StatCard icon="chart" label="Received" value={fmtRupees(t.received)} detail={`${fmtRupees(t.pending ?? "0")} pending · only you see this`} />
-            )}
           </div>
 
           {side === "hospital" && <HospitalCustomers kind="lab" linkId={data.link.id} rows={custRows(data)} />}

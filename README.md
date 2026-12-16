@@ -194,6 +194,7 @@ Owner request: the lab sees its test requests from hospital customers and from i
   - **View details**, which opens the connection page.
 
   Data: `hospitals` in `/api/lab/dashboard/` (`labs.views._hospital_shares`). Labs still have no profit figure (no cost per test).
+- **No "Received" anywhere** (owner request): it was removed from the Hospital shares table and from the lab's connection page (Connected Hospitals → View details), where the Received / Pending card was. Both sides of a lab connection now see the same four cards (Test requests, In progress, Patients, Total revenue). Each bill still shows Pending / Completed.
 - Tests: `labs/test_hospital_report.py::test_the_lab_sees_test_requests_split_by_hospital_and_own_customers`, `::test_the_lab_dashboard_splits_revenue_and_shows_each_hospitals_share`; e2e `lab-link-report.spec.ts`.
 
 #### Customers from the hospital at a connected lab, like Patient Management (2026-12-16)
@@ -403,7 +404,7 @@ Owner request: a hospital connects with pharmacies (**Connect Pharmacy**) and la
 
 - Clicking a connected lab (hospital, **Connect Labs → View details**, `/admin/connect-labs/<id>`) or a connected hospital (lab, **Connected Hospitals → View details**, `/lab/hospitals/<id>`) opens the details: test requests, in progress / completed, patients, total revenue, and each request with the patient (name, ID), tests and prices, the recommending doctor, the **test status** (In Progress / Completed / Cancelled), the **payment status** from its lab bill (Pending / Completed, or no bill yet) and the **lab report** (open / download).
 - "Referred by the hospital" = orders booked from a recommendation by one of its doctors (`LabRecommendation.hospital`, phase 2). Walk-ins, patients' own bookings and other hospitals' referrals are never included. Only while connected, own links only.
-- **Money** (labs record no cost per test; owner decision): total revenue = the order's live bills, for both sides; **Received** (paid bills) and **Pending** (unpaid) only on the lab's view.
+- **Money** (labs record no cost per test; owner decision): total revenue = the order's live bills, for both sides; **Received** (paid bills) and **Pending** (unpaid) only on the lab's view (that card was removed on 2026-12-16 at the owner's request; each bill still shows Pending / Completed).
 - Code: `labs/hospital_report.py`, `components/LinkReport.tsx` (`LabLinkReportPage`). Tests: `labs/test_hospital_report.py`, e2e `lab-link-report.spec.ts`.
 - Walk-ins (2026-12-02): when a walk-in's prescription names a connected hospital, the lab picks it in **Prescription from** on the walk-in order form (`LabOrder.referred_by_hospital`, labs 0007; backup taken first). The order then counts in that hospital's report, marked "recorded by the lab"; the patient sees it on their order. Only hospitals the lab is connected with are accepted.
 

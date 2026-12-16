@@ -8,8 +8,8 @@ two apart). Other walk-ins, orders patients booked on their own, and other hospi
 
 Both sides see the test requests, patients, tests, test status (In Progress / Completed / Cancelled), payment
 status (from the order's live lab bill: Pending / Completed, or no bill yet), the reports and the total
-revenue (what the bills add up to). The money detail is the lab's own: labs record no cost per test, so
-(owner decision) the lab's figures come from its bills: Received (paid bills) and Pending (unpaid bills).
+revenue (what the bills add up to; labs record no cost per test). The Received / Pending cards were removed
+(owner request 2026-12-16); each bill still shows whether it's paid.
 """
 
 from decimal import Decimal
@@ -46,7 +46,7 @@ def report(link, *, for_lab: bool, request) -> dict:
     from .patients import contact
 
     orders = list(hospital_orders(link.provider, link.hospital))
-    rows, billed, received, pending = [], ZERO, ZERO, ZERO
+    rows, billed = [], ZERO
     contacts = {}  # the phone and address the lab has (owner request 2026-12-16: the hospital sees them too)
     for o in orders:
         profile = getattr(o.patient, "patient_profile", None)
@@ -78,10 +78,6 @@ def report(link, *, for_lab: bool, request) -> dict:
         })
         if bill and o.status != S.CANCELLED:
             billed += bill.total
-            if bill.status == LabBill.Status.COMPLETED:
-                received += bill.total
-            else:
-                pending += bill.total
 
     live = [o for o in orders if o.status != S.CANCELLED]
     totals = {
@@ -90,6 +86,4 @@ def report(link, *, for_lab: bool, request) -> dict:
         "patients": len({o.patient_id for o in live}), "tests": sum(len(o.items.all()) for o in live),
         "revenue": str(billed),
     }
-    if for_lab:
-        totals["received"], totals["pending"] = str(received), str(pending)
     return {"totals": totals, "orders": rows}

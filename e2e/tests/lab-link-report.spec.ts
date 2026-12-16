@@ -3,7 +3,7 @@ import { API, e2e, login, patientToken, uploadDocuments } from "./helpers";
 
 /**
  * Connections phase 4 (owner request 2026-12-01): a lab connected with the E2E Partner Hospital sees the tests
- * that hospital's doctors recommended and the patient booked there, with its Received / Pending money; the
+ * that hospital's doctors recommended and the patient booked there, with its revenue; the
  * hospital sees the same requests and the total revenue only. A test the patient booked on their own is never
  * included. `manage.py e2e_cleanup` removes the lab with its orders and bills.
  */
@@ -62,7 +62,7 @@ test("a connected lab and hospital see the hospital's referred tests", async ({ 
   await expect(row.getByTestId("payment-status")).toHaveText("Payment pending");
   await expect(page.getByRole("listitem", { name: `Test request ${own.id}` })).toHaveCount(0);
   await expect(page.getByText("Total revenue").locator("..")).toContainText("₹400");
-  await expect(page.getByText("Received", { exact: true }).locator("..")).toContainText("₹400 pending");
+  await expect(page.getByText("Received", { exact: true })).toHaveCount(0); // no Received card (2026-12-16)
 
   // A walk-in whose prescription names the hospital (2026-12-02): the lab records it at its counter.
   // Since 2026-12-15 it is "Add report and bill" on the patient's page (report + bill in one step).

@@ -55,7 +55,7 @@ def test_the_lab_sees_only_this_hospitals_referrals_with_its_money(linked):
     assert data["kind"] == "lab" and data["link"]["hospital"]["name"] == "ABC Hospital"
     t = data["totals"]
     assert (t["requests"], t["in_progress"], t["completed"], t["cancelled"], t["patients"], t["tests"]) == (2, 1, 1, 1, 1, 2)
-    assert (Decimal(t["revenue"]), Decimal(t["received"]), Decimal(t["pending"])) == (Decimal("550"), Decimal("150"), Decimal("400"))
+    assert Decimal(t["revenue"]) == Decimal("550") and "received" not in t and "pending" not in t  # no Received card (2026-12-16)
     rows = {r["id"]: r for r in data["orders"]}
     assert set(rows) == {w["done"].id, w["waiting"].id, w["gone"].id}  # never XYZ's, the patient's own, or walk-ins
     done = rows[w["done"].id]
