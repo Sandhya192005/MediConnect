@@ -488,7 +488,7 @@ def _money(bills, month_start) -> dict:
 
 def _hospital_shares(lab) -> list[dict]:
     """
-    Each connected hospital: its referred patients' bills here (revenue = paid + pending, received = paid) and the
+    Each connected hospital: its referred patients' bills here (revenue = paid + pending) and the
     profit share worked out from them (providers.shares: a % of each paid bill). Same rules as the link's page.
     """
     from apps.providers.models import HospitalLink, ShareAgreement, ShareEntry
@@ -507,7 +507,6 @@ def _hospital_shares(lab) -> list[dict]:
             "link": link.id, "hospital": link.hospital.name,
             "percent": active.hospital_percent if active else None,
             "revenue": live.aggregate(t=Sum("total"))["t"] or Decimal("0"),
-            "received": live.filter(status=LabBill.Status.COMPLETED).aggregate(t=Sum("total"))["t"] or Decimal("0"),
             "hospital_share": counted["h"] or Decimal("0"),
             "your_share": counted["b"] or Decimal("0"),
             "hospital_share_waiting": entries.filter(status=ShareEntry.Status.WAITING).aggregate(t=Sum("hospital_share"))["t"] or Decimal("0"),

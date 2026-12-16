@@ -186,5 +186,5 @@ def test_the_lab_dashboard_splits_revenue_and_shows_each_hospitals_share(linked,
     assert Decimal(str(d["money_split"]["own"]["paid_this_month"])) == 0
     [abc] = d["hospitals"]  # only connected hospitals (XYZ isn't connected)
     assert abc["hospital"] == "ABC Hospital" and Decimal(str(abc["percent"])) == Decimal("10")
-    assert (Decimal(str(abc["revenue"])), Decimal(str(abc["received"]))) == (Decimal("550"), Decimal("550"))
+    assert Decimal(str(abc["revenue"])) == Decimal("550") and "received" not in abc
     assert (Decimal(str(abc["hospital_share"])), Decimal(str(abc["your_share"]))) == (Decimal("40"), Decimal("360"))

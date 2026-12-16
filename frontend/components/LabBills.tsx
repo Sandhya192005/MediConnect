@@ -275,7 +275,7 @@ type LabDashboard = {
   requests: Record<"all" | "hospital" | "own", { total: number; in_progress: number; completed: number }>;
   /** Revenue split and each connected hospital's share (2026-12-16). Money comes as strings or numbers. */
   money_split: Record<"hospital" | "own", { paid_this_month: string | number; pending: string | number }>;
-  hospitals: { link: number; hospital: string; percent: string | null; revenue: string; received: string;
+  hospitals: { link: number; hospital: string; percent: string | null; revenue: string;
                hospital_share: string; your_share: string; hospital_share_waiting: string }[];
   daily_reports: { labels: string[]; values: number[] };
   top_tests: { name: string; count: number }[];
@@ -330,7 +330,7 @@ export function LabDashboardBlocks() {
               <thead className="text-xs text-slate-500">
                 <tr>
                   <th className="py-2 pr-4 font-medium">Hospital</th><th className="py-2 pr-4 font-medium">Share</th>
-                  <th className="py-2 pr-4 font-medium">Revenue</th><th className="py-2 pr-4 font-medium">Received</th>
+                  <th className="py-2 pr-4 font-medium">Revenue</th>
                   <th className="py-2 pr-4 font-medium">Hospital&apos;s share</th><th className="py-2 pr-4 font-medium">Your share</th><th />
                 </tr>
               </thead>
@@ -340,7 +340,6 @@ export function LabDashboardBlocks() {
                     <td className="py-2.5 pr-4 font-[650] text-[#00295c]">{h.hospital}</td>
                     <td className="py-2.5 pr-4">{h.percent === null ? <span className="text-slate-400">Not agreed yet</span> : `${Number(h.percent)}% to the hospital`}</td>
                     <td className="py-2.5 pr-4">{fmtMoney(h.revenue)}</td>
-                    <td className="py-2.5 pr-4">{fmtMoney(h.received)}</td>
                     <td className="py-2.5 pr-4">
                       {fmtMoney(h.hospital_share)}
                       {Number(h.hospital_share_waiting) > 0 && <span className="block text-xs text-slate-400">+ {fmtMoney(h.hospital_share_waiting)} when paid</span>}

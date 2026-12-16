@@ -190,7 +190,6 @@ Owner request: the lab sees its test requests from hospital customers and from i
 - **Hospital shares** on the Dashboard (owner request: a lab can be connected with many hospitals). One row per connected hospital:
   - the agreed % ("Not agreed yet" if none);
   - **Revenue**: that hospital's referred patients' bills here, paid and pending, not cancelled;
-  - **Received**: the paid part;
   - **Hospital's share**, with "+ ₹… when paid" for pending bills, and **Your share**, both from the share entries of paid bills;
   - **View details**, which opens the connection page.
 
