@@ -188,3 +188,30 @@ def test_the_lab_dashboard_splits_revenue_and_shows_each_hospitals_share(linked,
     assert abc["hospital"] == "ABC Hospital" and Decimal(str(abc["percent"])) == Decimal("10")
     assert Decimal(str(abc["revenue"])) == Decimal("550") and "received" not in abc
     assert (Decimal(str(abc["hospital_share"])), Decimal(str(abc["your_share"]))) == (Decimal("40"), Decimal("360"))
+
+
+@pytest.mark.django_db
+def test_the_revenue_page_splits_the_total_between_the_lab_and_each_hospital(linked, django_capture_on_commit_callbacks):
+    """Owner request 2026-12-16: total revenue in the middle, split into the lab's part and each hospital's share."""
+    w = linked
+    lab = client_for(w["lab_user"])
+    with django_capture_on_commit_callbacks(execute=True):
+        a = client_for(w["desk"]).post(f"/api/hospital-admin/provider-links/{w['link'].id}/share/", {"hospital_percent": "10"}, format="json")
+        lab.post(f"/api/provider/hospital-links/{w['link'].id}/share/accept/", {"agreement": a.json()["pending"]["id"]}, format="json")
+    with django_capture_on_commit_callbacks(execute=True):
+        billing.cancel(LabBill.objects.get(order=w["waiting"], status="pending"), {"reason": "Redo"})
+        billing.complete(billing.create(w["lab"], w["waiting"].id, w["lab_user"], {}), {"method": "upi"})  # ₹400 → ₹40
+    own = LabOrder.objects.filter(lab=w["lab"], source=LabOrder.Source.PATIENT, recommendations__isnull=True).first()
+    billing.create(w["lab"], own.id, w["lab_user"], {})  # an own customer's unpaid bill, no share
+
+    d = lab.get("/api/lab/revenue/").json()
+    own_total = Decimal(own.items.first().price)
+    assert Decimal(str(d["total"])) == Decimal("550") + own_total
+    assert Decimal(str(d["pending"])) == own_total
+    [abc] = d["hospitals"]
+    assert abc["hospital"] == "ABC Hospital" and Decimal(str(abc["share"])) == Decimal("40")
+    assert Decimal(str(abc["patients_revenue"])) == Decimal("550")
+    # The parts add up to the total.
+    assert Decimal(str(d["lab"]["share"])) + Decimal(str(abc["share"])) == Decimal(str(d["total"]))
+    # Other roles can't read it.
+    assert client_for(w["desk"]).get("/api/lab/revenue/").status_code == 403

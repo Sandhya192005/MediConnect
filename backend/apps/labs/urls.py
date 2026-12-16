@@ -9,6 +9,7 @@ from .views import (
     LabHomeHoursView,
     LabHomeVisitsView,
     LabOrderViewSet,
+    LabRevenueView,
     LabTestViewSet,
     MyLabBillViewSet,
     MyLabOrderViewSet,
@@ -27,6 +28,7 @@ lab_urlpatterns = [
     path("home-hours/", LabHomeHoursView.as_view(), name="lab-home-hours"),  # Step 4
     path("home-visits/", LabHomeVisitsView.as_view(), name="lab-home-visits"),
     path("dashboard/", LabDashboardView.as_view(), name="lab-dashboard"),  # Step 5
+    path("revenue/", LabRevenueView.as_view(), name="lab-revenue"),  # 2026-12-16
     path("walk-in-reports/", WalkInReportView.as_view(), name="lab-walk-in-report"),  # 2026-12-14
     path("patients/", LabPatientsView.as_view(), name="lab-patients"),  # 2026-12-15
     *lab_router.urls,

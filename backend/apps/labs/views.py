@@ -566,3 +566,53 @@ def lab_dashboard(lab) -> dict:
         "daily_reports": {"labels": [f"{d:%d %b}" for d in days], "values": [per_day.get(d, 0) for d in days]},
         "top_tests": [{"name": t["name"], "count": t["n"]} for t in top],
     }
+
+
+class LabRevenueView(APIView):
+    """
+    GET /api/lab/revenue/ — Revenue page (owner request 2026-12-16): the lab's total revenue and how it splits
+    between the lab and each hospital it shares with.
+
+    - total = every live (not cancelled) bill, paid and pending, from all customers.
+    - A hospital's part = its profit share of its patients' bills (providers.shares entries: counted = paid,
+      waiting = still pending). Bills made before an agreement, or with no agreement, have no share.
+    - The lab keeps the rest (total - every hospital's part), so the parts always add up to the total.
+    """
+
+    permission_classes = [IsLab]
+
+    def get(self, request):
+        from apps.providers.models import HospitalLink, ShareAgreement, ShareEntry
+
+        from .hospital_report import hospital_orders
+
+        lab = request.provider
+        bills = LabBill.objects.filter(lab=lab).exclude(status=LabBill.Status.CANCELLED)
+
+        def total(qs):
+            return qs.aggregate(t=Sum("total"))["t"] or Decimal("0")
+
+        grand, paid = total(bills), total(bills.filter(status=LabBill.Status.COMPLETED))
+        live = ShareEntry.objects.filter(lab_bill__lab=lab, status__in=[ShareEntry.Status.COUNTED, ShareEntry.Status.WAITING]) \
+                                 .exclude(lab_bill__status=LabBill.Status.CANCELLED)
+        # Connected hospitals, plus any earlier one whose share still counts.
+        links = HospitalLink.objects.filter(provider=lab).filter(
+            Q(status=HospitalLink.Status.CONNECTED) | Q(pk__in=live.values("link"))).select_related("hospital").distinct()
+        hospitals = []
+        for link in links.order_by("hospital__name"):
+            entries = live.filter(link=link)
+            orders = hospital_orders(lab, link.hospital).values("pk")
+            active = link.share_agreements.filter(status=ShareAgreement.Status.ACTIVE).first()
+            hospitals.append({
+                "link": link.id, "hospital": link.hospital.name, "connected": link.status == HospitalLink.Status.CONNECTED,
+                "percent": active.hospital_percent if active else None,
+                "patients_revenue": total(bills.filter(order__in=orders)),
+                "share": entries.aggregate(t=Sum("hospital_share"))["t"] or Decimal("0"),
+                "share_waiting": entries.filter(status=ShareEntry.Status.WAITING).aggregate(t=Sum("hospital_share"))["t"] or Decimal("0"),
+            })
+        shared = sum((h["share"] for h in hospitals), Decimal("0"))
+        return Response({
+            "total": grand, "paid": paid, "pending": grand - paid,
+            "lab": {"name": lab.name, "share": grand - shared},
+            "hospitals": hospitals,
+        })

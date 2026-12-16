@@ -180,6 +180,17 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase D — Profit share (below)
 - [x] Phase E — Chatbot, README, full runs (below)
 
+#### Lab: Revenue page (2026-12-16)
+
+Owner request: a separate **Revenue** item in the lab's menu, with **Total revenue** in the middle and a professional split showing each part's share: the lab, ABC Hospital, EFG Hospital and so on.
+- **Total revenue**: every live lab bill, paid and pending, from all customers. Cancelled bills are left out. Under it: "₹… paid · ₹… waiting to be paid".
+- **The split**: one bar with a part for the lab and one for each hospital with a share. The share % is printed on each part; hover or keyboard focus shows the name, amount and %; a legend names the parts.
+  - Chart choice (dataviz skill): one whole in a few parts reads best as a tall segmented bar, not a ring.
+  - Colours: brand blue for the lab, then fixed validated slots, so a hospital keeps its colour. After 4 hospitals the rest fold into "Other hospitals".
+- **Who gets what** table, which is also the chart's text version: agreed %, their patients' bills, amount (with "₹… of it when paid"), % of total, View details, and a Total row (100%).
+- A hospital's amount = its agreed % of its patients' bills made after the agreement (`providers.shares` entries, counted + waiting). The lab keeps the rest, so the parts always add up to the total. Only the lab sees the page.
+- API `GET /api/lab/revenue/` (`labs.views.LabRevenueView`, labs only). Tests: `labs/test_hospital_report.py::test_the_revenue_page_splits_the_total_between_the_lab_and_each_hospital`; e2e `lab-link-report.spec.ts` (now with a 10 % agreement: ₹400 → ₹360 lab / ₹40 hospital).
+
 #### Lab: test requests split into hospital customers and own customers (2026-12-16)
 
 Owner request: the lab sees its test requests from hospital customers and from its own customers separately. A hospital's connection page stays limited to that hospital's patients.

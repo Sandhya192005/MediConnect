@@ -26,6 +26,9 @@ test("a connected lab and hospital see the hospital's referred tests", async ({ 
   const link = await (await request.post(`${API}/api/provider/hospital-links/`, { headers: L, data: { hospital: hospitalId } })).json();
   const H = await token(request, e2e().admin.email, e2e().password);
   expect((await request.post(`${API}/api/hospital-admin/provider-links/${link.id}/accept/`, { headers: H, data: {} })).status()).toBe(200);
+  // They agree the hospital gets 10 % (before any bill, so the bill below is shared).
+  const ag = await (await request.post(`${API}/api/hospital-admin/provider-links/${link.id}/share/`, { headers: H, data: { hospital_percent: "10" } })).json();
+  expect((await request.post(`${API}/api/provider/hospital-links/${link.id}/share/accept/`, { headers: L, data: { agreement: ag.pending.id } })).status()).toBe(200);
 
   // The E2E doctor (E2E Partner Hospital) recommends a CBC; the patient books it at this lab; the lab bills it.
   const D = await token(request, e2e().doctor.email, e2e().password);
@@ -44,9 +47,19 @@ test("a connected lab and hospital see the hospital's referred tests", async ({ 
   await expect(page.getByText("From hospitals", { exact: true })).toBeVisible();
   // Hospital shares (2026-12-16): one row per connected hospital, ₹400 revenue from its patient's pending bill.
   const shareRow = page.getByRole("region", { name: /^Hospital shares/ }).getByRole("row", { name: e2e().partner_hospital.name });
-  await expect(shareRow).toContainText("Not agreed yet");
+  await expect(shareRow).toContainText("10% to the hospital");
   await expect(shareRow).toContainText("₹400.00");
   await expect(page.getByText(/From hospitals ₹0\.00 · your own ₹0\.00/)).toBeVisible(); // nothing paid yet
+  // Revenue page (2026-12-16): ₹400 in total, split 90 % lab / 10 % hospital (the share is worked out in the background).
+  await expect.poll(async () => Number((await (await request.get(`${API}/api/lab/revenue/`, { headers: L })).json()).hospitals[0]?.share), { timeout: 20_000 }).toBe(40);
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Revenue" }).click();
+  await expect(page.getByTestId("revenue-total")).toHaveText("₹400.00");
+  const who = page.getByRole("region", { name: "Who gets what" });
+  await expect(who.getByRole("row", { name: lab.name })).toContainText("₹360.00");
+  await expect(who.getByRole("row", { name: lab.name })).toContainText("90%");
+  await expect(who.getByRole("row", { name: e2e().partner_hospital.name })).toContainText("₹40.00");
+  await expect(page.getByRole("img", { name: /^Revenue split:/ })).toBeVisible();
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Dashboard" }).click();
   await page.getByRole("link", { name: "Open test orders" }).nth(3).click(); // Orders to do, All, From hospitals, Your own customers
   await expect(page.getByRole("tab", { name: "My Own Customers (1)" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tab", { name: "Customers from Hospital (1)" })).toBeVisible();
