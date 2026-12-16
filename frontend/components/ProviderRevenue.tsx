@@ -149,7 +149,15 @@ export function ProviderRevenuePage({ kind }: { kind: Kind }) {
                           <span aria-hidden className="mr-2 inline-block h-2.5 w-2.5 rounded-sm" style={{ background: LAB_COLOR }} />
                           {d.business.name} (your {kind})
                         </td>
-                        <td className="py-2.5 pr-4 text-slate-500">The rest</td>
+                        {/* The real split per hospital instead of "The rest" (owner request 2026-12-16). */}
+                        <td className="py-2.5 pr-4 text-slate-600" data-testid="self-share">
+                          <ul className="space-y-0.5">
+                            {d.hospitals.filter((h) => h.percent !== null).map((h) => (
+                              <li key={h.link}>{100 - Number(h.percent)}% with {h.hospital}</li>
+                            ))}
+                            <li>100% {kind === "lab" ? "of your own customers" : "of other sales"}</li>
+                          </ul>
+                        </td>
                         <td className="py-2.5 pr-4 text-right">{fmtMoney(d.total)}</td>
                         <td className="py-2.5 pr-4 text-right font-[650] text-[#00295c]">{fmtMoney(d.business.share)}</td>
                         <td className="py-2.5 pr-4 text-right">{fmtPct(pct(Number(d.business.share), total))}</td>
@@ -164,7 +172,11 @@ export function ProviderRevenuePage({ kind }: { kind: Kind }) {
                               {h.hospital}
                               {!h.connected && <span className="ml-2 text-xs font-normal text-slate-400">no longer connected</span>}
                             </td>
-                            <td className="py-2.5 pr-4">{h.percent === null ? <span className="text-slate-400">Not agreed yet</span> : `${Number(h.percent)}%`}</td>
+                            <td className="py-2.5 pr-4">
+                              {h.percent === null ? <span className="text-slate-400">Not agreed yet</span> : (
+                                <>{Number(h.percent)}% <span className="block text-xs text-slate-400">accepted · your {kind} {100 - Number(h.percent)}%</span></>
+                              )}
+                            </td>
                             <td className="py-2.5 pr-4 text-right">{fmtMoney(h.patients_revenue)}</td>
                             <td className="py-2.5 pr-4 text-right font-[650] text-[#00295c]">
                               {fmtMoney(h.share)}

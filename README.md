@@ -180,6 +180,10 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase D — Profit share (below)
 - [x] Phase E — Chatbot, README, full runs (below)
 
+#### Revenue: real percentages in "Agreed share" (2026-12-16)
+
+Owner request: the lab's or pharmacy's own row no longer says "The rest". It lists its real share with each hospital whose share was accepted ("90% with ABC Hospital", one line each), plus "100% of your own customers" (lab) or "100% of other sales" (pharmacy). Each hospital row shows its % with "accepted · your lab 90%" (or pharmacy) under it, or "Not agreed yet". e2e: `lab-link-report.spec.ts`.
+
 #### Pharmacy: Revenue page (2026-12-16)
 
 Owner request: the lab's Revenue page for pharmacies too (**Revenue** in the pharmacy menu, after Shelves). It's the same page (`components/ProviderRevenue.tsx`, `kind` lab | pharmacy; was `LabRevenue.tsx`), with the pharmacy's numbers:
