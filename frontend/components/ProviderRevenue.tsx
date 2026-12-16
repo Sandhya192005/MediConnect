@@ -176,7 +176,7 @@ export function ProviderRevenuePage({ kind }: { kind: Kind }) {
                             </td>
                             <td className="py-2.5 pr-4">
                               {h.percent === null ? <span className="text-slate-400">Not agreed yet</span> : (
-                                <>{Number(h.percent)}% <span className="block text-xs text-slate-400">accepted · you {100 - Number(h.percent)}%</span></>
+                                <>{Number(h.percent)}% <span className="block text-xs text-slate-400">accepted</span></>
                               )}
                             </td>
                             <td className="py-2.5 pr-4 text-right">{fmtMoney(h.patients_revenue)}</td>

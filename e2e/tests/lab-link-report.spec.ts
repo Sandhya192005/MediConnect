@@ -58,7 +58,7 @@ test("a connected lab and hospital see the hospital's referred tests", async ({ 
   await expect(who.getByRole("row", { name: lab.name })).toContainText("₹360.00");
   await expect(who.getByRole("row", { name: lab.name })).toContainText("90%");
   await expect(who.getByTestId("self-share")).toHaveText("90%");
-  await expect(who.getByRole("row", { name: e2e().partner_hospital.name })).toContainText("accepted · you 90%");
+  await expect(who.getByRole("row", { name: e2e().partner_hospital.name })).toContainText("10% accepted₹"); // just "accepted" under the %, nothing more
   await expect(who.getByRole("row", { name: e2e().partner_hospital.name })).toContainText("₹40.00");
   await expect(page.getByRole("img", { name: /^Revenue split:/ })).toBeVisible();
   await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Dashboard" }).click();
