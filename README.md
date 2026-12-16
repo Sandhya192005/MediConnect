@@ -180,6 +180,14 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase D — Profit share (below)
 - [x] Phase E — Chatbot, README, full runs (below)
 
+#### Lab: test requests split into hospital customers and own customers (2026-12-16)
+
+Owner request: the lab sees its test requests from hospital customers and from its own customers separately. A hospital's connection page stays limited to that hospital's patients.
+- **Dashboard:** three new cards, **All test requests**, **From hospitals** and **Your own customers**. Each shows the total plus "N in progress · N completed" (cancelled ones aren't counted) and links to Test Orders on that tab (`?source=hospital|own`). Data: `requests` in `/api/lab/dashboard/`.
+- **Test Orders:** tabs **All Customers (N) / Customers from Hospital (N) / My Own Customers (N)**, the same names as Patients, next to To do / Report ready / Cancelled / All. API: `?source=hospital|own` on `/api/lab/orders/`, and `/api/lab/orders/counts/` (same filters).
+- "From a hospital" = a hospital doctor's recommendation, or a walk-in's prescription naming a connected hospital (`labs.views.ORDER_FROM_HOSPITAL`). This is the same rule as the bills' Customers from Hospital.
+- Tests: `labs/test_hospital_report.py::test_the_lab_sees_test_requests_split_by_hospital_and_own_customers`; e2e `lab-link-report.spec.ts`.
+
 #### Customers from the hospital at a connected lab, like Patient Management (2026-12-16)
 
 Owner request: the hospital opens a connected lab and sees the customers who came with its own recommendation or prescription, each with their details and bills, like Patient Management. Owner decisions:

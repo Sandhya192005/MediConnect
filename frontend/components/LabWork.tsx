@@ -210,7 +210,22 @@ const TABS: { key: Tab; label: string; status: string }[] = [
   { key: "all", label: "All", status: "" },
 ];
 
+type Source = "" | "hospital" | "own";
+const SOURCES: { key: Source; label: string; count: "all" | "hospital" | "own" }[] = [
+  { key: "", label: "All Customers", count: "all" },
+  { key: "hospital", label: "Customers from Hospital", count: "hospital" },
+  { key: "own", label: "My Own Customers", count: "own" },
+];
+
 export function LabOrdersPage() {
+  // Customers from Hospital / My Own Customers (owner request 2026-12-16), as on Patients; the Dashboard links here.
+  const [source, setSource] = useState<Source>("");
+  useEffect(() => {
+    // Read once in the browser (the page is first drawn on the server, which has no address bar).
+    const s = new URLSearchParams(window.location.search).get("source");
+    if (s === "hospital" || s === "own") setSource(s);
+  }, []);
+  const [counts, setCounts] = useState<Record<"all" | "hospital" | "own", number> | null>(null);
   const [tab, setTab] = useState<Tab>("open");
   const [q, setQ] = useState("");
   const [orders, setOrders] = useState<LabOrder[] | null>(null);
@@ -220,8 +235,10 @@ export function LabOrdersPage() {
   const load = useCallback(() => {
     const status = TABS.find((t) => t.key === tab)!.status;
     const params = new URLSearchParams({ online: "1", ...(status && { status }), ...(q.trim() && { q: q.trim() }) });
+    api<Record<"all" | "hospital" | "own", number>>(`/api/lab/orders/counts/?${params}`).then(setCounts).catch(() => {});
+    if (source) params.set("source", source);
     api<LabOrder[]>(`/api/lab/orders/?${params}`).then(setOrders).catch((e) => setError(errorMessage(e)));
-  }, [tab, q]);
+  }, [tab, q, source]);
 
   useEffect(() => {
     const t = setTimeout(load, 250);
@@ -237,6 +254,14 @@ export function LabOrdersPage() {
                   subtitle="Tests booked online by patients (and from their doctors' recommendations). Move each one along; the patient is told at each step. Walk-in patients: use Patients." />
       <div className="mt-6 space-y-6">
         {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
+        <div role="tablist" aria-label="Customers" className="flex flex-wrap gap-2">
+          {SOURCES.map((s) => (
+            <button key={s.key || "all"} role="tab" aria-selected={source === s.key} onClick={() => setSource(s.key)}
+                    className={source === s.key ? "chip-active" : "chip"}>
+              {s.label}{counts ? ` (${counts[s.count]})` : ""}
+            </button>
+          ))}
+        </div>
         <Panel title={`Orders${orders ? ` (${orders.length})` : ""}`}>
           <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
             <div role="group" aria-label="Show" className="inline-flex rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200">

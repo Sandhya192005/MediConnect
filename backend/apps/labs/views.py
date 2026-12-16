@@ -89,11 +89,37 @@ class LabTestViewSet(viewsets.ModelViewSet):
             raise ValidationError({"parameters": "Two values ended up with the same name. Save once more after renaming."})
 
 
+# An order from a hospital's customer (owner request 2026-12-16): a doctor's recommendation, or a walk-in's
+# prescription naming a connected hospital. The same rule as the bills' "Customers from Hospital" (FROM_HOSPITAL).
+ORDER_FROM_HOSPITAL = Q(referred_by_hospital__isnull=False) | Q(recommendations__hospital__isnull=False)
+
+
+def by_source(qs, source: str):
+    """?source=hospital|own on a LabOrder queryset (anything else: all)."""
+    if source not in ("hospital", "own"):
+        return qs
+    ids = qs.filter(ORDER_FROM_HOSPITAL).values("pk")
+    return qs.filter(pk__in=ids) if source == "hospital" else qs.exclude(pk__in=ids)
+
+
 class LabOrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
+    """
+    GET /api/lab/orders/?online=1&status=&q=&source=hospital|own   the lab's orders
+    GET /api/lab/orders/counts/?(same filters, no source)            {all, hospital, own} for the Test Orders tabs
+    """
+
     serializer_class = LabOrderSerializer
     permission_classes = [IsLab]
 
     def get_queryset(self):
+        return by_source(self._filtered(), self.request.query_params.get("source", ""))
+
+    @action(detail=False)
+    def counts(self, request):
+        qs = self._filtered()
+        return Response({"all": qs.count(), "hospital": by_source(qs, "hospital").count(), "own": by_source(qs, "own").count()})
+
+    def _filtered(self):
         qs = _orders().filter(lab=self.request.provider)
         p = self.request.query_params
         if s := p.get("status"):
@@ -447,6 +473,13 @@ class LabDashboardView(APIView):
         return Response(lab_dashboard(request.provider))
 
 
+def _request_counts(qs) -> dict:
+    S = LabOrder.Status
+    live = qs.exclude(status=S.CANCELLED)
+    return {"total": live.count(), "in_progress": live.filter(status__in=[S.ORDERED, S.SAMPLE_COLLECTED, S.PROCESSING]).count(),
+            "completed": live.filter(status=S.REPORT_READY).count()}
+
+
 def lab_dashboard(lab) -> dict:
     """The lab dashboard's numbers. The chatbot's lab_summary uses this too, so both always agree."""
     now = timezone.now()
@@ -475,6 +508,8 @@ def lab_dashboard(lab) -> dict:
         "open": {s: orders.filter(status=s).count() for s in (S.ORDERED, S.SAMPLE_COLLECTED, S.PROCESSING)},
         "avg_report_hours": round(sum(hours) / len(hours), 1) if hours else None,
         "reports_counted": len(hours),
+        # Test requests split by where the customer came from (owner request 2026-12-16).
+        "requests": {name: _request_counts(by_source(orders, name)) for name in ("all", "hospital", "own")},
         "money": {
             "paid_this_month": bills.filter(status=LabBill.Status.COMPLETED, paid_on__gte=month_start)
                                     .aggregate(t=Sum("total"))["t"] or Decimal("0"),

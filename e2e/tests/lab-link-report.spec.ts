@@ -40,6 +40,14 @@ test("a connected lab and hospital see the hospital's referred tests", async ({ 
   // The lab's view: one request, in progress, payment pending, ₹400 revenue and ₹400 pending.
   await page.setViewportSize({ width: 1280, height: 900 });
   await login(page, lab.email, lab.password, "Lab");
+  // Dashboard and Test Orders split hospital customers from the lab's own (2026-12-16): one of each here.
+  await expect(page.getByText("From hospitals", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Open test orders" }).nth(3).click(); // Orders to do, All, From hospitals, Your own customers
+  await expect(page.getByRole("tab", { name: "My Own Customers (1)" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Customers from Hospital (1)" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "All Customers (2)" })).toBeVisible();
+  await page.getByRole("tab", { name: "Customers from Hospital (1)" }).click();
+  await expect(page.getByRole("region", { name: "Orders (1)" })).toBeVisible();
   await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Connected Hospitals" }).click();
   await page.getByRole("link", { name: `View ${e2e().partner_hospital.name}` }).click();
   const row = page.getByRole("listitem", { name: `Test request ${order.id}` });

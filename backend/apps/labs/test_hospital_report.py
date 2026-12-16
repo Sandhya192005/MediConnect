@@ -144,3 +144,21 @@ def test_the_hospital_sees_its_customers_contact_and_opens_their_bills(linked):
     # Disconnected: closed.
     HospitalLink.objects.filter(pk=w["link"].pk).update(status="disconnected")
     assert desk.get(f"{base}/bills/{done['bill']['id']}/").status_code == 403
+
+
+@pytest.mark.django_db
+def test_the_lab_sees_test_requests_split_by_hospital_and_own_customers(linked):
+    """Owner request 2026-12-16: Dashboard and Test Orders show hospital customers and the lab's own apart."""
+    w = linked
+    lab = client_for(w["lab_user"])
+    # ABC's three (one cancelled) and XYZ's one are from hospitals; the patient's own booking and the walk-in are own.
+    req = lab.get("/api/lab/dashboard/").json()["requests"]
+    assert req["all"] == {"total": 5, "in_progress": 4, "completed": 1}
+    assert req["hospital"] == {"total": 3, "in_progress": 2, "completed": 1}
+    assert req["own"] == {"total": 2, "in_progress": 2, "completed": 0}
+    assert lab.get("/api/lab/orders/counts/", {"online": 1}).json() == {"all": 6, "hospital": 4, "own": 2}
+    hospital = {o["id"] for o in lab.get("/api/lab/orders/", {"online": 1, "source": "hospital"}).json()}
+    own = {o["id"] for o in lab.get("/api/lab/orders/", {"online": 1, "source": "own"}).json()}
+    assert {w["done"].id, w["waiting"].id, w["gone"].id} <= hospital and len(hospital) == 4 and len(own) == 2
+    assert not hospital & own
+    assert lab.get("/api/lab/orders/counts/", {"online": 1, "status": "cancelled"}).json() == {"all": 1, "hospital": 1, "own": 0}

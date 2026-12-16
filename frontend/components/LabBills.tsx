@@ -271,6 +271,8 @@ type LabDashboard = {
   avg_report_hours: number | null;
   reports_counted: number;
   money: { paid_this_month: number; pending: number; unbilled_orders: number };
+  /** Test requests by where the customer came from (2026-12-16); cancelled ones aren't counted. */
+  requests: Record<"all" | "hospital" | "own", { total: number; in_progress: number; completed: number }>;
   daily_reports: { labels: string[]; values: number[] };
   top_tests: { name: string; count: number }[];
 };
@@ -295,6 +297,17 @@ export function LabDashboardBlocks() {
         <StatCard icon="clock" tone="indigo" label="Average time to report"
                   value={d.avg_report_hours === null ? "—" : d.avg_report_hours < 1 ? "Under 1 h" : d.avg_report_hours < 48 ? `${d.avg_report_hours} h` : `${(d.avg_report_hours / 24).toFixed(1)} days`}
                   detail={d.reports_counted ? `From sample to report, last 30 days (${d.reports_counted} reports)` : "No reports in the last 30 days"} />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        {([
+          ["all", "All test requests", "flask", "blue"],
+          ["hospital", "From hospitals", "hospital", "indigo"],
+          ["own", "Your own customers", "user", "teal"],
+        ] as const).map(([key, label, icon, tone]) => (
+          <StatCard key={key} icon={icon} tone={tone} label={label} value={d.requests[key].total}
+                    detail={`${d.requests[key].in_progress} in progress · ${d.requests[key].completed} completed`}
+                    link={{ href: key === "all" ? "/lab/orders" : `/lab/orders?source=${key}`, label: "Open test orders" }} />
+        ))}
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard icon="rupee" tone="teal" label="Paid this month" value={fmtMoney(d.money.paid_this_month)} link={{ href: "/lab/patients", label: "Open patients" }} />
