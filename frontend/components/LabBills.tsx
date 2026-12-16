@@ -273,6 +273,10 @@ type LabDashboard = {
   money: { paid_this_month: number; pending: number; unbilled_orders: number };
   /** Test requests by where the customer came from (2026-12-16); cancelled ones aren't counted. */
   requests: Record<"all" | "hospital" | "own", { total: number; in_progress: number; completed: number }>;
+  /** Revenue split and each connected hospital's share (2026-12-16). Money comes as strings or numbers. */
+  money_split: Record<"hospital" | "own", { paid_this_month: string | number; pending: string | number }>;
+  hospitals: { link: number; hospital: string; percent: string | null; revenue: string; received: string;
+               hospital_share: string; your_share: string; hospital_share_waiting: string }[];
   daily_reports: { labels: string[]; values: number[] };
   top_tests: { name: string; count: number }[];
 };
@@ -310,10 +314,47 @@ export function LabDashboardBlocks() {
         ))}
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard icon="rupee" tone="teal" label="Paid this month" value={fmtMoney(d.money.paid_this_month)} link={{ href: "/lab/patients", label: "Open patients" }} />
-        <StatCard icon="rupee" tone="orange" label="Waiting to be paid" value={fmtMoney(d.money.pending)} detail="Pending bills" />
+        <StatCard icon="rupee" tone="teal" label="Paid this month" value={fmtMoney(d.money.paid_this_month)}
+                  detail={`From hospitals ${fmtMoney(d.money_split.hospital.paid_this_month)} · your own ${fmtMoney(d.money_split.own.paid_this_month)}`}
+                  link={{ href: "/lab/patients", label: "Open patients" }} />
+        <StatCard icon="rupee" tone="orange" label="Waiting to be paid" value={fmtMoney(d.money.pending)}
+                  detail={`From hospitals ${fmtMoney(d.money_split.hospital.pending)} · your own ${fmtMoney(d.money_split.own.pending)}`} />
         <StatCard icon="file" tone="rose" label="Reports not billed yet" value={d.money.unbilled_orders} detail="Finished orders without a bill" />
       </div>
+      <Panel title={`Hospital shares (${d.hospitals.length})`}>
+        {d.hospitals.length === 0 ? (
+          <EmptyState icon="hospital" title="No connected hospitals" text="Connect with a hospital on Connected Hospitals; its patients' bills and the agreed share show here." />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="text-xs text-slate-500">
+                <tr>
+                  <th className="py-2 pr-4 font-medium">Hospital</th><th className="py-2 pr-4 font-medium">Share</th>
+                  <th className="py-2 pr-4 font-medium">Revenue</th><th className="py-2 pr-4 font-medium">Received</th>
+                  <th className="py-2 pr-4 font-medium">Hospital&apos;s share</th><th className="py-2 pr-4 font-medium">Your share</th><th />
+                </tr>
+              </thead>
+              <tbody>
+                {d.hospitals.map((h) => (
+                  <tr key={h.link} aria-label={h.hospital} className="border-t border-slate-100">
+                    <td className="py-2.5 pr-4 font-[650] text-[#00295c]">{h.hospital}</td>
+                    <td className="py-2.5 pr-4">{h.percent === null ? <span className="text-slate-400">Not agreed yet</span> : `${Number(h.percent)}% to the hospital`}</td>
+                    <td className="py-2.5 pr-4">{fmtMoney(h.revenue)}</td>
+                    <td className="py-2.5 pr-4">{fmtMoney(h.received)}</td>
+                    <td className="py-2.5 pr-4">
+                      {fmtMoney(h.hospital_share)}
+                      {Number(h.hospital_share_waiting) > 0 && <span className="block text-xs text-slate-400">+ {fmtMoney(h.hospital_share_waiting)} when paid</span>}
+                    </td>
+                    <td className="py-2.5 pr-4 font-[650] text-[#00295c]">{fmtMoney(h.your_share)}</td>
+                    <td className="py-2.5 text-right"><Link href={`/lab/hospitals/${h.link}`} className="dash-link text-xs">View details</Link></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-2 text-xs text-slate-500">Revenue = that hospital&apos;s patients&apos; bills here (paid and pending). Shares are worked out from paid bills, by the agreed percentage.</p>
+          </div>
+        )}
+      </Panel>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Panel title="Reports ready per day (last 14 days)">
           {d.daily_reports.values.every((v) => v === 0) ? (

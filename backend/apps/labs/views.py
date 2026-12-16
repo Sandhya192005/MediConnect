@@ -473,6 +473,48 @@ class LabDashboardView(APIView):
         return Response(lab_dashboard(request.provider))
 
 
+def _bills_by_source(bills, source: str):
+    ids = bills.filter(FROM_HOSPITAL).values("pk")
+    return bills.filter(pk__in=ids) if source == "hospital" else bills.exclude(pk__in=ids)
+
+
+def _money(bills, month_start) -> dict:
+    return {
+        "paid_this_month": bills.filter(status=LabBill.Status.COMPLETED, paid_on__gte=month_start)
+                                .aggregate(t=Sum("total"))["t"] or Decimal("0"),
+        "pending": bills.filter(status=LabBill.Status.PENDING).aggregate(t=Sum("total"))["t"] or Decimal("0"),
+    }
+
+
+def _hospital_shares(lab) -> list[dict]:
+    """
+    Each connected hospital: its referred patients' bills here (revenue = paid + pending, received = paid) and the
+    profit share worked out from them (providers.shares: a % of each paid bill). Same rules as the link's page.
+    """
+    from apps.providers.models import HospitalLink, ShareAgreement, ShareEntry
+
+    from .hospital_report import hospital_orders
+
+    out = []
+    links = HospitalLink.objects.filter(provider=lab, status=HospitalLink.Status.CONNECTED).select_related("hospital")
+    for link in links.order_by("hospital__name"):
+        orders = hospital_orders(lab, link.hospital).exclude(status=LabOrder.Status.CANCELLED).values("pk")
+        live = LabBill.objects.filter(lab=lab, order__in=orders).exclude(status=LabBill.Status.CANCELLED)
+        entries = ShareEntry.objects.filter(link=link, lab_bill__isnull=False).exclude(lab_bill__status=LabBill.Status.CANCELLED)
+        counted = entries.filter(status=ShareEntry.Status.COUNTED).aggregate(h=Sum("hospital_share"), b=Sum("business_share"))
+        active = link.share_agreements.filter(status=ShareAgreement.Status.ACTIVE).first()
+        out.append({
+            "link": link.id, "hospital": link.hospital.name,
+            "percent": active.hospital_percent if active else None,
+            "revenue": live.aggregate(t=Sum("total"))["t"] or Decimal("0"),
+            "received": live.filter(status=LabBill.Status.COMPLETED).aggregate(t=Sum("total"))["t"] or Decimal("0"),
+            "hospital_share": counted["h"] or Decimal("0"),
+            "your_share": counted["b"] or Decimal("0"),
+            "hospital_share_waiting": entries.filter(status=ShareEntry.Status.WAITING).aggregate(t=Sum("hospital_share"))["t"] or Decimal("0"),
+        })
+    return out
+
+
 def _request_counts(qs) -> dict:
     S = LabOrder.Status
     live = qs.exclude(status=S.CANCELLED)
@@ -510,6 +552,10 @@ def lab_dashboard(lab) -> dict:
         "reports_counted": len(hours),
         # Test requests split by where the customer came from (owner request 2026-12-16).
         "requests": {name: _request_counts(by_source(orders, name)) for name in ("all", "hospital", "own")},
+        # Revenue split (owner request 2026-12-16): the same two numbers for hospital customers and own customers.
+        "money_split": {name: _money(_bills_by_source(bills, name), month_start) for name in ("hospital", "own")},
+        # One row per connected hospital: its patients' revenue here and the profit share (owner request 2026-12-16).
+        "hospitals": _hospital_shares(lab),
         "money": {
             "paid_this_month": bills.filter(status=LabBill.Status.COMPLETED, paid_on__gte=month_start)
                                     .aggregate(t=Sum("total"))["t"] or Decimal("0"),

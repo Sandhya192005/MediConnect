@@ -186,7 +186,16 @@ Owner request: the lab sees its test requests from hospital customers and from i
 - **Dashboard:** three new cards, **All test requests**, **From hospitals** and **Your own customers**. Each shows the total plus "N in progress · N completed" (cancelled ones aren't counted) and links to Test Orders on that tab (`?source=hospital|own`). Data: `requests` in `/api/lab/dashboard/`.
 - **Test Orders:** tabs **All Customers (N) / Customers from Hospital (N) / My Own Customers (N)**, the same names as Patients, next to To do / Report ready / Cancelled / All. API: `?source=hospital|own` on `/api/lab/orders/`, and `/api/lab/orders/counts/` (same filters).
 - "From a hospital" = a hospital doctor's recommendation, or a walk-in's prescription naming a connected hospital (`labs.views.ORDER_FROM_HOSPITAL`). This is the same rule as the bills' Customers from Hospital.
-- Tests: `labs/test_hospital_report.py::test_the_lab_sees_test_requests_split_by_hospital_and_own_customers`; e2e `lab-link-report.spec.ts`.
+- **Revenue split** (owner request): **Paid this month** and **Waiting to be paid** show "From hospitals ₹… · your own ₹…" under the amount (`money_split`).
+- **Hospital shares** on the Dashboard (owner request: a lab can be connected with many hospitals). One row per connected hospital:
+  - the agreed % ("Not agreed yet" if none);
+  - **Revenue**: that hospital's referred patients' bills here, paid and pending, not cancelled;
+  - **Received**: the paid part;
+  - **Hospital's share**, with "+ ₹… when paid" for pending bills, and **Your share**, both from the share entries of paid bills;
+  - **View details**, which opens the connection page.
+
+  Data: `hospitals` in `/api/lab/dashboard/` (`labs.views._hospital_shares`). Labs still have no profit figure (no cost per test).
+- Tests: `labs/test_hospital_report.py::test_the_lab_sees_test_requests_split_by_hospital_and_own_customers`, `::test_the_lab_dashboard_splits_revenue_and_shows_each_hospitals_share`; e2e `lab-link-report.spec.ts`.
 
 #### Customers from the hospital at a connected lab, like Patient Management (2026-12-16)
 

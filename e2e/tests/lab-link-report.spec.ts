@@ -42,6 +42,11 @@ test("a connected lab and hospital see the hospital's referred tests", async ({ 
   await login(page, lab.email, lab.password, "Lab");
   // Dashboard and Test Orders split hospital customers from the lab's own (2026-12-16): one of each here.
   await expect(page.getByText("From hospitals", { exact: true })).toBeVisible();
+  // Hospital shares (2026-12-16): one row per connected hospital, ₹400 revenue from its patient's pending bill.
+  const shareRow = page.getByRole("region", { name: /^Hospital shares/ }).getByRole("row", { name: e2e().partner_hospital.name });
+  await expect(shareRow).toContainText("Not agreed yet");
+  await expect(shareRow).toContainText("₹400.00");
+  await expect(page.getByText(/From hospitals ₹0\.00 · your own ₹0\.00/)).toBeVisible(); // nothing paid yet
   await page.getByRole("link", { name: "Open test orders" }).nth(3).click(); // Orders to do, All, From hospitals, Your own customers
   await expect(page.getByRole("tab", { name: "My Own Customers (1)" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tab", { name: "Customers from Hospital (1)" })).toBeVisible();

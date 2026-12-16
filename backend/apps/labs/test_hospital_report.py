@@ -162,3 +162,29 @@ def test_the_lab_sees_test_requests_split_by_hospital_and_own_customers(linked):
     assert {w["done"].id, w["waiting"].id, w["gone"].id} <= hospital and len(hospital) == 4 and len(own) == 2
     assert not hospital & own
     assert lab.get("/api/lab/orders/counts/", {"online": 1, "status": "cancelled"}).json() == {"all": 1, "hospital": 1, "own": 0}
+
+
+@pytest.mark.django_db
+def test_the_lab_dashboard_splits_revenue_and_shows_each_hospitals_share(linked, django_capture_on_commit_callbacks):
+    """Owner request 2026-12-16: revenue from hospital customers vs own customers, and each connected hospital's share."""
+    w = linked
+    lab = client_for(w["lab_user"])
+    # ABC proposes 10 %, the lab accepts; a new bill for ABC's waiting order is then paid (₹400 → ₹40 / ₹360).
+    with django_capture_on_commit_callbacks(execute=True):
+        a = client_for(w["desk"]).post(f"/api/hospital-admin/provider-links/{w['link'].id}/share/", {"hospital_percent": "10"}, format="json")
+        lab.post(f"/api/provider/hospital-links/{w['link'].id}/share/accept/", {"agreement": a.json()["pending"]["id"]}, format="json")
+    with django_capture_on_commit_callbacks(execute=True):
+        billing.cancel(LabBill.objects.get(order=w["waiting"], status="pending"), {"reason": "Redo"})
+        billing.complete(billing.create(w["lab"], w["waiting"].id, w["lab_user"], {}), {"method": "upi"})
+    # An own customer's unpaid bill (the patient's own booking).
+    own = LabOrder.objects.filter(lab=w["lab"], source=LabOrder.Source.PATIENT, recommendations__isnull=True).first()
+    billing.create(w["lab"], own.id, w["lab_user"], {})
+
+    d = lab.get("/api/lab/dashboard/").json()
+    assert Decimal(str(d["money_split"]["hospital"]["paid_this_month"])) == Decimal("550")  # ₹150 + ₹400
+    assert Decimal(str(d["money_split"]["own"]["pending"])) == Decimal(own.items.first().price)
+    assert Decimal(str(d["money_split"]["own"]["paid_this_month"])) == 0
+    [abc] = d["hospitals"]  # only connected hospitals (XYZ isn't connected)
+    assert abc["hospital"] == "ABC Hospital" and Decimal(str(abc["percent"])) == Decimal("10")
+    assert (Decimal(str(abc["revenue"])), Decimal(str(abc["received"]))) == (Decimal("550"), Decimal("550"))
+    assert (Decimal(str(abc["hospital_share"])), Decimal(str(abc["your_share"]))) == (Decimal("40"), Decimal("360"))
