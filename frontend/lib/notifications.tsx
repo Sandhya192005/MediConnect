@@ -24,6 +24,8 @@ type State = {
   markAllRead: () => Promise<void>;
   remove: (id: number) => Promise<void>;
   clearAll: () => Promise<void>;
+  /** Fetch the list again (the bell does this when it opens, so a changed link is never stale). */
+  reload: () => void;
   dismissToast: () => void;
 };
 
@@ -131,8 +133,14 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     setUnread(0);
   }, []);
 
+  const reload = useCallback(() => {
+    api<{ unread: number; results: Notification[] }>("/api/notifications/")
+      .then((r) => { setItems(r.results); setUnread(r.unread); })
+      .catch(() => {}); // keep the list we have
+  }, []);
+
   return (
-    <Ctx.Provider value={{ items, unread, connected, toast, markRead, markAllRead, remove, clearAll, dismissToast: () => setToast(null) }}>
+    <Ctx.Provider value={{ items, unread, connected, toast, markRead, markAllRead, remove, clearAll, reload, dismissToast: () => setToast(null) }}>
       {children}
     </Ctx.Provider>
   );

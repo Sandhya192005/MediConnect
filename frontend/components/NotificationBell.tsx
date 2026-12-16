@@ -14,7 +14,7 @@ function timeAgo(iso: string) {
 }
 
 export default function NotificationBell() {
-  const { items, unread, connected, markRead, markAllRead, remove, clearAll } = useNotifications();
+  const { items, unread, connected, markRead, markAllRead, remove, clearAll, reload } = useNotifications();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
   const ref = useRef<HTMLDivElement>(null);
@@ -45,7 +45,7 @@ export default function NotificationBell() {
   return (
     <div className="relative" ref={ref}>
       <button
-        onClick={() => setOpen(!open)}
+        onClick={() => { if (!open) reload(); setOpen(!open); }}
         aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}
         className="relative rounded-full p-2 text-slate-600 hover:bg-slate-100"
       >
