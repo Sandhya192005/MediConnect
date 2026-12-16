@@ -212,7 +212,7 @@ def test_the_revenue_page_splits_the_total_between_the_lab_and_each_hospital(lin
     assert abc["hospital"] == "ABC Hospital" and Decimal(str(abc["share"])) == Decimal("40")
     assert Decimal(str(abc["patients_revenue"])) == Decimal("550")
     # The parts add up to the total.
-    assert Decimal(str(d["lab"]["share"])) + Decimal(str(abc["share"])) == Decimal(str(d["total"]))
+    assert Decimal(str(d["business"]["share"])) + Decimal(str(abc["share"])) == Decimal(str(d["total"]))
     # Other roles can't read it.
     assert client_for(w["desk"]).get("/api/lab/revenue/").status_code == 403
 

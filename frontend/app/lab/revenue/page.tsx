@@ -1,7 +1,7 @@
 "use client";
 
-import { LabRevenuePage } from "@/components/LabRevenue";
+import { ProviderRevenuePage } from "@/components/ProviderRevenue";
 
 export default function Page() {
-  return <LabRevenuePage />;
+  return <ProviderRevenuePage kind="lab" />;
 }

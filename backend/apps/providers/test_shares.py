@@ -203,3 +203,20 @@ def test_share_notifications_open_the_connections_own_page(world, django_capture
     with django_capture_on_commit_callbacks(execute=True):
         w["pharm"].post(f"{P}{link.id}/share/accept/", {"agreement": r.json()["pending"]["id"]}, format="json")
     assert Notification.objects.get(title="Profit share agreed").link == f"/admin/connect-pharmacy/{link.id}"
+
+
+@pytest.mark.django_db
+def test_the_pharmacy_revenue_page_splits_the_total_between_the_pharmacy_and_each_hospital(world, django_capture_on_commit_callbacks):
+    """Owner request 2026-12-16: the lab's Revenue page for pharmacies too (the share is a % of the profit)."""
+    w = world
+    w["sell"](2)  # before any agreement: revenue, no share
+    agree(w, w["shop_link"].id, "10", django_capture_on_commit_callbacks)
+    w["sell"](4, discount="5")  # profit 35 → hospital 3.50
+    d = w["pharm"].get("/api/pharmacy/revenue/").json()
+    total = sum(s.total for s in w["shop"].sales.filter(status="completed"))
+    assert D(str(d["total"])) == total and D(str(d["pending"])) == 0
+    assert D(str(d["profit"])) == D("2") * (D("25") - D("15")) + D("35")
+    [row] = d["hospitals"]
+    assert D(str(row["share"])) == D("3.50") and D(str(row["percent"])) == D("10")
+    assert D(str(d["business"]["share"])) + D(str(row["share"])) == total  # the parts add up to the total
+    assert w["hosp"].get("/api/pharmacy/revenue/").status_code == 403

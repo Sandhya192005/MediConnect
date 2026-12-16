@@ -613,6 +613,6 @@ class LabRevenueView(APIView):
         shared = sum((h["share"] for h in hospitals), Decimal("0"))
         return Response({
             "total": grand, "paid": paid, "pending": grand - paid,
-            "lab": {"name": lab.name, "share": grand - shared},
+            "business": {"name": lab.name, "share": grand - shared},
             "hospitals": hospitals,
         })

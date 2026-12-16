@@ -60,6 +60,14 @@ test("a connected hospital and pharmacy agree a share, and each sale is shared a
   await expect(page.getByTestId("share-business-total")).toHaveText("₹18.00");
   await expect(page.getByRole("listitem", { name: `Order ${sale.number}` }).getByTestId("row-share"))
     .toContainText("hospital ₹2.00 · pharmacy ₹18.00");
+  // Revenue page (2026-12-16): the sale's total in the middle, profit ₹20, hospital ₹2, the pharmacy the rest.
+  const rupees = (v: number) => `₹${v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Revenue" }).click();
+  await expect(page.getByTestId("revenue-total")).toHaveText(rupees(Number(sale.total)));
+  await expect(page.getByTestId("revenue-profit")).toHaveText("₹20.00");
+  const who = page.getByRole("region", { name: "Who gets what" });
+  await expect(who.getByRole("row", { name: e2e().partner_hospital.name })).toContainText("₹2.00");
+  await expect(who.getByRole("row", { name: shop.name })).toContainText(rupees(Number(sale.total) - 2));
   await page.getByRole("button", { name: "Log out" }).click();
 
   // The hospital sees the same shares, never the pharmacy's profit.

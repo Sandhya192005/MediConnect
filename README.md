@@ -180,6 +180,14 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase D — Profit share (below)
 - [x] Phase E — Chatbot, README, full runs (below)
 
+#### Pharmacy: Revenue page (2026-12-16)
+
+Owner request: the lab's Revenue page for pharmacies too (**Revenue** in the pharmacy menu, after Shelves). It's the same page (`components/ProviderRevenue.tsx`, `kind` lab | pharmacy; was `LabRevenue.tsx`), with the pharmacy's numbers:
+- **Total revenue**: every sale that isn't cancelled. Sales are paid at the counter, so nothing is pending. Under it: the pharmacy's **profit** (price minus purchase price, less discounts), which only the pharmacy sees, plus a note if some units have no purchase price.
+- **Split and Who gets what**: as for the lab. A hospital's amount is its agreed % of the **profit** on sales made on its prescriptions after the agreement; the pharmacy keeps the rest, so the parts add up to the total. The column is "Sales on their prescriptions".
+- API `GET /api/pharmacy/revenue/` (`pharmacy/revenue.py`, pharmacies only). The lab API's own part is now called `business` in both (was `lab`).
+- Tests: `providers/test_shares.py::test_the_pharmacy_revenue_page_splits_the_total_between_the_pharmacy_and_each_hospital`; e2e `profit-share.spec.ts` (₹50 sale, ₹20 profit, hospital ₹2, pharmacy ₹48).
+
 #### Profit share: the % box opens only when asked (2026-12-16)
 
 Owner request: once a share is agreed, the percentage box no longer stays on the page. The Profit share panel shows a single **Propose a share** button, or **Propose a new share** once one is agreed. Clicking it opens the % box and note with **Send proposal** and **Cancel**; after sending, the box closes again. Code: `SharePanel` in `components/LinkReport.tsx` (`proposing` state). e2e: `profit-share.spec.ts`.

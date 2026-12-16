@@ -71,6 +71,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { label: "Dashboard", icon: "grid", href: "/pharmacy" },
     { label: "Medicines", icon: "pill", href: "/pharmacy/medicines" },
     { label: "Shelves", icon: "grid", href: "/pharmacy/shelves" },
+    { label: "Revenue", icon: "rupee", href: "/pharmacy/revenue" }, // total revenue and each hospital's share (2026-12-16)
     { label: "Customers", icon: "users", href: "/pharmacy/customers" }, // sales, bills, prescriptions per customer (2026-12-15)
     { label: "Connected Hospitals", icon: "hospital", href: "/pharmacy/hospitals" }, // 2026-12-01
     { label: "Employees", icon: "users", href: "/pharmacy/staff" },
