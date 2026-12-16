@@ -20,7 +20,7 @@ Lab or pharmacy account (IsProvider, its own business only):
 
 The details of one connected link (phases 3-4), only while connected, each side its own link only:
   GET   /api/hospital-admin/provider-links/<id>/report/     the hospital's view (no profit)
-  GET   /api/hospital-admin/provider-links/<id>/bills/<bill>/  one lab bill of a referred customer (2026-12-16)
+  GET   /api/hospital-admin/provider-links/<id>/bills/<bill>/  one lab bill or pharmacy sale of a referred customer (2026-12-16)
   GET   /api/provider/hospital-links/<id>/report/           the pharmacy's or lab's view (with its profit)
 
 The profit share (map phase D, shares.py), on both link APIs, connected links only:
@@ -295,14 +295,21 @@ class HospitalProviderLinkViewSet(_LinkViewSet):
     @action(detail=True, url_path=r"bills/(?P<bill_id>\d+)")
     def bill(self, request, pk=None, bill_id=None):
         """
-        Open a lab bill (owner request 2026-12-16, like Patient Management's Open bill): only bills of this hospital's
-        referred customers at this lab, and only while connected. The same printable bill the lab sees.
+        Open a bill (owner request 2026-12-16, like Patient Management's Open bill): a lab bill, or a pharmacy sale
+        on this hospital's prescription. Only this hospital's referred customers there, and only while connected.
+        The same printable bill the business sees, without its profit or purchase prices.
         """
         link = self._connected(request, pk)
         if link.status != S.CONNECTED:
             raise PermissionDenied("The details show only while you're connected.")
-        if link.provider.kind != Provider.Kind.LAB:
-            raise NotFound()
+        if link.provider.kind == Provider.Kind.PHARMACY:
+            from apps.pharmacy.sales import sale_data
+            from apps.pharmacy.views import SALE_QS
+
+            sale = SALE_QS.filter(pk=bill_id, pharmacy=link.provider, rx_hospital=link.hospital).first()
+            if sale is None:
+                raise NotFound()
+            return Response(sale_data(sale))
         from apps.labs import billing
         from apps.labs.hospital_report import hospital_orders
         from apps.labs.models import LabBill

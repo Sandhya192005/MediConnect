@@ -29,7 +29,8 @@ type PharmacyOrder = {
   method: string;
   total: string;
   discount: string;
-  patient: { name: string; patient_id: string | null };
+  // key/age/gender/phone/address (2026-12-16): the hospital opens each of its customers. key = patient ID, else phone.
+  patient: { name: string; patient_id: string | null; key: string; age: number | null; gender: string; phone: string; address: string };
   medicines: { name: string; quantity: number; unit_price: string; amount: string }[];
   /** Null when it was removed from the records (the sale itself stays in the report). */
   prescription: MedicalRecord | null;
@@ -113,6 +114,8 @@ function Report({ side }: { side: Side }) {
                         detail={t.units_without_cost ? `${t.units_without_cost} unit${t.units_without_cost === 1 ? "" : "s"} without a purchase price not counted` : "Only you see this"} />
             )}
           </div>
+
+          {side === "hospital" && <HospitalCustomers kind="pharmacy" linkId={data.link.id} rows={custRows(data)} />}
 
           <Panel title={`Orders (${orders.length})`}>
             <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -295,7 +298,7 @@ function LabReportView({ side }: { side: Side }) {
             )}
           </div>
 
-          {side === "hospital" && <LabCustomers linkId={data.link.id} orders={data.orders} />}
+          {side === "hospital" && <HospitalCustomers kind="lab" linkId={data.link.id} rows={custRows(data)} />}
 
           <Panel title={`Test requests (${rows.length})`}>
             <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -322,43 +325,73 @@ function LabReportView({ side }: { side: Side }) {
   );
 }
 
-/* ---------- The hospital's customers at a lab (owner request 2026-12-16, like Patient Management) ---------- */
+/* ---------- The hospital's customers at a lab or pharmacy (owner request 2026-12-16, like Patient Management) ---------- */
 
-type LabCustomer = {
-  patient: LabRow["patient"];
-  orders: LabRow[];
-  tests: number;
-  billed: number;
-  share: number; // the hospital's share, counted bills only
-  lastBill: NonNullable<LabRow["bill"]> | null;
+type Kind = "lab" | "pharmacy";
+type CustPatient = { name: string; patient_id: string | null; age: number | null; gender: string; phone: string; address: string };
+/** One lab order or pharmacy sale, in the shape both lists share. */
+type CustRow = {
+  id: number;
+  key: string; // the patient ID, else (pharmacy) the phone number
+  patient: CustPatient;
+  what: string; // the tests or medicines
+  count: number; // tests, or medicine units
+  bill: { id: number; number: string; total: string; date: string; status: string; statusLabel: string } | null;
+  cancelled: boolean;
+  share: RowShare | null;
 };
 
-/** The link's rows grouped by patient: newest first, as the report sends them. */
-function customersOf(orders: LabRow[]): LabCustomer[] {
-  const byId = new Map<string, LabCustomer>();
-  for (const o of orders) {
-    const key = o.patient.patient_id ?? `order-${o.id}`;
-    let c = byId.get(key);
-    if (!c) {
-      c = { patient: o.patient, orders: [], tests: 0, billed: 0, share: 0, lastBill: null };
-      byId.set(key, c);
-    }
-    c.orders.push(o);
-    if (o.test_status !== "cancelled") c.tests += o.tests.length;
-    if (o.bill && o.test_status !== "cancelled") {
-      c.billed += Number(o.bill.total);
-      if (!c.lastBill) c.lastBill = o.bill;
-    }
-    if (o.share?.status === "counted") c.share += Number(o.share.hospital_share);
+function custRows(data: LabReport | PharmacyReport): CustRow[] {
+  if (data.kind === "lab") {
+    return data.orders.map((o) => ({
+      id: o.id, key: o.patient.patient_id ?? `order-${o.id}`, patient: o.patient, what: o.tests.map((x) => x.name).join(", "),
+      count: o.tests.length, cancelled: o.test_status === "cancelled", share: o.share,
+      bill: o.bill && { id: o.bill.id, number: o.bill.number, total: o.bill.total, date: o.bill.issued_on, status: o.payment_status, statusLabel: o.payment_status_label },
+    }));
   }
-  return [...byId.values()];
+  return data.orders.map((o) => ({
+    id: o.id, key: o.patient.key, patient: o.patient, what: o.medicines.map((m) => `${m.name} × ${m.quantity}`).join(", "),
+    count: o.medicines.reduce((n, m) => n + m.quantity, 0), cancelled: o.payment_status === "cancelled", share: o.share,
+    bill: { id: o.id, number: o.number, total: o.total, date: o.sold_at, status: o.payment_status, statusLabel: o.payment_status_label },
+  }));
 }
 
-const billHref = (linkId: number, billId: number) => `/admin/connect-labs/${linkId}/bills/${billId}`;
+type Customer = { key: string; patient: CustPatient; rows: CustRow[]; count: number; billed: number; share: number; lastBill: CustRow["bill"] };
 
-function LabCustomers({ linkId, orders }: { linkId: number; orders: LabRow[] }) {
+/** Rows grouped by customer, newest first (the report's order). Phone and address: the newest ones given. */
+function customersOf(rows: CustRow[]): Customer[] {
+  const byKey = new Map<string, Customer>();
+  for (const r of rows) {
+    let c = byKey.get(r.key);
+    if (!c) {
+      c = { key: r.key, patient: { ...r.patient }, rows: [], count: 0, billed: 0, share: 0, lastBill: null };
+      byKey.set(r.key, c);
+    }
+    c.rows.push(r);
+    c.patient.phone ||= r.patient.phone;
+    c.patient.address ||= r.patient.address;
+    if (!r.cancelled) {
+      c.count += r.count;
+      if (r.bill) {
+        c.billed += Number(r.bill.total);
+        c.lastBill ??= r.bill;
+      }
+    }
+    if (r.share?.status === "counted") c.share += Number(r.share.hospital_share);
+  }
+  return [...byKey.values()];
+}
+
+const KIND = {
+  lab: { base: "/admin/connect-labs", person: "patients", count: "Tests", noun: "lab", empty: "Patients appear here when they book tests your doctors recommended, or walk in with your prescription." },
+  pharmacy: { base: "/admin/connect-pharmacy", person: "customers", count: "Medicines", noun: "pharmacy", empty: "Customers appear here when they buy medicines on a prescription from your hospital or your doctors." },
+} as const;
+const billHref = (kind: Kind, linkId: number | string, billId: number) => `${KIND[kind].base}/${linkId}/bills/${billId}`;
+const personHref = (kind: Kind, linkId: number | string, key: string) => `${KIND[kind].base}/${linkId}/${KIND[kind].person}/${encodeURIComponent(key)}`;
+
+function HospitalCustomers({ kind, linkId, rows }: { kind: Kind; linkId: number; rows: CustRow[] }) {
   const [q, setQ] = useState("");
-  const all = useMemo(() => customersOf(orders), [orders]);
+  const all = useMemo(() => customersOf(rows), [rows]);
   const term = q.trim().toLowerCase();
   const list = all.filter((c) => !term || c.patient.name.toLowerCase().includes(term) || (c.patient.patient_id ?? "").toLowerCase().includes(term)
     || c.patient.phone.replace(/\s/g, "").includes(term.replace(/\s/g, "")) || c.patient.address.toLowerCase().includes(term));
@@ -367,37 +400,32 @@ function LabCustomers({ linkId, orders }: { linkId: number; orders: LabRow[] }) 
       <input className="input mb-4 rounded-xl py-2" placeholder="Search by name, patient ID, phone or address" aria-label="Search customers"
              value={q} onChange={(e) => setQ(e.target.value)} />
       {list.length === 0 ? (
-        <EmptyState icon="users" title={all.length ? "No customers match" : "No customers yet"}
-                    text="Patients appear here when they book tests your doctors recommended, or walk in with your prescription." />
+        <EmptyState icon="users" title={all.length ? "No customers match" : "No customers yet"} text={KIND[kind].empty} />
       ) : (
         <ul className="divide-y divide-slate-100">
           {list.map((c) => (
-            <li key={c.patient.patient_id ?? c.orders[0].id} aria-label={c.patient.name} className="flex flex-col gap-3 py-3 lg:flex-row lg:items-center">
+            <li key={c.key} aria-label={c.patient.name} className="flex flex-col gap-3 py-3 lg:flex-row lg:items-center">
               <div className="flex min-w-0 flex-1 items-center gap-3">
                 <IconTile icon="user" tone="teal" size="sm" />
                 <div className="min-w-0">
                   <p className="truncate text-sm font-[650] text-[#00295c]">
-                    {c.patient.name} {c.patient.patient_id && <span className="ml-1 font-mono text-xs font-normal text-slate-500">{c.patient.patient_id}</span>}
+                    {c.patient.name} <span className="ml-1 font-mono text-xs font-normal text-slate-500">{c.patient.patient_id ?? "No patient ID"}</span>
                   </p>
                   <p className="truncate text-xs text-slate-500">{[c.patient.phone || "No phone", c.patient.address].filter(Boolean).join(" · ")}</p>
                 </div>
               </div>
               <dl className="grid grid-cols-3 gap-4 text-sm lg:w-[26rem]">
-                <div><dt className="text-xs text-slate-500">Tests</dt><dd className="font-[650] text-[#00295c]">{c.tests}</dd></div>
+                <div><dt className="text-xs text-slate-500">{KIND[kind].count}</dt><dd className="font-[650] text-[#00295c]">{c.count}</dd></div>
                 <div><dt className="text-xs text-slate-500">Bills</dt><dd className="font-[650] text-[#00295c]">{money(String(c.billed))}</dd></div>
                 <div><dt className="text-xs text-slate-500">Your share</dt><dd className="font-[650] text-[#00295c]">{money(String(c.share))}</dd></div>
               </dl>
               <div className="flex gap-2">
                 {c.lastBill && (
-                  <Link href={billHref(linkId, c.lastBill.id)} aria-label={`Open bill ${c.lastBill.number} of ${c.patient.name}`} className="btn-outline rounded-xl px-3 py-1.5 text-xs">
+                  <Link href={billHref(kind, linkId, c.lastBill.id)} aria-label={`Open bill ${c.lastBill.number} of ${c.patient.name}`} className="btn-outline rounded-xl px-3 py-1.5 text-xs">
                     Open bill
                   </Link>
                 )}
-                {c.patient.patient_id && (
-                  <Link href={`/admin/connect-labs/${linkId}/patients/${c.patient.patient_id}`} aria-label={`Open ${c.patient.name}`} className="btn-solid rounded-xl px-3 py-1.5 text-xs">
-                    Open
-                  </Link>
-                )}
+                <Link href={personHref(kind, linkId, c.key)} aria-label={`Open ${c.patient.name}`} className="btn-solid rounded-xl px-3 py-1.5 text-xs">Open</Link>
               </div>
             </li>
           ))}
@@ -407,25 +435,28 @@ function LabCustomers({ linkId, orders }: { linkId: number; orders: LabRow[] }) 
   );
 }
 
-/** One customer from the hospital at a lab: details, bills (Open bill) with the hospital's share, tests and reports. */
-export function LabLinkCustomerPage() {
-  const { id, pid } = useParams<{ id: string; pid: string }>();
-  const [data, setData] = useState<LabReport | null>(null);
+/** One customer from the hospital at a lab or pharmacy: details, bills (Open bill) with the hospital's share, and what they had done or bought. */
+export function LinkCustomerPage({ kind }: { kind: Kind }) {
+  const params = useParams<{ id: string; key: string }>();
+  const id = params.id;
+  const key = decodeURIComponent(params.key);
+  const [data, setData] = useState<LabReport | PharmacyReport | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
-    api<LabReport>(`/api/hospital-admin/provider-links/${id}/report/`).then(setData).catch((e) => setError(errorMessage(e)));
+    api<LabReport | PharmacyReport>(`/api/hospital-admin/provider-links/${id}/report/`).then(setData).catch((e) => setError(errorMessage(e)));
   }, [id]);
-  const c = useMemo(() => (data ? customersOf(data.orders).find((x) => x.patient.patient_id === pid.toUpperCase()) ?? null : null), [data, pid]);
-  const bills = c ? c.orders.filter((o) => o.bill) : [];
+  const c = useMemo(() => (data ? customersOf(custRows(data)).find((x) => x.key.toUpperCase() === key.toUpperCase()) ?? null : null), [data, key]);
+  const bills = c ? c.rows.filter((r) => r.bill) : [];
   const p = c?.patient;
+  const ids = new Set(c?.rows.map((r) => r.id));
 
   return (
     <RoleGuard role="hospital">
       <div className="space-y-6">
-        <Link href={`/admin/connect-labs/${id}`} className="dash-link text-sm"><Icon name="arrow" className="h-4 w-4 rotate-180" /> {data?.link.provider.name ?? "Lab"}</Link>
+        <Link href={`${KIND[kind].base}/${id}`} className="dash-link text-sm"><Icon name="arrow" className="h-4 w-4 rotate-180" /> {data?.link.provider.name ?? (kind === "lab" ? "Lab" : "Pharmacy")}</Link>
         {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
         {!data ? (!error && <SkeletonRows rows={5} />) : !c || !p ? (
-          <EmptyState icon="users" title="Not one of your customers here" text="Only patients who came to this lab with your hospital's recommendation or prescription are shown." />
+          <EmptyState icon="users" title="Not one of your customers here" text={`Only customers who came to this ${KIND[kind].noun} with your hospital's prescription are shown.`} />
         ) : (
           <>
             <section aria-label="Customer" className="dash-card flex flex-wrap items-center gap-4 p-5">
@@ -433,11 +464,11 @@ export function LabLinkCustomerPage() {
               <div className="min-w-0 flex-1">
                 <h1 className="text-xl font-bold text-[#00295c]">{p.name}</h1>
                 <p className="text-sm text-slate-500">
-                  Patient ID <span className="font-mono">{p.patient_id}</span>
+                  {p.patient_id ? <>Patient ID <span className="font-mono">{p.patient_id}</span></> : "No patient ID"}
                   {p.age !== null && ` · ${p.age} years`}{p.gender && ` · ${p.gender}`}
                 </p>
                 <p className="text-sm text-slate-500">{[p.phone || "No phone", p.address].filter(Boolean).join(" · ")}</p>
-                <p className="mt-1 text-xs text-slate-500">At {data.link.provider.name}. The lab&apos;s profit stays its own: you see your share only.</p>
+                <p className="mt-1 text-xs text-slate-500">At {data.link.provider.name}. The {KIND[kind].noun}&apos;s profit stays its own: you see your share only.</p>
               </div>
               <div className="grid grid-cols-2 gap-4 text-sm">
                 <div><p className="text-xs text-slate-500">Bills</p><p className="font-[650] text-[#00295c]">{money(String(c.billed))}</p></div>
@@ -447,29 +478,29 @@ export function LabLinkCustomerPage() {
 
             <Panel title={`Bills (${bills.length})`}>
               {bills.length === 0 ? (
-                <EmptyState icon="rupee" title="No bills yet" text="The lab makes a bill when it does the tests." />
+                <EmptyState icon="rupee" title="No bills yet" text={`The ${KIND[kind].noun} makes a bill for each visit.`} />
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
                     <thead className="text-xs text-slate-500">
-                      <tr><th className="py-2 pr-4 font-medium">Bill</th><th className="py-2 pr-4 font-medium">Date</th><th className="py-2 pr-4 font-medium">Tests</th>
+                      <tr><th className="py-2 pr-4 font-medium">Bill</th><th className="py-2 pr-4 font-medium">Date</th><th className="py-2 pr-4 font-medium">{KIND[kind].count}</th>
                         <th className="py-2 pr-4 font-medium">Amount</th><th className="py-2 pr-4 font-medium">Payment</th><th className="py-2 pr-4 font-medium">Your share</th><th /></tr>
                     </thead>
                     <tbody>
-                      {bills.map((o) => (
-                        <tr key={o.id} aria-label={`Bill ${o.bill!.number}`} className="border-t border-slate-100">
-                          <td className="py-2.5 pr-4 font-mono text-xs">{o.bill!.number}</td>
-                          <td className="py-2.5 pr-4">{fmtDate(o.bill!.issued_on)}</td>
-                          <td className="py-2.5 pr-4">{o.tests.map((x) => x.name).join(", ")}</td>
-                          <td className="py-2.5 pr-4 font-[650] text-[#00295c]">{fmtRupees(o.bill!.total)}</td>
+                      {bills.map((r) => (
+                        <tr key={r.id} aria-label={`Bill ${r.bill!.number}`} className="border-t border-slate-100">
+                          <td className="py-2.5 pr-4 font-mono text-xs">{r.bill!.number}</td>
+                          <td className="py-2.5 pr-4">{fmtDate(r.bill!.date)}</td>
+                          <td className="py-2.5 pr-4">{r.what}</td>
+                          <td className="py-2.5 pr-4 font-[650] text-[#00295c]">{fmtRupees(r.bill!.total)}</td>
                           <td className="py-2.5 pr-4">
-                            <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-[650] ring-1 ${PAY_PILL[o.payment_status]}`}>{o.payment_status_label}</span>
+                            <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-[650] ring-1 ${BILL_PILL[r.bill!.status] ?? BILL_PILL.none}`}>{r.bill!.statusLabel}</span>
                           </td>
                           <td className="py-2.5 pr-4">
-                            {o.share ? <>{money(o.share.hospital_share)}{o.share.status !== "counted" && <span className="text-xs text-slate-400"> · {o.share.status_label.toLowerCase()}</span>}</> : "—"}
+                            {r.share ? <>{money(r.share.hospital_share)}{r.share.status !== "counted" && <span className="text-xs text-slate-400"> · {r.share.status_label.toLowerCase()}</span>}</> : "—"}
                           </td>
                           <td className="py-2.5 text-right">
-                            <Link href={billHref(data.link.id, o.bill!.id)} className="btn-outline rounded-xl px-3 py-1.5 text-xs">Open bill</Link>
+                            <Link href={billHref(kind, data.link.id, r.bill!.id)} className="btn-outline rounded-xl px-3 py-1.5 text-xs">Open bill</Link>
                           </td>
                         </tr>
                       ))}
@@ -479,15 +510,28 @@ export function LabLinkCustomerPage() {
               )}
             </Panel>
 
-            <Panel title={`Tests and reports (${c.orders.length})`}>
-              <ul className="space-y-3">{c.orders.map((o) => <LabRowView key={o.id} o={o} />)}</ul>
-            </Panel>
+            {data.kind === "lab" ? (
+              <Panel title={`Tests and reports (${c.rows.length})`}>
+                <ul className="space-y-3">{data.orders.filter((o) => ids.has(o.id)).map((o) => <LabRowView key={o.id} o={o} />)}</ul>
+              </Panel>
+            ) : (
+              <Panel title={`Medicines and prescriptions (${c.rows.length})`}>
+                <ul className="space-y-3">{data.orders.filter((o) => ids.has(o.id)).map((o) => <OrderRow key={o.id} o={o} side="hospital" />)}</ul>
+              </Panel>
+            )}
           </>
         )}
       </div>
     </RoleGuard>
   );
 }
+
+const BILL_PILL: Record<string, string> = {
+  completed: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  pending: "bg-amber-50 text-amber-700 ring-amber-200",
+  cancelled: "bg-slate-100 text-slate-500 ring-slate-200",
+  none: "bg-slate-100 text-slate-500 ring-slate-200",
+};
 
 function LabRowView({ o }: { o: LabRow }) {
   return (

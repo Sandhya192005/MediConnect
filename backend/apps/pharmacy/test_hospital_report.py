@@ -95,7 +95,8 @@ def test_the_pharmacy_sees_only_this_hospitals_prescription_sales_with_its_profi
     assert (Decimal(t["sales_total"]), Decimal(t["profit"]), t["units_without_cost"]) == (Decimal("70"), Decimal("15"), 1)
     first, cancelled = data["orders"][1], data["orders"][0]  # newest first
     assert first["number"] == w["first"].number and first["payment_status_label"] == "Completed"
-    assert first["patient"] == {"name": "Nila R", "patient_id": w["pid"]}
+    assert first["patient"] == {"name": "Nila R", "patient_id": w["pid"], "key": w["pid"], "age": None, "gender": "",
+                                "phone": "", "address": ""}
     assert first["medicines"] == [{"name": "Azithral 500 mg (Tablet)", "quantity": 3, "unit_price": "25.00", "amount": "75.00"}]
     assert first["prescription"]["title"] == "Antibiotics"
     assert first["prescription"]["uploaded_by_doctor_name"] == "Dr. Asha K"
@@ -176,3 +177,23 @@ def test_a_sale_keeps_the_hospital_it_was_made_for(world):
     first = Sale.objects.get(pk=w["first"].pk)
     assert first.rx_hospital == w["abc"]
     assert Sale.objects.filter(rx_hospital=w["abc"]).count() == 2 and Sale.objects.filter(rx_hospital__isnull=True).count() == 2
+
+
+@pytest.mark.django_db
+def test_the_hospital_sees_its_customers_contact_and_opens_their_bills(world):
+    """Owner request 2026-12-16: phone, address and Open bill for the hospital's own customers at the pharmacy."""
+    w = world
+    Sale.objects.filter(pk=w["first"].pk).update(customer_phone="98400 22222", customer_address="7, Lake Road")
+    desk = client_for(w["desk"])
+    base = f"/api/hospital-admin/provider-links/{w['link'].id}"
+    first = next(r for r in desk.get(f"{base}/report/").json()["orders"] if r["id"] == w["first"].id)
+    assert (first["patient"]["phone"], first["patient"]["address"]) == ("98400 22222", "7, Lake Road")
+    bill = desk.get(f"{base}/bills/{w['first'].id}/").json()
+    assert (bill["number"], Decimal(str(bill["total"]))) == (w["first"].number, Decimal("70"))
+    text = str(bill)
+    assert "profit" not in text and "purchase_price" not in text  # the pharmacy's profit stays private
+    # Never another sale: one on another hospital's prescription, or without a prescription.
+    for other in Sale.objects.filter(pharmacy=w["shop"]).exclude(rx_hospital=w["abc"]):
+        assert desk.get(f"{base}/bills/{other.id}/").status_code == 404
+    HospitalLink.objects.filter(pk=w["link"].pk).update(status="disconnected")
+    assert desk.get(f"{base}/bills/{w['first'].id}/").status_code == 403

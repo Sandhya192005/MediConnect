@@ -38,7 +38,7 @@ test("a connected pharmacy and hospital see the hospital's prescription purchase
   // The pharmacy sells on it (cost ₹15, price ₹25, 2 units), and sells something else without a prescription.
   const azi = await (await request.post(`${API}/api/pharmacy/medicines/`, { headers: S, data: { brand_name: "Azithral", strength: "500 mg", sale_price: "25.00" } })).json();
   await request.post(`${API}/api/pharmacy/medicines/${azi.id}/batches/`, { headers: S, data: { batch_no: "AZ1", expiry_date: day(200), received_quantity: 10, purchase_price: "15.00" } });
-  const sale = await (await request.post(`${API}/api/pharmacy/sales/`, { headers: S, data: { items: [{ medicine: azi.id, quantity: 2 }], method: "upi", prescription: rx.id } })).json();
+  const sale = await (await request.post(`${API}/api/pharmacy/sales/`, { headers: S, data: { items: [{ medicine: azi.id, quantity: 2 }], method: "upi", prescription: rx.id, customer_phone: "98400 44444", customer_address: "6, Beach Road, Chennai" } })).json();
   expect(sale.number).toBeTruthy();
   await request.post(`${API}/api/pharmacy/sales/`, { headers: S, data: { items: [{ medicine: azi.id, quantity: 1 }], method: "cash", customer_name: "Walk-in" } });
 
@@ -64,6 +64,25 @@ test("a connected pharmacy and hospital see the hospital's prescription purchase
   await page.getByRole("link", { name: `View ${shop.name}` }).click();
   await expect(page.getByRole("listitem", { name: `Order ${sale.number}` })).toContainText("Azithral 500 mg");
   await expect(page.getByText("Profit", { exact: true })).toHaveCount(0);
+
+  // Customers from the hospital (2026-12-16), like Patient Management: phone, address, Open bill, Open; no profit.
+  const customers = page.getByRole("region", { name: /^Customers from your hospital/ });
+  const customer = customers.getByRole("listitem", { name: "Esha Patient" });
+  await expect(customer).toContainText("98400 44444 · 6, Beach Road, Chennai");
+  await customer.getByRole("link", { name: /^Open bill / }).click();
+  await expect(page.getByTestId("slip-total")).toContainText("50");
+  await page.goBack();
+  await customers.getByRole("link", { name: "Open Esha Patient" }).click();
+  const card = page.getByRole("region", { name: "Customer" });
+  await expect(card).toContainText(e2e().patient.patient_id);
+  await expect(card).toContainText("98400 44444 · 6, Beach Road, Chennai");
+  const bills = page.getByRole("region", { name: /^Bills \(/ });
+  await expect(bills.getByRole("row", { name: `Bill ${sale.number}` })).toContainText("Azithral 500 mg (Tablet) × 2");
+  await expect(page.getByText("Profit", { exact: true })).toHaveCount(0);
+  await bills.getByRole("link", { name: "Open bill" }).first().click();
+  await expect(page.getByTestId("slip-total")).toContainText("50");
+  await page.goBack();
+  await page.getByRole("link", { name: shop.name }).click();
 
   // The patient deletes the prescription: the sale stays in the report, the prescription isn't shown any more.
   const del = await request.delete(`${API}/api/records/${rx.id}/`, { headers: { Authorization: `Bearer ${await patientToken(request)}` } });

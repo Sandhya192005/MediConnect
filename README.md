@@ -185,7 +185,7 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 Owner request: the hospital opens a connected lab and sees the customers who came with its own recommendation or prescription, each with their details and bills, like Patient Management. Owner decisions:
 - The lab's profit stays private: the hospital sees **its own share** only.
 - The hospital sees the customers' **phone and address**.
-- It's built inside each lab's details page, not as a new page. Phase 1 = lab, phase 2 = pharmacy.
+- It's built inside each lab's and pharmacy's details page, not as a new page. Phase 1 = lab, phase 2 = pharmacy.
 
 **Phase 1 (lab):**
 - **Connect Labs → View details** has a new **Customers from your hospital** panel. Each row shows the name, patient ID, phone · address, the number of tests, the bills, and **your share**, with **Open bill** (the newest bill) and **Open**. Search matches name, ID, phone or address.
@@ -193,6 +193,14 @@ Owner request: the hospital opens a connected lab and sees the customers who cam
 - **Open bill** goes to `/admin/connect-labs/<link>/bills/<bill>`: the lab's printable bill (`SlipPage`), served by `GET /api/hospital-admin/provider-links/<link>/bills/<bill>/`. That endpoint returns only bills of the hospital's referred customers at that lab, only while connected (otherwise 403), and 404 for any other bill or hospital.
 - The report rows (`labs/hospital_report.py`) now carry the patient's age, gender, phone and address (`labs.patients.contact`: the lab's copy, else a home visit's, else the patient's own), plus the bill's id and date.
 - Tests: `labs/test_hospital_report.py::test_the_hospital_sees_its_customers_contact_and_opens_their_bills`; e2e `lab-link-report.spec.ts`.
+
+**Phase 2 (pharmacy):**
+- **Connect Pharmacy → View details** gets the same **Customers from your hospital** panel. It covers sales on a prescription from the hospital or its doctors. Customers are grouped by patient ID, else by phone number, like the pharmacy's own Customers page. Each row has the medicine units, bills, your share, **Open bill** and **Open**.
+- **Open** goes to `/admin/connect-pharmacy/<link>/customers/<key>`: details, **Bills (N)** (each sale with its medicines, amount, Completed / Cancelled, your share and **Open bill**), then **Medicines and prescriptions**.
+- **Open bill** goes to `/admin/connect-pharmacy/<link>/bills/<sale>`: the pharmacy's printable bill (`pharmacy.sales.sale_data`, which has no profit or purchase prices). It uses the same endpoint as the lab, limited to sales with `rx_hospital` = this hospital at this pharmacy.
+- The pharmacy report rows (`pharmacy/hospital_report.py`) now carry `key`, age, gender, phone and address. Phone and address are what the counter typed, else the patient's own.
+- Lab and pharmacy share one list and one person page in `components/LinkReport.tsx` (`HospitalCustomers`, `LinkCustomerPage`). The lab route folder was renamed `[pid]` → `[key]`; the address is unchanged.
+- Tests: `pharmacy/test_hospital_report.py::test_the_hospital_sees_its_customers_contact_and_opens_their_bills`; e2e `pharmacy-link-report.spec.ts`, `lab-link-report.spec.ts`, `profit-share.spec.ts`.
 
 #### Address for doctors, nurses and other staff (2026-12-15)
 

@@ -20,6 +20,7 @@ from django.db.models import Prefetch
 from apps.records.serializers import MedicalRecordSerializer
 from apps.records.services import records_visible_to
 
+from .customers import customer_key
 from .models import Sale, SaleItem, SaleItemBatch
 
 ZERO = Decimal("0")
@@ -62,8 +63,14 @@ def report(link, *, for_pharmacy: bool, request) -> dict:
             "payment_status": "completed" if s.status == Sale.Status.COMPLETED else "cancelled",
             "payment_status_label": "Completed" if s.status == Sale.Status.COMPLETED else "Cancelled",
             "method": s.method, "total": str(s.total), "discount": str(s.discount),
+            # key/age/gender/phone/address (2026-12-16): the hospital opens each of its customers, like Patient
+            # Management. Phone and address as the counter typed them, else the patient's own.
             "patient": {"name": (s.patient.get_full_name() if s.patient else "") or s.customer_name or "Patient",
-                        "patient_id": profile.patient_id if profile else None},
+                        "patient_id": profile.patient_id if profile else None, "key": customer_key(s),
+                        "age": profile.age if profile else None,
+                        "gender": profile.get_gender_display() if profile and profile.gender else "",
+                        "phone": s.customer_phone or (s.patient.phone if s.patient else ""),
+                        "address": s.customer_address or (profile.address if profile else "")},
             "medicines": [{"name": i.name, "quantity": i.quantity, "unit_price": str(i.unit_price), "amount": str(i.amount)}
                           for i in s.items.all()],
             "prescription": (MedicalRecordSerializer(s.prescription, context={"request": request}).data
