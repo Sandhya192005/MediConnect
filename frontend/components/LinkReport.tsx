@@ -618,6 +618,8 @@ function SharePanel({ share, side, kind, linkId, onChange }: { share: LinkShare;
   const [percent, setPercent] = useState("");
   const [note, setNote] = useState("");
   const [declining, setDeclining] = useState(false);
+  // The % box stays closed until someone clicks Propose (owner request 2026-12-16).
+  const [proposing, setProposing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -629,6 +631,7 @@ function SharePanel({ share, side, kind, linkId, onChange }: { share: LinkShare;
       setPercent("");
       setNote("");
       setDeclining(false);
+      setProposing(false);
       onChange();
     } catch (e) {
       setError(errorMessage(e));
@@ -686,15 +689,20 @@ function SharePanel({ share, side, kind, linkId, onChange }: { share: LinkShare;
               )}
             </div>
           </div>
+        ) : !proposing ? (
+          <button type="button" onClick={() => setProposing(true)} className="btn-outline px-4 py-2 text-sm">
+            {share.active ? "Propose a new share" : "Propose a share"}
+          </button>
         ) : (
           <form onSubmit={(e) => { e.preventDefault(); post("", { hospital_percent: percent, note }); }} aria-label="Propose a share" className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <label className="text-xs font-medium text-slate-700">Hospital&apos;s share (%)
-              <input className="input mt-1 w-28" inputMode="decimal" value={percent} onChange={(e) => setPercent(e.target.value)} placeholder="e.g. 10" />
+              <input className="input mt-1 w-28" inputMode="decimal" value={percent} onChange={(e) => setPercent(e.target.value)} placeholder="e.g. 10" autoFocus />
             </label>
             <label className="flex-1 text-xs font-medium text-slate-700">Note (optional)
               <input className="input mt-1" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
             </label>
-            <button disabled={busy || !percent.trim()} className="btn-solid px-4 py-2 text-sm">{share.active ? "Propose a new share" : "Propose"}</button>
+            <button disabled={busy || !percent.trim()} className="btn-solid px-4 py-2 text-sm">Send proposal</button>
+            <button type="button" onClick={() => { setProposing(false); setPercent(""); setNote(""); }} className="btn-ghost px-4 py-2 text-sm">Cancel</button>
           </form>
         )}
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}

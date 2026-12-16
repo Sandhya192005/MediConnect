@@ -33,9 +33,12 @@ test("a connected hospital and pharmacy agree a share, and each sale is shared a
   await page.setViewportSize({ width: 1280, height: 900 });
   await login(page, e2e().admin.email);
   await page.goto(`/admin/connect-pharmacy/${link.id}`);
+  // The % box is closed until Propose a share is clicked (owner request 2026-12-16).
+  await expect(page.getByRole("form", { name: "Propose a share" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Propose a share" }).click();
   const propose = page.getByRole("form", { name: "Propose a share" });
   await propose.getByLabel(/Hospital's share/).fill("10");
-  await propose.getByRole("button", { name: "Propose" }).click();
+  await propose.getByRole("button", { name: "Send proposal" }).click();
   await expect(page.getByText("You proposed: hospital 10.00%")).toBeVisible();
   await page.getByRole("button", { name: "Log out" }).click();
 
@@ -44,6 +47,9 @@ test("a connected hospital and pharmacy agree a share, and each sale is shared a
   await page.goto(`/pharmacy/hospitals/${link.id}`);
   await page.getByRole("button", { name: "Accept 10.00%" }).click();
   await expect(page.getByTestId("share-agreed")).toContainText("hospital 10.00% · pharmacy 90.00%");
+  // Once agreed the form stays hidden; only "Propose a new share" shows (owner request 2026-12-16).
+  await expect(page.getByRole("form", { name: "Propose a share" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Propose a new share" })).toBeVisible();
 
   // A sale on the hospital's prescription: the background worker works out the shares.
   const sale = await (await request.post(`${API}/api/pharmacy/sales/`, { headers: S, data: { items: [{ medicine: azi.id, quantity: 2 }], method: "upi", prescription: rx.id } })).json();

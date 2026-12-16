@@ -180,6 +180,10 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase D — Profit share (below)
 - [x] Phase E — Chatbot, README, full runs (below)
 
+#### Profit share: the % box opens only when asked (2026-12-16)
+
+Owner request: once a share is agreed, the percentage box no longer stays on the page. The Profit share panel shows a single **Propose a share** button, or **Propose a new share** once one is agreed. Clicking it opens the % box and note with **Send proposal** and **Cancel**; after sending, the box closes again. Code: `SharePanel` in `components/LinkReport.tsx` (`proposing` state). e2e: `profit-share.spec.ts`.
+
 #### Every notification opens its own page: phase 1 (2026-12-16)
 
 Owner request: in every role, clicking a notification opens the page of the thing it is about, not a general list. Phase 1 covers notifications whose item already has its own page:
