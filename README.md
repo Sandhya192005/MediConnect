@@ -182,7 +182,7 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 
 #### Revenue: real percentages in "Agreed share" (2026-12-16)
 
-Owner request: the lab's or pharmacy's own row no longer says "The rest". It lists its real share with each hospital whose share was accepted ("90% with ABC Hospital", one line each), plus "100% of your own customers" (lab) or "100% of other sales" (pharmacy). Each hospital row shows its % with "accepted · your lab 90%" (or pharmacy) under it, or "Not agreed yet". e2e: `lab-link-report.spec.ts`.
+Owner request: the lab's or pharmacy's own row no longer says "The rest". It shows just the percentage it keeps: "85%" when a hospital takes 15% (one line per hospital if several, the hospital's name on hover; "100%" when no share is agreed). Each hospital row shows its % with "accepted · you 85%" under it, or "Not agreed yet". The owner asked for just the number after trying longer wordings. e2e: `lab-link-report.spec.ts`.
 
 #### Pharmacy: Revenue page (2026-12-16)
 

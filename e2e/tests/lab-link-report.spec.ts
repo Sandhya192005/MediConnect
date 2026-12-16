@@ -57,9 +57,8 @@ test("a connected lab and hospital see the hospital's referred tests", async ({ 
   const who = page.getByRole("region", { name: "Who gets what" });
   await expect(who.getByRole("row", { name: lab.name })).toContainText("₹360.00");
   await expect(who.getByRole("row", { name: lab.name })).toContainText("90%");
-  await expect(who.getByTestId("self-share")).toContainText(`90% with ${e2e().partner_hospital.name}`);
-  await expect(who.getByTestId("self-share")).toContainText("100% of your own customers");
-  await expect(who.getByRole("row", { name: e2e().partner_hospital.name })).toContainText("accepted · your lab 90%");
+  await expect(who.getByTestId("self-share")).toHaveText("90%");
+  await expect(who.getByRole("row", { name: e2e().partner_hospital.name })).toContainText("accepted · you 90%");
   await expect(who.getByRole("row", { name: e2e().partner_hospital.name })).toContainText("₹40.00");
   await expect(page.getByRole("img", { name: /^Revenue split:/ })).toBeVisible();
   await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Dashboard" }).click();

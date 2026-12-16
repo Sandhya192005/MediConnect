@@ -152,10 +152,12 @@ export function ProviderRevenuePage({ kind }: { kind: Kind }) {
                         {/* The real split per hospital instead of "The rest" (owner request 2026-12-16). */}
                         <td className="py-2.5 pr-4 text-slate-600" data-testid="self-share">
                           <ul className="space-y-0.5">
-                            {d.hospitals.filter((h) => h.percent !== null).map((h) => (
-                              <li key={h.link}>{100 - Number(h.percent)}% with {h.hospital}</li>
-                            ))}
-                            <li>100% {kind === "lab" ? "of your own customers" : "of other sales"}</li>
+                            {/* Just the percentage you keep (owner request 2026-12-16); one per hospital if several. */}
+                            {d.hospitals.some((h) => h.percent !== null)
+                              ? d.hospitals.filter((h) => h.percent !== null).map((h) => (
+                                  <li key={h.link} title={`With ${h.hospital}`}>{100 - Number(h.percent)}%</li>
+                                ))
+                              : <li>100%</li>}
                           </ul>
                         </td>
                         <td className="py-2.5 pr-4 text-right">{fmtMoney(d.total)}</td>
@@ -174,7 +176,7 @@ export function ProviderRevenuePage({ kind }: { kind: Kind }) {
                             </td>
                             <td className="py-2.5 pr-4">
                               {h.percent === null ? <span className="text-slate-400">Not agreed yet</span> : (
-                                <>{Number(h.percent)}% <span className="block text-xs text-slate-400">accepted · your {kind} {100 - Number(h.percent)}%</span></>
+                                <>{Number(h.percent)}% <span className="block text-xs text-slate-400">accepted · you {100 - Number(h.percent)}%</span></>
                               )}
                             </td>
                             <td className="py-2.5 pr-4 text-right">{fmtMoney(h.patients_revenue)}</td>
