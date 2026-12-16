@@ -60,7 +60,8 @@ def test_the_lab_sees_only_this_hospitals_referrals_with_its_money(linked):
     assert set(rows) == {w["done"].id, w["waiting"].id, w["gone"].id}  # never XYZ's, the patient's own, or walk-ins
     done = rows[w["done"].id]
     assert (done["test_status_label"], done["payment_status_label"]) == ("Completed", "Completed")
-    assert done["patient"] == {"name": "Nila R", "patient_id": w["pid"]} and done["recommended_by"] == "Dr. Asha K"
+    assert done["patient"] == {"name": "Nila R", "patient_id": w["pid"], "age": None, "gender": "", "phone": "", "address": ""}
+    assert done["recommended_by"] == "Dr. Asha K"
     assert done["tests"] == [{"name": "Fasting blood sugar", "price": "150.00"}] and done["report"]["record_type"] == "lab_report"
     waiting = rows[w["waiting"].id]
     assert (waiting["test_status_label"], waiting["payment_status_label"], waiting["report"]) == ("In Progress", "Pending", None)
@@ -117,3 +118,29 @@ def test_a_walk_in_whose_prescription_names_a_connected_hospital_is_in_its_repor
     own = client_for(w["patient"]).post("/api/labs/orders/", {"lab": w["lab"].id, "tests": [w["cbc"].id],
                                                               "hospital": w["abc"].id}, format="json")
     assert own.status_code == 201 and LabOrder.objects.get(pk=own.json()["id"]).referred_by_hospital is None
+
+
+@pytest.mark.django_db
+def test_the_hospital_sees_its_customers_contact_and_opens_their_bills(linked):
+    """Owner request 2026-12-16: phone, address and Open bill for the hospital's own referred customers only."""
+    from .patients import remember
+
+    w = linked
+    remember(w["lab"], w["patient"], phone="98400 11111", address="4, Gandhi Street")
+    desk = client_for(w["desk"])
+    base = f"/api/hospital-admin/provider-links/{w['link'].id}"
+    done = next(r for r in desk.get(f"{base}/report/").json()["orders"] if r["id"] == w["done"].id)
+    assert (done["patient"]["phone"], done["patient"]["address"]) == ("98400 11111", "4, Gandhi Street")
+    bill = desk.get(f"{base}/bills/{done['bill']['id']}/").json()
+    assert (bill["number"], Decimal(bill["total"]), bill["status"]) == (done["bill"]["number"], Decimal("150"), "completed")
+    assert "base_amount" not in bill and "profit" not in bill  # the lab's profit stays private
+    # Never another customer's bill: a walk-in's at the same lab, nor through another hospital's account.
+    walk_in = LabOrder.objects.filter(lab=w["lab"], source=LabOrder.Source.LAB).first()
+    other = billing.create(w["lab"], walk_in.id, w["lab_user"], {})
+    assert desk.get(f"{base}/bills/{other.id}/").status_code == 404
+    xyz_desk = User.objects.create_user("desk@xyz.com", "pw", role="hospital")
+    HospitalAdmin.objects.create(user=xyz_desk, hospital=w["xyz"])
+    assert client_for(xyz_desk).get(f"{base}/bills/{done['bill']['id']}/").status_code == 404
+    # Disconnected: closed.
+    HospitalLink.objects.filter(pk=w["link"].pk).update(status="disconnected")
+    assert desk.get(f"{base}/bills/{done['bill']['id']}/").status_code == 403

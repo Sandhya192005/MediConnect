@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
-import { fmtDateTime, fmtRupees, type MedicalRecord } from "@/lib/types";
+import { fmtDate, fmtDateTime, fmtRupees, type MedicalRecord } from "@/lib/types";
 import { EmptyState, IconTile, Panel, SkeletonRows, StatCard } from "./DashboardShell";
 import type { HospitalLink } from "./HospitalLinks";
 import Icon from "./Icons";
@@ -187,7 +187,8 @@ type LabRow = {
   id: number;
   created_at: string;
   sample_id: string;
-  patient: { name: string; patient_id: string | null };
+  // age, gender, phone, address: the hospital sees its own referred customers' details too (2026-12-16).
+  patient: { name: string; patient_id: string | null; age: number | null; gender: string; phone: string; address: string };
   tests: { name: string; price: string }[];
   test_status: "in_progress" | "completed" | "cancelled";
   test_status_label: string;
@@ -196,7 +197,7 @@ type LabRow = {
   cancel_reason: string;
   payment_status: "pending" | "completed" | "none";
   payment_status_label: string;
-  bill: { number: string; total: string } | null;
+  bill: { id: number; number: string; total: string; issued_on: string } | null;
   /** A doctor's recommendation on MediConnect, or a walk-in's prescription as the lab recorded it. */
   referral: "recommendation" | "prescription";
   recommended_by: string | null;
@@ -294,6 +295,8 @@ function LabReportView({ side }: { side: Side }) {
             )}
           </div>
 
+          {side === "hospital" && <LabCustomers linkId={data.link.id} orders={data.orders} />}
+
           <Panel title={`Test requests (${rows.length})`}>
             <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
               <input className="input rounded-xl py-2" placeholder="Search patient, patient ID or test" aria-label="Search test requests"
@@ -316,6 +319,173 @@ function LabReportView({ side }: { side: Side }) {
         </>
       )}
     </div>
+  );
+}
+
+/* ---------- The hospital's customers at a lab (owner request 2026-12-16, like Patient Management) ---------- */
+
+type LabCustomer = {
+  patient: LabRow["patient"];
+  orders: LabRow[];
+  tests: number;
+  billed: number;
+  share: number; // the hospital's share, counted bills only
+  lastBill: NonNullable<LabRow["bill"]> | null;
+};
+
+/** The link's rows grouped by patient: newest first, as the report sends them. */
+function customersOf(orders: LabRow[]): LabCustomer[] {
+  const byId = new Map<string, LabCustomer>();
+  for (const o of orders) {
+    const key = o.patient.patient_id ?? `order-${o.id}`;
+    let c = byId.get(key);
+    if (!c) {
+      c = { patient: o.patient, orders: [], tests: 0, billed: 0, share: 0, lastBill: null };
+      byId.set(key, c);
+    }
+    c.orders.push(o);
+    if (o.test_status !== "cancelled") c.tests += o.tests.length;
+    if (o.bill && o.test_status !== "cancelled") {
+      c.billed += Number(o.bill.total);
+      if (!c.lastBill) c.lastBill = o.bill;
+    }
+    if (o.share?.status === "counted") c.share += Number(o.share.hospital_share);
+  }
+  return [...byId.values()];
+}
+
+const billHref = (linkId: number, billId: number) => `/admin/connect-labs/${linkId}/bills/${billId}`;
+
+function LabCustomers({ linkId, orders }: { linkId: number; orders: LabRow[] }) {
+  const [q, setQ] = useState("");
+  const all = useMemo(() => customersOf(orders), [orders]);
+  const term = q.trim().toLowerCase();
+  const list = all.filter((c) => !term || c.patient.name.toLowerCase().includes(term) || (c.patient.patient_id ?? "").toLowerCase().includes(term)
+    || c.patient.phone.replace(/\s/g, "").includes(term.replace(/\s/g, "")) || c.patient.address.toLowerCase().includes(term));
+  return (
+    <Panel title={`Customers from your hospital (${all.length})`}>
+      <input className="input mb-4 rounded-xl py-2" placeholder="Search by name, patient ID, phone or address" aria-label="Search customers"
+             value={q} onChange={(e) => setQ(e.target.value)} />
+      {list.length === 0 ? (
+        <EmptyState icon="users" title={all.length ? "No customers match" : "No customers yet"}
+                    text="Patients appear here when they book tests your doctors recommended, or walk in with your prescription." />
+      ) : (
+        <ul className="divide-y divide-slate-100">
+          {list.map((c) => (
+            <li key={c.patient.patient_id ?? c.orders[0].id} aria-label={c.patient.name} className="flex flex-col gap-3 py-3 lg:flex-row lg:items-center">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <IconTile icon="user" tone="teal" size="sm" />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-[650] text-[#00295c]">
+                    {c.patient.name} {c.patient.patient_id && <span className="ml-1 font-mono text-xs font-normal text-slate-500">{c.patient.patient_id}</span>}
+                  </p>
+                  <p className="truncate text-xs text-slate-500">{[c.patient.phone || "No phone", c.patient.address].filter(Boolean).join(" · ")}</p>
+                </div>
+              </div>
+              <dl className="grid grid-cols-3 gap-4 text-sm lg:w-[26rem]">
+                <div><dt className="text-xs text-slate-500">Tests</dt><dd className="font-[650] text-[#00295c]">{c.tests}</dd></div>
+                <div><dt className="text-xs text-slate-500">Bills</dt><dd className="font-[650] text-[#00295c]">{money(String(c.billed))}</dd></div>
+                <div><dt className="text-xs text-slate-500">Your share</dt><dd className="font-[650] text-[#00295c]">{money(String(c.share))}</dd></div>
+              </dl>
+              <div className="flex gap-2">
+                {c.lastBill && (
+                  <Link href={billHref(linkId, c.lastBill.id)} aria-label={`Open bill ${c.lastBill.number} of ${c.patient.name}`} className="btn-outline rounded-xl px-3 py-1.5 text-xs">
+                    Open bill
+                  </Link>
+                )}
+                {c.patient.patient_id && (
+                  <Link href={`/admin/connect-labs/${linkId}/patients/${c.patient.patient_id}`} aria-label={`Open ${c.patient.name}`} className="btn-solid rounded-xl px-3 py-1.5 text-xs">
+                    Open
+                  </Link>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+/** One customer from the hospital at a lab: details, bills (Open bill) with the hospital's share, tests and reports. */
+export function LabLinkCustomerPage() {
+  const { id, pid } = useParams<{ id: string; pid: string }>();
+  const [data, setData] = useState<LabReport | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    api<LabReport>(`/api/hospital-admin/provider-links/${id}/report/`).then(setData).catch((e) => setError(errorMessage(e)));
+  }, [id]);
+  const c = useMemo(() => (data ? customersOf(data.orders).find((x) => x.patient.patient_id === pid.toUpperCase()) ?? null : null), [data, pid]);
+  const bills = c ? c.orders.filter((o) => o.bill) : [];
+  const p = c?.patient;
+
+  return (
+    <RoleGuard role="hospital">
+      <div className="space-y-6">
+        <Link href={`/admin/connect-labs/${id}`} className="dash-link text-sm"><Icon name="arrow" className="h-4 w-4 rotate-180" /> {data?.link.provider.name ?? "Lab"}</Link>
+        {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
+        {!data ? (!error && <SkeletonRows rows={5} />) : !c || !p ? (
+          <EmptyState icon="users" title="Not one of your customers here" text="Only patients who came to this lab with your hospital's recommendation or prescription are shown." />
+        ) : (
+          <>
+            <section aria-label="Customer" className="dash-card flex flex-wrap items-center gap-4 p-5">
+              <IconTile icon="user" tone="teal" />
+              <div className="min-w-0 flex-1">
+                <h1 className="text-xl font-bold text-[#00295c]">{p.name}</h1>
+                <p className="text-sm text-slate-500">
+                  Patient ID <span className="font-mono">{p.patient_id}</span>
+                  {p.age !== null && ` · ${p.age} years`}{p.gender && ` · ${p.gender}`}
+                </p>
+                <p className="text-sm text-slate-500">{[p.phone || "No phone", p.address].filter(Boolean).join(" · ")}</p>
+                <p className="mt-1 text-xs text-slate-500">At {data.link.provider.name}. The lab&apos;s profit stays its own: you see your share only.</p>
+              </div>
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div><p className="text-xs text-slate-500">Bills</p><p className="font-[650] text-[#00295c]">{money(String(c.billed))}</p></div>
+                <div><p className="text-xs text-slate-500">Your share</p><p data-testid="customer-share" className="font-[650] text-[#00295c]">{money(String(c.share))}</p></div>
+              </div>
+            </section>
+
+            <Panel title={`Bills (${bills.length})`}>
+              {bills.length === 0 ? (
+                <EmptyState icon="rupee" title="No bills yet" text="The lab makes a bill when it does the tests." />
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="text-xs text-slate-500">
+                      <tr><th className="py-2 pr-4 font-medium">Bill</th><th className="py-2 pr-4 font-medium">Date</th><th className="py-2 pr-4 font-medium">Tests</th>
+                        <th className="py-2 pr-4 font-medium">Amount</th><th className="py-2 pr-4 font-medium">Payment</th><th className="py-2 pr-4 font-medium">Your share</th><th /></tr>
+                    </thead>
+                    <tbody>
+                      {bills.map((o) => (
+                        <tr key={o.id} aria-label={`Bill ${o.bill!.number}`} className="border-t border-slate-100">
+                          <td className="py-2.5 pr-4 font-mono text-xs">{o.bill!.number}</td>
+                          <td className="py-2.5 pr-4">{fmtDate(o.bill!.issued_on)}</td>
+                          <td className="py-2.5 pr-4">{o.tests.map((x) => x.name).join(", ")}</td>
+                          <td className="py-2.5 pr-4 font-[650] text-[#00295c]">{fmtRupees(o.bill!.total)}</td>
+                          <td className="py-2.5 pr-4">
+                            <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-[650] ring-1 ${PAY_PILL[o.payment_status]}`}>{o.payment_status_label}</span>
+                          </td>
+                          <td className="py-2.5 pr-4">
+                            {o.share ? <>{money(o.share.hospital_share)}{o.share.status !== "counted" && <span className="text-xs text-slate-400"> · {o.share.status_label.toLowerCase()}</span>}</> : "—"}
+                          </td>
+                          <td className="py-2.5 text-right">
+                            <Link href={billHref(data.link.id, o.bill!.id)} className="btn-outline rounded-xl px-3 py-1.5 text-xs">Open bill</Link>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Panel>
+
+            <Panel title={`Tests and reports (${c.orders.length})`}>
+              <ul className="space-y-3">{c.orders.map((o) => <LabRowView key={o.id} o={o} />)}</ul>
+            </Panel>
+          </>
+        )}
+      </div>
+    </RoleGuard>
   );
 }
 

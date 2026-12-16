@@ -20,6 +20,7 @@ Lab or pharmacy account (IsProvider, its own business only):
 
 The details of one connected link (phases 3-4), only while connected, each side its own link only:
   GET   /api/hospital-admin/provider-links/<id>/report/     the hospital's view (no profit)
+  GET   /api/hospital-admin/provider-links/<id>/bills/<bill>/  one lab bill of a referred customer (2026-12-16)
   GET   /api/provider/hospital-links/<id>/report/           the pharmacy's or lab's view (with its profit)
 
 The profit share (map phase D, shares.py), on both link APIs, connected links only:
@@ -290,6 +291,27 @@ class HospitalProviderLinkViewSet(_LinkViewSet):
         qs = super().links(request)
         kind = request.query_params.get("kind")
         return qs.filter(provider__kind=kind) if kind in Provider.Kind.values else qs
+
+    @action(detail=True, url_path=r"bills/(?P<bill_id>\d+)")
+    def bill(self, request, pk=None, bill_id=None):
+        """
+        Open a lab bill (owner request 2026-12-16, like Patient Management's Open bill): only bills of this hospital's
+        referred customers at this lab, and only while connected. The same printable bill the lab sees.
+        """
+        link = self._connected(request, pk)
+        if link.status != S.CONNECTED:
+            raise PermissionDenied("The details show only while you're connected.")
+        if link.provider.kind != Provider.Kind.LAB:
+            raise NotFound()
+        from apps.labs import billing
+        from apps.labs.hospital_report import hospital_orders
+        from apps.labs.models import LabBill
+        from apps.labs.views import BILL_QS
+
+        bill = BILL_QS.filter(pk=bill_id, lab=link.provider).exclude(status=LabBill.Status.CANCELLED).first()
+        if bill is None or not hospital_orders(link.provider, link.hospital).filter(pk=bill.order_id).exists():
+            raise NotFound()
+        return Response(billing.bill_data(bill))
 
     def create(self, request):
         provider = get_object_or_404(Provider, pk=request.data.get("provider"))

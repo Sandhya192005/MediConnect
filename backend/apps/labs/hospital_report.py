@@ -43,10 +43,16 @@ def _test_status(o) -> tuple[str, str]:
 
 
 def report(link, *, for_lab: bool, request) -> dict:
+    from .patients import contact
+
     orders = list(hospital_orders(link.provider, link.hospital))
     rows, billed, received, pending = [], ZERO, ZERO, ZERO
+    contacts = {}  # the phone and address the lab has (owner request 2026-12-16: the hospital sees them too)
     for o in orders:
         profile = getattr(o.patient, "patient_profile", None)
+        if o.patient_id not in contacts:
+            c = contact(link.provider, o.patient)
+            contacts[o.patient_id] = {"phone": c["phone"], "address": c["address"]}
         bill = next(iter(o.bills.all()), None)  # at most one live bill per order (a database rule)
         rec = next((r for r in o.recommendations.all() if r.hospital_id == link.hospital_id), None)
         status, status_label = _test_status(o)
@@ -55,13 +61,16 @@ def report(link, *, for_lab: bool, request) -> dict:
         visible = rep is not None and (not rep.hidden_for_provider if for_lab else not rep.hidden_for_patient)
         rows.append({
             "id": o.id, "created_at": o.created_at, "sample_id": o.sample_id,
-            "patient": {"name": o.patient.get_full_name() or "Patient", "patient_id": profile.patient_id if profile else None},
+            "patient": {"name": o.patient.get_full_name() or "Patient", "patient_id": profile.patient_id if profile else None,
+                        "age": profile.age if profile else None,
+                        "gender": profile.get_gender_display() if profile and profile.gender else "",
+                        **contacts[o.patient_id]},
             "tests": [{"name": i.name, "price": str(i.price)} for i in o.items.all()],
             "test_status": status, "test_status_label": status_label, "step_label": o.get_status_display(),
             "report_ready_at": o.report_ready_at, "cancel_reason": o.cancel_reason,
             "payment_status": bill.status if bill else "none",
             "payment_status_label": bill.get_status_display() if bill else "No bill yet",
-            "bill": {"number": bill.number, "total": str(bill.total)} if bill else None,
+            "bill": {"id": bill.id, "number": bill.number, "total": str(bill.total), "issued_on": bill.issued_on} if bill else None,
             "referral": "recommendation" if rec else "prescription",
             "recommended_by": f"Dr. {rec.doctor.get_full_name()}" if rec and rec.doctor else None,
             "recommended_on": rec.created_at if rec else None,

@@ -180,6 +180,20 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase D — Profit share (below)
 - [x] Phase E — Chatbot, README, full runs (below)
 
+#### Customers from the hospital at a connected lab, like Patient Management (2026-12-16)
+
+Owner request: the hospital opens a connected lab and sees the customers who came with its own recommendation or prescription, each with their details and bills, like Patient Management. Owner decisions:
+- The lab's profit stays private: the hospital sees **its own share** only.
+- The hospital sees the customers' **phone and address**.
+- It's built inside each lab's details page, not as a new page. Phase 1 = lab, phase 2 = pharmacy.
+
+**Phase 1 (lab):**
+- **Connect Labs → View details** has a new **Customers from your hospital** panel. Each row shows the name, patient ID, phone · address, the number of tests, the bills, and **your share**, with **Open bill** (the newest bill) and **Open**. Search matches name, ID, phone or address.
+- **Open** goes to `/admin/connect-labs/<link>/patients/<patient ID>`: name, ID, age, gender, phone, address, bills total and your share. Below that, **Bills (N)** shows each bill's number, date, tests, amount, payment status and your share, each with **Open bill**. Then **Tests and reports**.
+- **Open bill** goes to `/admin/connect-labs/<link>/bills/<bill>`: the lab's printable bill (`SlipPage`), served by `GET /api/hospital-admin/provider-links/<link>/bills/<bill>/`. That endpoint returns only bills of the hospital's referred customers at that lab, only while connected (otherwise 403), and 404 for any other bill or hospital.
+- The report rows (`labs/hospital_report.py`) now carry the patient's age, gender, phone and address (`labs.patients.contact`: the lab's copy, else a home visit's, else the patient's own), plus the bill's id and date.
+- Tests: `labs/test_hospital_report.py::test_the_hospital_sees_its_customers_contact_and_opens_their_bills`; e2e `lab-link-report.spec.ts`.
+
 #### Address for doctors, nurses and other staff (2026-12-15)
 
 - **Hospital → Doctors / Nurses / Staff** (all one `StaffMember` form): an optional **Address** box next to Phone and Email. The person's page shows it under **Contact and salary**. New column `staff_member.address` (migration `staff.0008`). Database backup before it: `mediconnect-before-staff-address-2026-12-15.dump`.

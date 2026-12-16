@@ -60,6 +60,8 @@ test("a connected lab and hospital see the hospital's referred tests", async ({ 
   await expect(walkIn.getByLabel("Test 1 price")).toHaveValue(/^400/); // filled in from the lab's price list
   await walkIn.getByLabel("Report file").setInputFiles({ name: "cbc.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% e2e\n") });
   await walkIn.getByLabel(/^Prescription from/).selectOption({ label: e2e().partner_hospital.name });
+  await walkIn.getByLabel(/^Phone/).fill("98400 33333");
+  await walkIn.getByLabel(/^Address/).fill("8, Lake Road, Chennai");
   await walkIn.getByRole("button", { name: "Save report and bill" }).click();
   await expect(page.getByRole("status")).toContainText("waiting for payment");
   await expect(page.getByRole("row", { name: /Bill [A-Z]/ }).first()).toContainText(e2e().partner_hospital.name);
@@ -80,6 +82,23 @@ test("a connected lab and hospital see the hospital's referred tests", async ({ 
   await expect(page.getByRole("listitem", { name: `Test request ${order.id}` })).toContainText("Complete blood count");
   await expect(page.getByRole("listitem", { name: /^Test request / }).filter({ hasText: "recorded by the lab" })).toHaveCount(1);
   await expect(page.getByText("Received", { exact: true })).toHaveCount(0);
+
+  // Customers from the hospital (2026-12-16), like Patient Management: phone, address, Open bill, Open.
+  const customers = page.getByRole("region", { name: /^Customers from your hospital/ });
+  const customer = customers.getByRole("listitem", { name: "Esha Patient" });
+  await expect(customer).toContainText("98400 33333 · 8, Lake Road, Chennai");
+  await customer.getByRole("link", { name: /^Open bill / }).click();
+  await expect(page.getByTestId("slip-total")).toContainText("400");
+  await page.goBack();
+  await customers.getByRole("link", { name: "Open Esha Patient" }).click();
+  const card = page.getByRole("region", { name: "Customer" });
+  await expect(card).toContainText(e2e().patient.patient_id);
+  await expect(card).toContainText("98400 33333");
+  await expect(card).not.toContainText("Received");
+  const bills = page.getByRole("region", { name: /^Bills \(/ });
+  await expect(bills.getByRole("row", { name: /^Bill [A-Z0-9]+-\d{4}-/ }).first()).toContainText("Complete blood count");
+  await bills.getByRole("link", { name: "Open bill" }).first().click();
+  await expect(page.getByTestId("slip-total")).toBeVisible();
 
   // Leave the shared patient without open orders (the bill and orders go with the lab in e2e_cleanup).
   await request.post(`${API}/api/labs/orders/${own.id}/cancel/`, { headers: P });
