@@ -104,10 +104,10 @@ function Report({ side }: { side: Side }) {
 
           <SharePanel share={data.share} side={side} kind={data.kind} linkId={data.link.id} onChange={() => setReloads((n) => n + 1)} />
 
-          <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${side === "provider" ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
+          {/* No "Medicines sold" (units) card: each bill lists its medicines and quantities (owner request 2026-12-16). */}
+          <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${side === "provider" ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
             <StatCard icon="file" label="Medicine orders" value={t.orders} detail={t.cancelled ? `${t.cancelled} cancelled` : "None cancelled"} />
             <StatCard icon="users" label="Patients" value={t.patients} />
-            <StatCard icon="pill" label="Medicines sold" value={t.medicines_sold} detail="Units" />
             <StatCard icon="rupee" label="Total sales" value={fmtRupees(t.sales_total)} detail="Completed orders" />
             {side === "provider" && t.profit !== undefined && (
               <StatCard icon="chart" label="Profit" value={fmtRupees(t.profit)}
@@ -335,7 +335,7 @@ type CustRow = {
   key: string; // the patient ID, else (pharmacy) the phone number
   patient: CustPatient;
   what: string; // the tests or medicines
-  count: number; // tests, or medicine units
+  count: number; // tests, or (pharmacy) 1 per order
   bill: { id: number; number: string; total: string; date: string; status: string; statusLabel: string } | null;
   cancelled: boolean;
   share: RowShare | null;
@@ -351,7 +351,7 @@ function custRows(data: LabReport | PharmacyReport): CustRow[] {
   }
   return data.orders.map((o) => ({
     id: o.id, key: o.patient.key, patient: o.patient, what: o.medicines.map((m) => `${m.name} × ${m.quantity}`).join(", "),
-    count: o.medicines.reduce((n, m) => n + m.quantity, 0), cancelled: o.payment_status === "cancelled", share: o.share,
+    count: 1, cancelled: o.payment_status === "cancelled", share: o.share, // one order (bill); units are on the bill
     bill: { id: o.id, number: o.number, total: o.total, date: o.sold_at, status: o.payment_status, statusLabel: o.payment_status_label },
   }));
 }
@@ -383,8 +383,8 @@ function customersOf(rows: CustRow[]): Customer[] {
 }
 
 const KIND = {
-  lab: { base: "/admin/connect-labs", person: "patients", count: "Tests", noun: "lab", empty: "Patients appear here when they book tests your doctors recommended, or walk in with your prescription." },
-  pharmacy: { base: "/admin/connect-pharmacy", person: "customers", count: "Medicines", noun: "pharmacy", empty: "Customers appear here when they buy medicines on a prescription from your hospital or your doctors." },
+  lab: { base: "/admin/connect-labs", person: "patients", count: "Tests", items: "Tests", noun: "lab", empty: "Patients appear here when they book tests your doctors recommended, or walk in with your prescription." },
+  pharmacy: { base: "/admin/connect-pharmacy", person: "customers", count: "Orders", items: "Medicines", noun: "pharmacy", empty: "Customers appear here when they buy medicines on a prescription from your hospital or your doctors." },
 } as const;
 const billHref = (kind: Kind, linkId: number | string, billId: number) => `${KIND[kind].base}/${linkId}/bills/${billId}`;
 const personHref = (kind: Kind, linkId: number | string, key: string) => `${KIND[kind].base}/${linkId}/${KIND[kind].person}/${encodeURIComponent(key)}`;
@@ -483,7 +483,7 @@ export function LinkCustomerPage({ kind }: { kind: Kind }) {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
                     <thead className="text-xs text-slate-500">
-                      <tr><th className="py-2 pr-4 font-medium">Bill</th><th className="py-2 pr-4 font-medium">Date</th><th className="py-2 pr-4 font-medium">{KIND[kind].count}</th>
+                      <tr><th className="py-2 pr-4 font-medium">Bill</th><th className="py-2 pr-4 font-medium">Date</th><th className="py-2 pr-4 font-medium">{KIND[kind].items}</th>
                         <th className="py-2 pr-4 font-medium">Amount</th><th className="py-2 pr-4 font-medium">Payment</th><th className="py-2 pr-4 font-medium">Your share</th><th /></tr>
                     </thead>
                     <tbody>

@@ -195,7 +195,7 @@ Owner request: the hospital opens a connected lab and sees the customers who cam
 - Tests: `labs/test_hospital_report.py::test_the_hospital_sees_its_customers_contact_and_opens_their_bills`; e2e `lab-link-report.spec.ts`.
 
 **Phase 2 (pharmacy):**
-- **Connect Pharmacy → View details** gets the same **Customers from your hospital** panel. It covers sales on a prescription from the hospital or its doctors. Customers are grouped by patient ID, else by phone number, like the pharmacy's own Customers page. Each row has the medicine units, bills, your share, **Open bill** and **Open**.
+- **Connect Pharmacy → View details** gets the same **Customers from your hospital** panel. It covers sales on a prescription from the hospital or its doctors. Customers are grouped by patient ID, else by phone number, like the pharmacy's own Customers page. Each row has the number of orders (bills), the bills total, your share, **Open bill** and **Open**. The page's **Medicines sold** (units) card was removed on both sides, because each bill lists its medicines and quantities (owner request).
 - **Open** goes to `/admin/connect-pharmacy/<link>/customers/<key>`: details, **Bills (N)** (each sale with its medicines, amount, Completed / Cancelled, your share and **Open bill**), then **Medicines and prescriptions**.
 - **Open bill** goes to `/admin/connect-pharmacy/<link>/bills/<sale>`: the pharmacy's printable bill (`pharmacy.sales.sale_data`, which has no profit or purchase prices). It uses the same endpoint as the lab, limited to sales with `rx_hospital` = this hospital at this pharmacy.
 - The pharmacy report rows (`pharmacy/hospital_report.py`) now carry `key`, age, gender, phone and address. Phone and address are what the counter typed, else the patient's own.
