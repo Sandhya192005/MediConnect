@@ -66,12 +66,17 @@ def provider_page(kind: str) -> str:
     return "/pharmacy/hospitals" if kind == Provider.Kind.PHARMACY else "/lab/hospitals"
 
 
-def tell_other_side(link: HospitalLink, side: str, kind: str, title: str, message: str):
-    """Notify the side that did NOT act."""
+def tell_other_side(link: HospitalLink, side: str, kind: str, title: str, message: str, *, details: bool = False):
+    """
+    Notify the side that did NOT act. details=True links to this connection's own page (where the profit share is
+    proposed and answered), not the list: owner request 2026-12-16.
+    """
     if side == SIDE.HOSPITAL:
-        notify(provider_users(link.provider), kind, title, message, provider_page(link.provider.kind))
+        page = provider_page(link.provider.kind)
+        notify(provider_users(link.provider), kind, title, message, f"{page}/{link.id}" if details else page)
     else:
-        notify(hospital_users(link.hospital), kind, title, message, hospital_page(link.provider.kind))
+        page = hospital_page(link.provider.kind)
+        notify(hospital_users(link.hospital), kind, title, message, f"{page}/{link.id}" if details else page)
 
 
 # ---------------- the rules ----------------
@@ -120,7 +125,7 @@ def answer(link_id, *, scope: Q, side: str, user, accept: bool, note: str = "") 
         link.save()
     me = link.hospital.name if side == SIDE.HOSPITAL else link.provider.name
     if accept:
-        tell_other_side(link, side, "hospital_link_accepted", "Connected", f"{me} accepted your connection request.")
+        tell_other_side(link, side, "hospital_link_accepted", "Connected", f"{me} accepted your connection request.", details=True)
     else:
         tell_other_side(link, side, "hospital_link_declined", "Connection declined", f"{me} declined: {note}")
     return link

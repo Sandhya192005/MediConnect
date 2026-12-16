@@ -180,6 +180,10 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase D — Profit share (below)
 - [x] Phase E — Chatbot, README, full runs (below)
 
+#### Connection notifications open the connection's own page (2026-12-16)
+
+Owner request: clicking a "Profit share proposed" notification used to open the list (Connected Hospitals / Connect Labs / Connect Pharmacy), so you had to find the hospital yourself. Now the Profit share proposed / agreed / declined notifications and "Connected" open **that connection's details page**, where the share is accepted or declined: `/lab/hospitals/<id>`, `/pharmacy/hospitals/<id>`, `/admin/connect-labs/<id>`, `/admin/connect-pharmacy/<id>`. Request, declined and disconnected notifications still open the list, since there's no details page then. Code: `tell_other_side(..., details=True)` in `providers/links.py`. Test: `providers/test_shares.py::test_share_notifications_open_the_connections_own_page`.
+
 #### Lab: Revenue page (2026-12-16)
 
 Owner request: a separate **Revenue** item in the lab's menu, with **Total revenue** in the middle and a professional split showing each part's share: the lab, ABC Hospital, EFG Hospital and so on.

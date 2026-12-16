@@ -187,3 +187,19 @@ def test_the_background_job_follows_each_lab_bill_to_payment(world, django_captu
         billing.cancel(bill, {"reason": "Not done"})
     e.refresh_from_db()
     assert (e.status, e.hospital_share) == ("not_counted", D("0"))
+
+
+@pytest.mark.django_db
+def test_share_notifications_open_the_connections_own_page(world, django_capture_on_commit_callbacks):
+    """Owner request 2026-12-16: clicking a profit-share notification opens that connection's page, not the list."""
+    from apps.notifications.models import Notification
+
+    w = world
+    link = w["shop_link"]
+    with django_capture_on_commit_callbacks(execute=True):
+        r = w["hosp"].post(f"{H}{link.id}/share/", {"hospital_percent": "10"}, format="json")
+    told = Notification.objects.filter(title="Profit share proposed").first()
+    assert told is not None and told.link == f"/pharmacy/hospitals/{link.id}"
+    with django_capture_on_commit_callbacks(execute=True):
+        w["pharm"].post(f"{P}{link.id}/share/accept/", {"agreement": r.json()["pending"]["id"]}, format="json")
+    assert Notification.objects.get(title="Profit share agreed").link == f"/admin/connect-pharmacy/{link.id}"

@@ -68,7 +68,7 @@ def test_a_hospital_invites_a_pharmacy_and_it_accepts(world, django_capture_on_c
     with django_capture_on_commit_callbacks(execute=True):
         r = w["pharm"].post(f"{PROV}{link['id']}/accept/")
     assert r.status_code == 200 and r.json()["status"] == "connected"
-    assert Notification.objects.filter(user=w["hu"], kind="hospital_link_accepted", link="/admin/connect-pharmacy").exists()
+    assert Notification.objects.filter(user=w["hu"], kind="hospital_link_accepted", link=f"/admin/connect-pharmacy/{link['id']}").exists()  # its own page (2026-12-16)
     # The hospital's lists are by kind: a lab page doesn't show the pharmacy.
     assert [x["provider"]["name"] for x in w["hosp"].get(f"{HOSP}?kind=pharmacy").json()] == ["Lake Pharmacy"]
     assert w["hosp"].get(f"{HOSP}?kind=lab").json() == []

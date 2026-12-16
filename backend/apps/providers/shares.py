@@ -57,7 +57,7 @@ def propose(link: HospitalLink, *, side: str, user, hospital_percent, note: str 
             raise ValidationError({"detail": "A proposal is already waiting for an answer."})
     me = link.hospital.name if side == SIDE.HOSPITAL else link.provider.name
     tell_other_side(link, side, "hospital_link_share", "Profit share proposed",
-                    f"{me} proposes: the hospital gets {p}% of the profit share. Accept or decline it on the connection's details.")
+                    f"{me} proposes: the hospital gets {p}% of the profit share. Accept or decline it on the connection's details.", details=True)
     return ag
 
 
@@ -97,9 +97,9 @@ def answer(agreement_id, *, scope_links, side: str, user, accept: bool, note: st
     me = ag.link.hospital.name if side == SIDE.HOSPITAL else ag.link.provider.name
     if accept:
         tell_other_side(ag.link, side, "hospital_link_share", "Profit share agreed",
-                        f"{me} accepted: the hospital gets {ag.hospital_percent}% of the profit share from now on.")
+                        f"{me} accepted: the hospital gets {ag.hospital_percent}% of the profit share from now on.", details=True)
     else:
-        tell_other_side(ag.link, side, "hospital_link_share", "Profit share declined", f"{me} declined: {note}")
+        tell_other_side(ag.link, side, "hospital_link_share", "Profit share declined", f"{me} declined: {note}", details=True)
     return ag
 
 
