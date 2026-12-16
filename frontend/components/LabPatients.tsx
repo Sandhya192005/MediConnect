@@ -37,6 +37,11 @@ const SOURCES: { value: Source; label: string; key: keyof Counts }[] = [
 export function LabPatientsPage() {
   const router = useRouter();
   const [source, setSource] = useState<Source>("");
+  useEffect(() => {
+    // The Dashboard's request cards open this page on a tab (?source=hospital|own), 2026-12-16.
+    const s = new URLSearchParams(window.location.search).get("source");
+    if (s === "hospital" || s === "own") setSource(s);
+  }, []);
   const [q, setQ] = useState("");
   const [data, setData] = useState<{ counts: Counts; patients: LabPatientRow[] } | null>(null);
   const [pid, setPid] = useState("");

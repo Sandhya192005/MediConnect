@@ -310,7 +310,7 @@ export function LabDashboardBlocks() {
         ] as const).map(([key, label, icon, tone]) => (
           <StatCard key={key} icon={icon} tone={tone} label={label} value={d.requests[key].total}
                     detail={`${d.requests[key].in_progress} in progress · ${d.requests[key].completed} completed`}
-                    link={{ href: key === "all" ? "/lab/orders" : `/lab/orders?source=${key}`, label: "Open test orders" }} />
+                    link={{ href: key === "all" ? "/lab/patients" : `/lab/patients?source=${key}`, label: "Open patients" }} />
         ))}
       </div>
       <div className="grid gap-4 sm:grid-cols-3">

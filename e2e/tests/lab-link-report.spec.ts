@@ -60,7 +60,13 @@ test("a connected lab and hospital see the hospital's referred tests", async ({ 
   await expect(who.getByRole("row", { name: e2e().partner_hospital.name })).toContainText("₹40.00");
   await expect(page.getByRole("img", { name: /^Revenue split:/ })).toBeVisible();
   await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Dashboard" }).click();
-  await page.getByRole("link", { name: "Open test orders" }).nth(3).click(); // Orders to do, All, From hospitals, Your own customers
+  // The request cards open Patients on that tab (owner request 2026-12-16): All, From hospitals, Your own customers.
+  await page.getByRole("link", { name: "Open patients" }).nth(2).click();
+  await expect(page).toHaveURL(/\/lab\/patients\?source=own/);
+  await expect(page.getByRole("tab", { name: /^My Own Customers/ })).toHaveAttribute("aria-selected", "true");
+  // Test Orders keeps its own tabs.
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Test Orders" }).click();
+  await page.getByRole("tab", { name: "My Own Customers (1)" }).click();
   await expect(page.getByRole("tab", { name: "My Own Customers (1)" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tab", { name: "Customers from Hospital (1)" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "All Customers (2)" })).toBeVisible();

@@ -194,7 +194,7 @@ Owner request: a separate **Revenue** item in the lab's menu, with **Total reven
 #### Lab: test requests split into hospital customers and own customers (2026-12-16)
 
 Owner request: the lab sees its test requests from hospital customers and from its own customers separately. A hospital's connection page stays limited to that hospital's patients.
-- **Dashboard:** three new cards, **All test requests**, **From hospitals** and **Your own customers**. Each shows the total plus "N in progress · N completed" (cancelled ones aren't counted) and links to Test Orders on that tab (`?source=hospital|own`). Data: `requests` in `/api/lab/dashboard/`.
+- **Dashboard:** three new cards, **All test requests**, **From hospitals** and **Your own customers**. Each shows the total plus "N in progress · N completed" (cancelled ones aren't counted) and its **Open patients** link opens Patients on that tab (`/lab/patients?source=hospital|own`; owner request, it first went to Test Orders). Data: `requests` in `/api/lab/dashboard/`.
 - **Test Orders:** tabs **All Customers (N) / Customers from Hospital (N) / My Own Customers (N)**, the same names as Patients, next to To do / Report ready / Cancelled / All. API: `?source=hospital|own` on `/api/lab/orders/`, and `/api/lab/orders/counts/` (same filters).
 - "From a hospital" = a hospital doctor's recommendation, or a walk-in's prescription naming a connected hospital (`labs.views.ORDER_FROM_HOSPITAL`). This is the same rule as the bills' Customers from Hospital.
 - **Revenue split** (owner request): **Paid this month** and **Waiting to be paid** show "From hospitals ₹… · your own ₹…" under the amount (`money_split`).
