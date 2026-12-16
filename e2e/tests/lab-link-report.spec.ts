@@ -79,8 +79,8 @@ test("a connected lab and hospital see the hospital's referred tests", async ({ 
   await login(page, e2e().admin.email);
   await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Connect Labs" }).click();
   await page.getByRole("link", { name: `View ${lab.name}` }).click();
-  await expect(page.getByRole("listitem", { name: `Test request ${order.id}` })).toContainText("Complete blood count");
-  await expect(page.getByRole("listitem", { name: /^Test request / }).filter({ hasText: "recorded by the lab" })).toHaveCount(1);
+  // No long Test requests list here: each patient's tests are inside their page (2026-12-16).
+  await expect(page.getByRole("region", { name: /^Test requests \(/ })).toHaveCount(0);
   await expect(page.getByText("Received", { exact: true })).toHaveCount(0);
 
   // Customers from the hospital (2026-12-16), like Patient Management: phone, address, Open bill, Open.
@@ -95,6 +95,8 @@ test("a connected lab and hospital see the hospital's referred tests", async ({ 
   await expect(card).toContainText(e2e().patient.patient_id);
   await expect(card).toContainText("98400 33333");
   await expect(card).not.toContainText("Received");
+  await expect(page.getByRole("listitem", { name: `Test request ${order.id}` })).toContainText("Complete blood count");
+  await expect(page.getByRole("listitem", { name: /^Test request / }).filter({ hasText: "recorded by the lab" })).toHaveCount(1);
   const bills = page.getByRole("region", { name: /^Bills \(/ });
   await expect(bills.getByRole("row", { name: /^Bill [A-Z0-9]+-\d{4}-/ }).first()).toContainText("Complete blood count");
   await bills.getByRole("link", { name: "Open bill" }).first().click();

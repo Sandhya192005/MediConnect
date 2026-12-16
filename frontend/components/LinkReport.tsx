@@ -304,25 +304,29 @@ function LabReportView({ side }: { side: Side }) {
 
           {side === "hospital" && <HospitalCustomers kind="lab" linkId={data.link.id} rows={custRows(data)} />}
 
-          <Panel title={`Test requests (${rows.length})`}>
-            <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-              <input className="input rounded-xl py-2" placeholder="Search patient, patient ID or test" aria-label="Search test requests"
-                     value={q} onChange={(e) => setQ(e.target.value)} />
-              <div className="flex flex-wrap gap-2" role="group" aria-label="Test status">
-                {(["all", "in_progress", "completed", "cancelled"] as const).map((s) => (
-                  <button key={s} onClick={() => setShow(s)} aria-pressed={show === s} className={show === s ? "chip-active" : "chip"}>
-                    {s === "all" ? "All" : s === "in_progress" ? "In Progress" : s === "completed" ? "Completed" : "Cancelled"}
-                  </button>
-                ))}
+          {/* Like the pharmacy (owner request 2026-12-16): the hospital sees each patient's tests inside their page
+              (Open), not as one long list here. The lab keeps the list: it has no customers list on this page. */}
+          {side === "provider" && (
+            <Panel title={`Test requests (${rows.length})`}>
+              <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <input className="input rounded-xl py-2" placeholder="Search patient, patient ID or test" aria-label="Search test requests"
+                       value={q} onChange={(e) => setQ(e.target.value)} />
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Test status">
+                  {(["all", "in_progress", "completed", "cancelled"] as const).map((s) => (
+                    <button key={s} onClick={() => setShow(s)} aria-pressed={show === s} className={show === s ? "chip-active" : "chip"}>
+                      {s === "all" ? "All" : s === "in_progress" ? "In Progress" : s === "completed" ? "Completed" : "Cancelled"}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-            {rows.length === 0 ? (
-              <EmptyState icon="flask" title={data.orders.length ? "No test requests match" : "No test requests yet"}
-                          text="They appear here when a patient books tests recommended by this hospital's doctors." />
-            ) : (
-              <ul className="space-y-3">{rows.map((o) => <LabRowView key={o.id} o={o} />)}</ul>
-            )}
-          </Panel>
+              {rows.length === 0 ? (
+                <EmptyState icon="flask" title={data.orders.length ? "No test requests match" : "No test requests yet"}
+                            text="They appear here when a patient books tests recommended by this hospital's doctors." />
+              ) : (
+                <ul className="space-y-3">{rows.map((o) => <LabRowView key={o.id} o={o} />)}</ul>
+              )}
+            </Panel>
+          )}
         </>
       )}
     </div>
