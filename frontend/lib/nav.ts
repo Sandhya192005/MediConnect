@@ -86,11 +86,11 @@ const PLATFORM: NavItem[] = [
   { label: "Reports & Analytics", icon: "chart", href: "/admin/reports" },
   // One page for hospitals, pharmacies, labs and doctors: All requests / Waiting / Accepted (owner decision 2026-12-17).
   { label: "Connection Requests", icon: "hospital", href: "/admin/connections" },
+  // Order Doctors, Hospitals, Pharmacies, Labs (owner request 2026-12-17).
+  { label: "Connected Doctors", icon: "stethoscope", href: "/admin/connected-doctors" },
   { label: "Connected Hospitals", icon: "hospital", href: "/admin/hospitals" },
-  // Separate pages, like hospitals (2026-11-30); order Hospitals, Pharmacies, Labs (owner request 2026-12-01).
   { label: "Connected Pharmacies", icon: "pill", href: "/admin/pharmacies" },
   { label: "Connected Labs", icon: "flask", href: "/admin/labs" },
-  { label: "Connected Doctors", icon: "stethoscope", href: "/admin/connected-doctors" }, // 2026-12-17
   { label: "Appointment Requests", icon: "calendar", href: "/admin/requests" },
   { label: "Support Inbox", icon: "chat", href: "/admin/support" },
   { label: "Django Admin", icon: "external", href: `${API_URL}/admin/`, external: true },
