@@ -435,7 +435,7 @@ export type ConnectionRequest = {
 };
 
 /** "changes" = MediConnect asked for changes to the documents (2026-12-04): fix them and send the request again. */
-export type ConnectionStatus = "pending" | "approved" | "declined" | "disconnected" | "changes";
+export type ConnectionStatus = "pending" | "approved" | "declined" | "disconnected" | "changes" | "withdrawn" | "left"; // withdrawn, left: from Settings (2026-12-17)
 /** One document type a business sends with its connection request, and the uploaded file if any (2026-12-04). */
 export type BusinessDocRow = {
   type: string;
@@ -448,6 +448,7 @@ export type BusinessDocuments = { kind: "hospital" | ProviderKind; editable: boo
 
 export type HospitalConnection = {
   connected: boolean;
+  connected_since?: string | null; // 2026-12-17
   hospital: { name: string; city: string; address: string; phone: string };
   request: ConnectionRequest | null;
 };
@@ -731,6 +732,7 @@ export type ProviderConnectionRequest = {
 
 export type ProviderConnection = {
   connected: boolean;
+  connected_since?: string | null; // 2026-12-17
   provider: { name: string; kind: ProviderKind; city: string; address: string; phone: string };
   request: ProviderConnectionRequest | null;
 };

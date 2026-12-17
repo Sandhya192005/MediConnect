@@ -366,3 +366,30 @@ def test_the_platform_admin_opens_a_connected_lab_and_pharmacy():
     assert client_for(lab_user).get(f"/api/platform/connected-providers/{lab.id}/").status_code == 403
     hidden, _ = make("lab", "Hidden Lab")
     assert admin.get(f"/api/platform/connected-providers/{hidden.id}/").status_code == 404
+
+
+@pytest.mark.django_db
+def test_from_settings_a_lab_withdraws_its_request_and_can_leave_mediconnect(django_capture_on_commit_callbacks):
+    """Owner request 2026-12-17: request, withdraw and leave from Settings."""
+    from apps.verification.testing import give_documents
+
+    lab, lab_user = make("lab")
+    give_documents(lab)
+    boss = User.objects.create_superuser("boss@example.com", "pw")
+    c, admin = client_for(lab_user), client_for(boss)
+    body = {"address": "4 Lake Road, Anna Nagar", "phone": "044 1234"}
+    c.post("/api/provider/connection/", body, format="json")
+    with django_capture_on_commit_callbacks(execute=True):
+        r = c.post("/api/provider/connection/withdraw/")
+    assert r.status_code == 200 and r.json()["status"] == "withdrawn"
+    assert Notification.objects.filter(user=boss, kind="provider_connect_withdrawn").exists()
+
+    req = c.post("/api/provider/connection/", body, format="json").json()
+    admin.post(f"/api/platform/provider-requests/{req['id']}/approve/", {}, format="json")
+    with django_capture_on_commit_callbacks(execute=True):
+        r = c.post("/api/provider/connection/leave/", {"reason": "Closing this branch"}, format="json")
+    assert r.status_code == 200 and r.json()["status"] == "left"
+    lab.refresh_from_db()
+    assert not lab.is_approved
+    assert Notification.objects.filter(user=boss, kind="provider_left").exists()
+    assert c.post("/api/provider/connection/leave/", {"reason": "again"}, format="json").status_code == 400

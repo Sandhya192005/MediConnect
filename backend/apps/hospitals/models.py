@@ -119,6 +119,9 @@ class ConnectionRequest(models.Model):
         DISCONNECTED = "disconnected", "Disconnected"
         # MediConnect asked for changes to the documents (2026-12-04); the hospital fixes them and sends it again.
         CHANGES = "changes", "Changes requested"
+        # The hospital itself, from Settings (owner request 2026-12-17): took back a waiting request / left MediConnect.
+        WITHDRAWN = "withdrawn", "Withdrawn"
+        LEFT = "left", "Left MediConnect"
 
     hospital = models.ForeignKey(Hospital, on_delete=models.CASCADE, related_name="connection_requests")
     requested_by = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True, related_name="+")

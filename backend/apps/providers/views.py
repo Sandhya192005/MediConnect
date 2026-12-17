@@ -14,6 +14,7 @@ Platform admin (superuser), in platform.py:
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 from django.db.models import Count, Sum
 from rest_framework import viewsets
 from rest_framework.decorators import action
@@ -23,7 +24,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsProvider
 
-from .models import STAFF_KINDS_FOR, ProviderConnectionRequest, ProviderStaff
+from .models import STAFF_KINDS_FOR, Provider, ProviderConnectionRequest, ProviderStaff
 from .serializers import ProviderConnectionRequestSerializer, ProviderSerializer, ProviderStaffSerializer
 
 User = get_user_model()
@@ -113,7 +114,7 @@ class ProviderConnectionView(APIView):
         p = request.provider
         latest = p.connection_requests.first()
         return Response({
-            "connected": p.is_approved,
+            "connected": p.is_approved, "connected_since": p.approved_at,
             "provider": {"name": p.name, "kind": p.kind, "city": p.city, "address": p.address, "phone": p.phone},
             "request": ProviderConnectionRequestSerializer(latest).data if latest else None,
         })
@@ -157,6 +158,52 @@ class ProviderConnectionView(APIView):
                f"{p.name}, {p.city} " + ("fixed its documents and sent its request again." if again
                                         else "asked to connect with MediConnect."), "/admin/connections")
         return Response(ProviderConnectionRequestSerializer(req).data, status=201)
+
+
+class ProviderConnectionWithdrawView(APIView):
+    """POST /api/provider/connection/withdraw/ — take back a request MediConnect hasn't answered (Settings, 2026-12-17)."""
+
+    permission_classes = [IsProvider]
+
+    def post(self, request):
+        p = request.provider
+        S = ProviderConnectionRequest.Status
+        with transaction.atomic():
+            req = p.connection_requests.select_for_update().filter(status__in=[S.PENDING, S.CHANGES]).first()
+            if req is None:
+                raise ValidationError({"detail": "There's no waiting request to withdraw."})
+            req.status, req.decided_at = S.WITHDRAWN, timezone.now()
+            req.save(update_fields=["status", "decided_at"])
+        word = p.get_kind_display()
+        notify(superusers(), "provider_connect_withdrawn", f"{word} withdrew its request",
+               f"{p.name}, {p.city} withdrew its request to connect.", "/admin/connections")
+        return Response(ProviderConnectionRequestSerializer(req).data)
+
+
+class ProviderConnectionLeaveView(APIView):
+    """
+    POST /api/provider/connection/leave/ {reason} — the lab or pharmacy leaves MediConnect itself (Settings, 2026-12-17).
+    Same effect as the platform admin's disconnect: invisible to patients until it asks again and is approved.
+    """
+
+    permission_classes = [IsProvider]
+
+    def post(self, request):
+        reason = " ".join(str(request.data.get("reason", "")).split())[:500]
+        if not reason:
+            raise ValidationError({"reason": "Tell MediConnect why you're leaving."})
+        with transaction.atomic():
+            p = Provider.objects.select_for_update().get(pk=request.provider.pk)
+            if not p.is_approved:
+                raise ValidationError({"detail": f"Your {p.get_kind_display().lower()} isn't connected."})
+            p.is_approved = False
+            p.save()
+            req = ProviderConnectionRequest.objects.create(provider=p, status=ProviderConnectionRequest.Status.LEFT,
+                                                           message=reason, requested_by=request.user, decided_at=timezone.now())
+        word = p.get_kind_display()
+        notify(superusers(), "provider_left", f"{word} left MediConnect", f"{p.name}, {p.city} left MediConnect: {reason}",
+               "/admin/connections")
+        return Response(ProviderConnectionRequestSerializer(req).data)
 
 
 class ProviderStaffViewSet(viewsets.ModelViewSet):

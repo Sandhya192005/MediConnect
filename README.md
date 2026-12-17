@@ -180,6 +180,18 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase D — Profit share (below)
 - [x] Phase E — Chatbot, README, full runs (below)
 
+#### MediConnect connection in Settings: phase 1, hospitals, labs, pharmacies (2026-12-17)
+
+Owner request: request, withdraw and leave the MediConnect connection from **Settings**. Phase 1 covers hospital, lab and pharmacy. Phase 2 will add a new doctor connection with required documents.
+- **Settings → MediConnect connection** (`components/ConnectionSettings.tsx`):
+  - **Not connected:** the same box as on the Dashboard: Request connection with address, phone and documents, or Ask again / Fix and send again. Both boxes now also have **Withdraw request** while MediConnect hasn't answered.
+  - **Connected:** "Connected to MediConnect, since <date>" and **Leave MediConnect**. Leaving needs a reason and shows a warning that patients won't find you until you ask again; records, bills and employees stay.
+- **API:** `POST /api/hospital-admin/connection/withdraw/` and `.../leave/ {reason}`, plus the same under `/api/provider/connection/`. `GET .../connection/` now also returns `connected_since`.
+- **What leaving does:** the same as the platform admin's disconnect: `is_approved=False`, hidden and unbookable. The reason is kept in the connection history.
+- **New request statuses:** `withdrawn` ("Withdrawn") and `left` ("Left MediConnect"). Migrations `hospitals.0021` and `providers.0008` change only the allowed choices. Backup first: `mediconnect-before-connection-settings-2026-12-17.dump`.
+- **Platform admin:** notified ("… withdrew its request", "… left MediConnect: <reason>"). The Connection requests list shows these statuses with the reason.
+- **Tests:** `hospitals/test_connections.py::test_from_settings_a_hospital_withdraws_its_request_and_can_leave_mediconnect`, `providers/tests.py::test_from_settings_a_lab_withdraws_its_request_and_can_leave_mediconnect`; e2e `connection-settings.spec.ts`.
+
 #### Revenue: real percentages in "Agreed share" (2026-12-16)
 
 Owner request: the lab's or pharmacy's own row no longer says "The rest". It shows just the percentage it keeps: "85%" when a hospital takes 15% (one line per hospital if several, the hospital's name on hover; "100%" when no share is agreed). Each hospital row shows its % with "accepted" under it, or "Not agreed yet". The owner asked for just the number after trying longer wordings. e2e: `lab-link-report.spec.ts`.

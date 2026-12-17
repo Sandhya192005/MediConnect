@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework.routers import SimpleRouter
 
-from apps.hospitals.connections import HospitalConnectionView
+from apps.hospitals.connections import HospitalConnectionLeaveView, HospitalConnectionView, HospitalConnectionWithdrawView
 
 from .patients import PatientAddView, PatientManageView, PatientRecordDeleteView, PatientRecordsView
 from .profile import HospitalDepartmentDeleteView, HospitalProfileView
@@ -25,6 +25,8 @@ urlpatterns = [
     path("profile/departments/<int:pk>/", HospitalDepartmentDeleteView.as_view(), name="hospital-admin-department-delete"),
     path("doctors/<int:pk>/appointments/", DoctorAppointmentsView.as_view(), name="hospital-admin-doctor-appointments"),
     path("connection/", HospitalConnectionView.as_view(), name="hospital-admin-connection"),
+    path("connection/withdraw/", HospitalConnectionWithdrawView.as_view(), name="hospital-admin-connection-withdraw"),  # 2026-12-17
+    path("connection/leave/", HospitalConnectionLeaveView.as_view(), name="hospital-admin-connection-leave"),
     path("doctor-accounts/", DoctorAccountsView.as_view(), name="hospital-admin-doctor-accounts"),
     *router.urls,
 ]

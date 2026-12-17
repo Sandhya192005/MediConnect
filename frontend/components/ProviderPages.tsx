@@ -116,7 +116,7 @@ export function ProviderDashboard({ kind }: { kind: ProviderKind }) {
 }
 
 /** While not connected: ask MediConnect to connect, then follow the request (same flow as ConnectHospital). */
-function ConnectProvider({ kind, onChange }: { kind: ProviderKind; onChange: () => void }) {
+export function ConnectProvider({ kind, onChange }: { kind: ProviderKind; onChange: () => void }) {
   const w = WORDS[kind];
   const [c, setC] = useState<ProviderConnection | null>(null);
   const [open, setOpen] = useState(false);
@@ -158,8 +158,23 @@ function ConnectProvider({ kind, onChange }: { kind: ProviderKind; onChange: () 
     }
   }
 
+  async function withdraw() {
+    // Take back a waiting request (owner request 2026-12-17; also in Settings).
+    setBusy(true);
+    setError("");
+    try {
+      await api("/api/provider/connection/withdraw/", { method: "POST" });
+      setC(await api<ProviderConnection>("/api/provider/connection/"));
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const req = c.request;
   const pending = req?.status === "pending";
+  const left = req?.status === "left"; // the business left MediConnect itself, from Settings
   const declined = req?.status === "declined";
   const changes = req?.status === "changes"; // MediConnect asked for changes to the documents (2026-12-04)
   const disconnected = req?.status === "disconnected";
@@ -172,7 +187,7 @@ function ConnectProvider({ kind, onChange }: { kind: ProviderKind; onChange: () 
         <div className="min-w-0 flex-1">
           <p className="font-[650] text-[#00295c]">
             {pending ? `Waiting for MediConnect to connect your ${w.one}`
-              : disconnected ? "Disconnected from MediConnect" : "Not connected to MediConnect yet"}
+              : disconnected ? "Disconnected from MediConnect" : left ? "You left MediConnect" : "Not connected to MediConnect yet"}
           </p>
           <p className="text-sm text-slate-500">
             {pending
@@ -189,9 +204,12 @@ function ConnectProvider({ kind, onChange }: { kind: ProviderKind; onChange: () 
             </p>
           )}
         </div>
+        {pending && (
+          <button onClick={withdraw} disabled={busy} className="btn-outline rounded-xl px-4 py-2.5">{busy ? "Withdrawing…" : "Withdraw request"}</button>
+        )}
         {!pending && !open && (
           <button onClick={() => setOpen(true)} className="btn-solid rounded-xl px-4 py-2.5">
-            <Icon name="arrow" className="h-4 w-4" /> {changes ? "Fix and send again" : declined || disconnected ? "Ask again" : "Request connection"}
+            <Icon name="arrow" className="h-4 w-4" /> {changes ? "Fix and send again" : declined || disconnected || left ? "Ask again" : "Request connection"}
           </button>
         )}
       </div>

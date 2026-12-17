@@ -4,7 +4,8 @@ from rest_framework.routers import SimpleRouter
 from .links import HospitalProviderLinkViewSet, ProviderHospitalLinkViewSet
 from .patient_places import CityPlacesView, NamePlacesView, NearbyPlacesView, PlacePageView, ReadWebsiteView
 from .records import LabPatientRecordDeleteView, LabPatientRecordsView, LabPatientView, LabReportsView
-from .views import ProviderConnectionView, ProviderOverviewView, ProviderProfileView, ProviderStaffViewSet
+from .views import (ProviderConnectionLeaveView, ProviderConnectionView, ProviderConnectionWithdrawView,
+                    ProviderOverviewView, ProviderProfileView, ProviderStaffViewSet)
 
 router = SimpleRouter()
 router.register("staff", ProviderStaffViewSet, basename="provider-staff")
@@ -28,6 +29,8 @@ urlpatterns = [
     path("overview/", ProviderOverviewView.as_view(), name="provider-overview"),
     path("profile/", ProviderProfileView.as_view(), name="provider-profile"),
     path("connection/", ProviderConnectionView.as_view(), name="provider-connection"),
+    path("connection/withdraw/", ProviderConnectionWithdrawView.as_view(), name="provider-connection-withdraw"),  # 2026-12-17
+    path("connection/leave/", ProviderConnectionLeaveView.as_view(), name="provider-connection-leave"),
     # Lab reports into patients' records (Step 2)
     path("reports/", LabReportsView.as_view(), name="lab-reports"),
     path("patients/<str:patient_id>/", LabPatientView.as_view(), name="lab-patient"),

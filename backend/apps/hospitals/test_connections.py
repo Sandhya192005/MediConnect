@@ -218,3 +218,32 @@ def test_the_platform_admin_opens_a_connected_hospitals_profile(world):
     assert client_for(world["manager"]).get(f"/api/platform/connected-hospitals/{h.id}/").status_code == 403
     other = Hospital.objects.create(name="Private", city="Chennai", source="account", is_approved=False)
     assert client_for(world["boss"]).get(f"/api/platform/connected-hospitals/{other.id}/").status_code == 404
+
+
+@pytest.mark.django_db
+def test_from_settings_a_hospital_withdraws_its_request_and_can_leave_mediconnect(world, django_capture_on_commit_callbacks):
+    """Owner request 2026-12-17: request, withdraw and leave from Settings."""
+    c, boss = client_for(world["manager"]), client_for(world["boss"])
+    assert c.post(f"{URL}withdraw/").status_code == 400  # nothing waiting yet
+    ask(c)
+    with django_capture_on_commit_callbacks(execute=True):
+        r = c.post(f"{URL}withdraw/")
+    assert r.status_code == 200 and r.json()["status"] == "withdrawn"
+    assert Notification.objects.filter(user=world["boss"], kind="connection_withdrawn").exists()
+    assert boss.get(f"{PLATFORM}?status=pending").json() == []
+    assert c.post(f"{URL}leave/", {"reason": "x"}, format="json").status_code == 400  # not connected
+
+    # Asks again, gets connected, then leaves with a reason.
+    req_id = ask(c).json()["id"]
+    boss.post(f"{PLATFORM}{req_id}/approve/", {}, format="json")
+    assert c.get(URL).json()["connected_since"] is not None
+    assert c.post(f"{URL}leave/", {"reason": "  "}, format="json").status_code == 400  # a reason is needed
+    with django_capture_on_commit_callbacks(execute=True):
+        r = c.post(f"{URL}leave/", {"reason": "Moving to a new building"}, format="json")
+    assert r.status_code == 200 and (r.json()["status"], r.json()["message"]) == ("left", "Moving to a new building")
+    world["hospital"].refresh_from_db()
+    assert not world["hospital"].is_approved
+    assert world["hospital"].id not in [h["id"] for h in APIClient().get("/api/hospitals/").json()]
+    assert Notification.objects.filter(user=world["boss"], kind="connection_left").exists()
+    assert c.get(URL).json()["request"]["status"] == "left"
+    assert ask(c).status_code == 201  # and can ask again

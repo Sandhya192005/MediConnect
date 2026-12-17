@@ -86,7 +86,7 @@ class HospitalConnectionView(APIView):
         h = request.admin_hospital
         latest = h.connection_requests.first()
         return Response({
-            "connected": h.is_approved,
+            "connected": h.is_approved, "connected_since": h.approved_at,
             "hospital": {"name": h.name, "city": h.city, "address": h.address, "phone": h.phone},
             "request": ConnectionRequestSerializer(latest).data if latest else None,
         })
@@ -132,6 +132,51 @@ class HospitalConnectionView(APIView):
                                          else "asked to connect with MediConnect."),
                 "/admin/connections")
         return Response(ConnectionRequestSerializer(req).data, status=201)
+
+
+class HospitalConnectionWithdrawView(APIView):
+    """POST /api/hospital-admin/connection/withdraw/ — take back a request MediConnect hasn't answered (Settings, 2026-12-17)."""
+
+    permission_classes = [IsHospitalAdmin]
+
+    def post(self, request):
+        h = request.admin_hospital
+        with transaction.atomic():
+            req = (h.connection_requests.select_for_update()
+                   .filter(status__in=[ConnectionRequest.Status.PENDING, ConnectionRequest.Status.CHANGES]).first())
+            if req is None:
+                raise ValidationError({"detail": "There's no waiting request to withdraw."})
+            req.status, req.decided_at = ConnectionRequest.Status.WITHDRAWN, timezone.now()
+            req.save(update_fields=["status", "decided_at"])
+        _notify(User.objects.filter(is_superuser=True, is_active=True), "connection_withdrawn",
+                "Hospital withdrew its request", f"{h.name}, {h.city} withdrew its request to connect.", "/admin/connections")
+        return Response(ConnectionRequestSerializer(req).data)
+
+
+class HospitalConnectionLeaveView(APIView):
+    """
+    POST /api/hospital-admin/connection/leave/ {reason} — the hospital leaves MediConnect itself (Settings, 2026-12-17).
+    Same effect as the platform admin's disconnect: hidden and unbookable for patients until it asks again and is
+    approved. Kept in the connection history with the hospital's reason.
+    """
+
+    permission_classes = [IsHospitalAdmin]
+
+    def post(self, request):
+        reason = " ".join(str(request.data.get("reason", "")).split())[:500]
+        if not reason:
+            raise ValidationError({"reason": "Tell MediConnect why you're leaving."})
+        with transaction.atomic():
+            h = Hospital.objects.select_for_update().get(pk=request.admin_hospital.pk)
+            if not h.is_approved:
+                raise ValidationError({"detail": "Your hospital isn't connected."})
+            h.is_approved = False
+            h.save()  # hidden from patients again; the search signal re-indexes it and its doctors
+            req = ConnectionRequest.objects.create(hospital=h, status=ConnectionRequest.Status.LEFT, message=reason,
+                                                   requested_by=request.user, decided_at=timezone.now())
+        _notify(User.objects.filter(is_superuser=True, is_active=True), "connection_left",
+                "Hospital left MediConnect", f"{h.name}, {h.city} left MediConnect: {reason}", "/admin/connections")
+        return Response(ConnectionRequestSerializer(req).data)
 
 
 class ConnectionRequestViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):

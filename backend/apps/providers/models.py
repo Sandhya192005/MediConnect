@@ -84,6 +84,9 @@ class ProviderConnectionRequest(models.Model):
         DECLINED = "declined", "Declined"
         DISCONNECTED = "disconnected", "Disconnected"
         CHANGES = "changes", "Changes requested"  # documents to fix, then sent again (2026-12-04)
+        # The business itself, from Settings (owner request 2026-12-17): took back a waiting request / left MediConnect.
+        WITHDRAWN = "withdrawn", "Withdrawn"
+        LEFT = "left", "Left MediConnect"
 
     provider = models.ForeignKey(Provider, on_delete=models.CASCADE, related_name="connection_requests")
     requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
