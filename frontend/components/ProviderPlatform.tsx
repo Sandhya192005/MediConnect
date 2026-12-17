@@ -19,8 +19,8 @@ import Icon from "./Icons";
 const ICON: Record<ProviderKind, string> = { lab: "flask", pharmacy: "pill" };
 /** Connected Labs and Connected Pharmacies are separate pages, like Connected Hospitals (owner request 2026-11-30). */
 const WORDS: Record<ProviderKind, { title: string; one: string; many: string; base: string; requests: string }> = {
-  lab: { title: "Connected Labs", one: "lab", many: "labs", base: "/admin/labs", requests: "Connect Labs" },
-  pharmacy: { title: "Connected Pharmacies", one: "pharmacy", many: "pharmacies", base: "/admin/pharmacies", requests: "Connect Pharmacies" },
+  lab: { title: "Connected Labs", one: "lab", many: "labs", base: "/admin/labs", requests: "Connection Requests" },
+  pharmacy: { title: "Connected Pharmacies", one: "pharmacy", many: "pharmacies", base: "/admin/pharmacies", requests: "Connection Requests" },
 };
 
 const HospitalMap = dynamic(() => import("./HospitalMap"), {
@@ -28,7 +28,7 @@ const HospitalMap = dynamic(() => import("./HospitalMap"), {
   loading: () => <div className="h-[300px] animate-pulse rounded-xl bg-slate-100" />,
 });
 
-/** Platform admin → Connect Labs or Connect Pharmacies (one page each, owner request 2026-12-17). */
+/** Platform admin → Connection Requests → the lab or pharmacy section. */
 export function ProviderRequests({ kind, show, onCounts }: RequestListProps & { kind: ProviderKind }) {
   const { items, load, error, setError } = useRequestList<ProviderConnectionRequest>(
     `/api/platform/provider-requests/?kind=${kind}`, show, onCounts);

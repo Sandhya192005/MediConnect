@@ -81,12 +81,12 @@ test("a new doctor sends documents, is connected by MediConnect, then can be boo
   await box.getByRole("button", { name: "Withdraw request" }).click();
   await expect(box.getByRole("button", { name: "Ask again" })).toBeVisible();
 
-  // Asked again; the platform admin approves it on Connection Requests → Doctors.
+  // Asked again; the platform admin approves it on Connection Requests (Doctors section).
   expect((await request.post(`${API}/api/doctors/me/connection/`, { headers: D, data: {} })).status()).toBe(201);
   await page.getByRole("button", { name: "Log out" }).click();
   await login(page, e2e().platform.email);
-  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Connect Doctors" }).click();
-  await expect(page.getByRole("heading", { name: "Connect Doctors" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Connection Requests" }).click();
+  await expect(page.getByRole("heading", { name: "Connection Requests" })).toBeVisible();
   const card = page.getByRole("listitem", { name: `Dr. Nila Doc${stamp}` });
   await expect(card).toContainText("Medical council registration");
   await card.getByRole("button", { name: "Approve" }).click();

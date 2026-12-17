@@ -1,13 +1,12 @@
 "use client";
 
 /**
- * The platform admin's four request pages share one structure (owner request 2026-12-17): Connect Hospitals,
- * Connect Pharmacies, Connect Labs and Connect Doctors, each with the tabs All requests / Waiting / Accepted
- * and their counts. Each list fetches all its requests once and filters them here on the page, so the counts
- * and the tabs always agree.
+ * The platform admin's Connection Requests page (2026-12-17): the tabs All requests / Waiting / Accepted with
+ * their counts, over the hospital, pharmacy, lab and doctor lists. Each list fetches all its requests once and
+ * the tab filters them, so the counts and the tabs always agree.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useHighlight } from "@/lib/highlight";
@@ -44,25 +43,36 @@ export function useRequestList<T extends { status: string }>(url: string, show: 
 }
 
 /**
- * One request page: heading, the three tabs with counts, and the list (`children`). A notification that opens one
- * request (#<prefix>-<id>) shows All requests, since that request may not be waiting any more.
+ * The page: heading, the three tabs with the counts of all lists together, and the lists (`children`, which gets
+ * the props for each list by name). A notification that opens one request (#…-request-<id>) shows All requests,
+ * since that request may not be waiting any more.
  */
-export function ConnectRequestsPage({ title, subtitle, icon, prefix, children }: {
+export function ConnectRequestsPage({ title, subtitle, icon, children }: {
   title: string;
   subtitle: string;
   icon: string;
-  prefix: string;
-  children: (props: RequestListProps) => React.ReactNode;
+  children: (lists: (name: string) => RequestListProps) => React.ReactNode;
 }) {
   const { user } = useAuth();
   const [show, setShow] = useState<RequestShow>("pending");
-  const [counts, setCounts] = useState<RequestCounts | null>(null);
-  const onCounts = useCallback((c: RequestCounts) => setCounts(c), []);
+  const [byList, setByList] = useState<Record<string, RequestCounts>>({});
+  const handlers = useRef<Record<string, (c: RequestCounts) => void>>({});
+  const lists = (name: string): RequestListProps => {
+    // One stable callback per list, so a list doesn't reload each time the counts change.
+    handlers.current[name] ??= (c) => setByList((b) => ({ ...b, [name]: c }));
+    return { show, onCounts: handlers.current[name] };
+  };
+  const all = Object.values(byList);
+  const counts: RequestCounts | null = all.length === 0 ? null : {
+    all: all.reduce((n, c) => n + c.all, 0),
+    pending: all.reduce((n, c) => n + c.pending, 0),
+    approved: all.reduce((n, c) => n + c.approved, 0),
+  };
 
   const target = useHighlight(null);
   useEffect(() => {
-    if (target.startsWith(`${prefix}-`)) setShow("");
-  }, [target, prefix]);
+    if (/^(hospital|provider|doctor)-request-/.test(target)) setShow("");
+  }, [target]);
 
   return (
     <RoleGuard role="admin">
@@ -84,7 +94,7 @@ export function ConnectRequestsPage({ title, subtitle, icon, prefix, children }:
               ))}
             </div>
           </div>
-          {children({ show, onCounts })}
+          {children(lists)}
         </>
       )}
     </RoleGuard>

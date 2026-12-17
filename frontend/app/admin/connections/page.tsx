@@ -1,17 +1,27 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { ConnectRequestsPage } from "@/components/ConnectRequests";
+import { DoctorRequests } from "@/components/DoctorRequests";
+import { HospitalConnectRequests } from "@/components/HospitalConnectRequests";
+import { ProviderRequests } from "@/components/ProviderPlatform";
 
 /**
- * The old Connection Requests page (until 2026-12-17) is now four pages: Connect Hospitals / Pharmacies / Labs /
- * Doctors. Old links (and old notifications) land here and go to Connect Hospitals, keeping a hospital's #item.
+ * Connection Requests (platform admin only): one page for every kind that asks to connect with MediConnect
+ * (owner decision 2026-12-17, after trying one page per kind): hospitals, pharmacies, labs and doctors, with the
+ * tabs All requests / Waiting / Accepted over all four sections.
  */
-export default function OldConnectionRequestsPage() {
-  const router = useRouter();
-  useEffect(() => {
-    const hash = window.location.hash.startsWith("#hospital-request-") ? window.location.hash : "";
-    router.replace(`/admin/connections/hospitals${hash}`);
-  }, [router]);
-  return null;
+export default function ConnectionRequestsPage() {
+  return (
+    <ConnectRequestsPage title="Connection Requests" icon="hospital"
+                         subtitle="Hospitals, pharmacies, labs and doctors that signed up and want to connect with MediConnect. Open their documents and check they are real before approving.">
+      {(lists) => (
+        <div className="space-y-6">
+          <HospitalConnectRequests {...lists("hospitals")} />
+          <ProviderRequests kind="pharmacy" {...lists("pharmacies")} />
+          <ProviderRequests kind="lab" {...lists("labs")} />
+          <DoctorRequests {...lists("doctors")} />
+        </div>
+      )}
+    </ConnectRequestsPage>
+  );
 }

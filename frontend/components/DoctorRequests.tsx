@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Platform admin → Connect Doctors (owner request 2026-12-17): each doctor's request with their
+ * Platform admin → Connection Requests → Doctors (owner request 2026-12-17): each doctor's request with their
  * documents (medical council registration, degree, photo ID, optional specialist degree). Approve = patients can
  * book the doctor and the doctor may open patients' records. Decline and Ask for changes need a note. Connected
  * doctors are listed (and disconnected) on Connected Doctors, like hospitals, labs and pharmacies.

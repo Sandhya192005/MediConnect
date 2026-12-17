@@ -124,7 +124,7 @@ class MyDoctorConnectionView(APIView):
         _notify(_superusers(), "doctor_connect_request",
                 "Doctor sent the request again" if again else "Doctor wants to connect",
                 f"{_name(d)} " + ("fixed the documents and sent the request again." if again else "asked to connect with MediConnect."),
-                f"/admin/connections/doctors#doctor-request-{req.id}")
+                f"/admin/connections#doctor-request-{req.id}")
         return Response(DoctorConnectionRequestSerializer(req).data, status=201)
 
 
@@ -140,7 +140,7 @@ class MyDoctorConnectionWithdrawView(APIView):
             req.status, req.decided_at = S.WITHDRAWN, timezone.now()
             req.save(update_fields=["status", "decided_at"])
         _notify(_superusers(), "doctor_connect_withdrawn", "Doctor withdrew the request",
-                f"{_name(d)} withdrew the request to connect.", f"/admin/connections/doctors#doctor-request-{req.id}")
+                f"{_name(d)} withdrew the request to connect.", f"/admin/connections#doctor-request-{req.id}")
         return Response(DoctorConnectionRequestSerializer(req).data)
 
 
@@ -160,12 +160,12 @@ class MyDoctorConnectionLeaveView(APIView):
             req = DoctorConnectionRequest.objects.create(doctor=d, status=S.LEFT, message=reason,
                                                          requested_by=request.user, decided_at=timezone.now())
         _notify(_superusers(), "doctor_left", "Doctor left MediConnect", f"{_name(d)} left MediConnect: {reason}",
-                f"/admin/connections/doctors#doctor-request-{req.id}")
+                f"/admin/connections#doctor-request-{req.id}")
         return Response(DoctorConnectionRequestSerializer(req).data)
 
 
 class DoctorConnectionRequestViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
-    """The platform admin's doctor requests (Connect Doctors page), with approve / decline / ask for changes."""
+    """The platform admin's doctor requests (Connection Requests → Doctors), with approve / decline / ask for changes."""
 
     serializer_class = DoctorConnectionRequestSerializer
     permission_classes = [IsPlatformAdmin]

@@ -4,7 +4,7 @@
  * Platform admin → Connected Doctors (owner request 2026-12-17): the same page as Connected Hospitals /
  * Pharmacies / Labs. Every doctor connected with MediConnect, including those kept connected when the doctor
  * connection rule started (they never sent a request). View details, and Disconnect (a reason is needed).
- * New doctors ask on Connect Doctors.
+ * New doctors ask on Connection Requests.
  */
 
 import Link from "next/link";
@@ -78,7 +78,7 @@ export function ConnectedDoctorsPage() {
         <>
           <div className="mb-6">
             <h1 className="page-title">Connected Doctors</h1>
-            <p className="page-subtitle text-sm">The doctors patients can book on MediConnect, who may open patients&apos; records. New ones ask on Connect Doctors.</p>
+            <p className="page-subtitle text-sm">The doctors patients can book on MediConnect, who may open patients&apos; records. New ones ask on Connection Requests.</p>
           </div>
           {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
           <Panel title={`Connected${items ? ` (${items.length})` : ""}`}>

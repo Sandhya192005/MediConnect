@@ -244,7 +244,7 @@ function PlatformDashboard() {
                     <p className="truncate text-sm font-[650] text-[#00295c]">Hospital wants to connect</p>
                     <p className="truncate text-xs text-slate-500">{r.hospital_name} · {r.hospital_city} · {timeAgo(r.created_at)}</p>
                   </div>
-                  <Link href={`/admin/connections/hospitals#hospital-request-${r.id}`} className="dash-link text-xs">Review</Link>
+                  <Link href={`/admin/connections#hospital-request-${r.id}`} className="dash-link text-xs">Review</Link>
                 </li>
               ))}
               {(counts.support ?? []).slice(0, 3).map((m) => (

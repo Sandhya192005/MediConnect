@@ -76,8 +76,8 @@ test("a signed-up hospital sends its documents and asks to connect; the platform
 
   // The platform admin opens the documents, then asks for changes with a note...
   await login(page, e2e().platform.email);
-  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Connect Hospitals" }).click();
-  await expect(page.getByRole("heading", { name: "Connect Hospitals" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Connection Requests" }).click();
+  await expect(page.getByRole("heading", { name: "Connection Requests" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Waiting \(\d+\)$/ })).toHaveAttribute("aria-pressed", "true");
   const card = page.getByRole("listitem", { name });
   await expect(card).toContainText("We have 3 doctors");

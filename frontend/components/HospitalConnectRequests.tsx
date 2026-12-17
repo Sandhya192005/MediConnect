@@ -1,6 +1,6 @@
 "use client";
 
-/** Platform admin → Connect Hospitals: hospitals that signed up and ask to connect with MediConnect. */
+/** Platform admin → Connection Requests → Hospitals: hospitals that signed up and ask to connect with MediConnect. */
 
 import { useState } from "react";
 import { ApiError, api, errorMessage } from "@/lib/api";
