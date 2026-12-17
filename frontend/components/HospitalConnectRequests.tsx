@@ -68,7 +68,7 @@ export function HospitalConnectRequests({ show, onCounts }: RequestListProps) {
                         <DocumentList docs={r.documents} name={r.hospital_name} />
                       </div>
                       <Link href={`/admin/hospitals/${r.hospital}?from=requests`} aria-label={`View details: ${r.hospital_name}`}
-                            className="btn border border-slate-200 bg-white px-3 py-1.5 text-xs text-[#00295c] hover:bg-slate-50">View details</Link>
+                            className="btn-solid px-4 py-2 text-sm">View details</Link>
                     </div>
                     {r.status === "pending" && (
                       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
