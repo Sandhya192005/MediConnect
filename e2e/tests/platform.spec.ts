@@ -76,7 +76,9 @@ test("a signed-up hospital sends its documents and asks to connect; the platform
 
   // The platform admin opens the documents, then asks for changes with a note...
   await login(page, e2e().platform.email);
-  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Connection Requests" }).click();
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Connect Hospitals" }).click();
+  await expect(page.getByRole("heading", { name: "Connect Hospitals" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Waiting \(\d+\)$/ })).toHaveAttribute("aria-pressed", "true");
   const card = page.getByRole("listitem", { name });
   await expect(card).toContainText("We have 3 doctors");
   await card.getByRole("button", { name: "Open Clinical Establishment registration certificate" }).click();
@@ -121,6 +123,11 @@ test("a signed-up hospital sends its documents and asks to connect; the platform
   await page.reload();
   await page.getByRole("listitem", { name }).getByRole("button", { name: "Approve" }).click();
   await expect(page.getByRole("listitem", { name })).toHaveCount(0);
+  // The same request is now under Accepted (tabs: All requests / Waiting / Accepted, owner request 2026-12-17).
+  await page.getByRole("group", { name: "Show" }).getByRole("button", { name: /^Accepted/ }).click();
+  await expect(page.getByRole("listitem", { name })).toContainText("Connected");
+  await page.getByRole("group", { name: "Show" }).getByRole("button", { name: /^All requests/ }).click();
+  await expect(page.getByRole("listitem", { name })).toHaveCount(2); // the declined request (sent again after changes) and the accepted one
   const listed = await (await request.get(`${API}/api/hospitals/`)).json();
   expect(listed.map((h: { name: string }) => h.name)).toContain(name);
   await hospital.reload();

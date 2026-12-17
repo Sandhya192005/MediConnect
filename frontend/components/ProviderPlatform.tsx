@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { fmtDate, timeAgo, type ConnectedProvider, type ProviderConnectionRequest, type ProviderKind } from "@/lib/types";
+import { emptyTitle, useRequestList, type RequestListProps } from "./ConnectRequests";
 import { EmptyState, IconTile, Panel, SkeletonRows } from "./DashboardShell";
 import RoleGuard from "./RoleGuard";
 import { useAuth } from "@/lib/auth";
@@ -17,9 +18,9 @@ import Icon from "./Icons";
 /** The platform admin's view of lab and pharmacy connections (2026-11-30), next to the hospital requests. */
 const ICON: Record<ProviderKind, string> = { lab: "flask", pharmacy: "pill" };
 /** Connected Labs and Connected Pharmacies are separate pages, like Connected Hospitals (owner request 2026-11-30). */
-const WORDS: Record<ProviderKind, { title: string; one: string; many: string; base: string }> = {
-  lab: { title: "Connected Labs", one: "lab", many: "labs", base: "/admin/labs" },
-  pharmacy: { title: "Connected Pharmacies", one: "pharmacy", many: "pharmacies", base: "/admin/pharmacies" },
+const WORDS: Record<ProviderKind, { title: string; one: string; many: string; base: string; requests: string }> = {
+  lab: { title: "Connected Labs", one: "lab", many: "labs", base: "/admin/labs", requests: "Connect Labs" },
+  pharmacy: { title: "Connected Pharmacies", one: "pharmacy", many: "pharmacies", base: "/admin/pharmacies", requests: "Connect Pharmacies" },
 };
 
 const HospitalMap = dynamic(() => import("./HospitalMap"), {
@@ -27,18 +28,12 @@ const HospitalMap = dynamic(() => import("./HospitalMap"), {
   loading: () => <div className="h-[300px] animate-pulse rounded-xl bg-slate-100" />,
 });
 
-export function ProviderRequests({ show }: { show: "pending" | "" }) {
-  const [items, setItems] = useState<ProviderConnectionRequest[] | null>(null);
+/** Platform admin → Connect Labs or Connect Pharmacies (one page each, owner request 2026-12-17). */
+export function ProviderRequests({ kind, show, onCounts }: RequestListProps & { kind: ProviderKind }) {
+  const { items, load, error, setError } = useRequestList<ProviderConnectionRequest>(
+    `/api/platform/provider-requests/?kind=${kind}`, show, onCounts);
   const [notes, setNotes] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState<number | null>(null);
-  const [error, setError] = useState("");
-
-  const load = useCallback(() => {
-    api<ProviderConnectionRequest[]>(`/api/platform/provider-requests/${show ? `?status=${show}` : ""}`)
-      .then(setItems)
-      .catch((e) => setError(errorMessage(e)));
-  }, [show]);
-  useEffect(load, [load]);
   useHighlight(items); // a notification may open one request (#provider-request-<id>)
 
   async function decide(r: ProviderConnectionRequest, action: "approve" | "decline" | "ask-changes") {
@@ -60,13 +55,13 @@ export function ProviderRequests({ show }: { show: "pending" | "" }) {
   }
 
   return (
-    <Panel title={`Labs and pharmacies${items ? ` (${items.length})` : ""}`}>
+    <Panel title={`${kind === "lab" ? "Labs" : "Pharmacies"}${items ? ` (${items.length})` : ""}`}>
       {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
       {items === null ? (
         <SkeletonRows rows={2} />
       ) : items.length === 0 ? (
-        <EmptyState icon="check" title={show ? "No labs or pharmacies waiting" : "No requests yet"}
-                    text="Labs and pharmacies ask from their dashboard after signing up." />
+        <EmptyState icon="check" title={emptyTitle(show, WORDS[kind].many)}
+                    text={`${kind === "lab" ? "Labs" : "Pharmacies"} ask from their dashboard or Settings after signing up.`} />
       ) : (
         <ul className="space-y-4">
           {items.map((r) => (
@@ -161,7 +156,7 @@ export function ConnectedProvidersPage({ kind }: { kind: ProviderKind }) {
         <>
           <div className="mb-6">
             <h1 className="page-title">{w.title}</h1>
-            <p className="page-subtitle text-sm">The {w.many} patients can find on MediConnect. New ones ask on Connection Requests.</p>
+            <p className="page-subtitle text-sm">The {w.many} patients can find on MediConnect. New ones ask on {w.requests}.</p>
           </div>
           {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
           <Panel title={`Connected${items ? ` (${items.length})` : ""}`}>

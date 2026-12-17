@@ -145,3 +145,15 @@ def test_connected_doctors_lists_every_connected_doctor_with_details(world, sett
     assert detail["email"] == "old.doc@example.com" and detail["work"]["completed"] == 0 and detail["history"] == []
     assert boss.get(f"/api/platform/connected-doctors/{w['profile'].id}/").status_code == 404  # not connected
     assert client_for(w["doc"]).get("/api/platform/connected-doctors/").status_code == 403
+
+
+def test_the_request_list_is_fresh_on_every_call(world):
+    """Regression (2026-12-17): the unfiltered list (All requests) must not reuse a cached, shared queryset."""
+    w = world
+    doc, boss = client_for(w["doc"]), client_for(w["boss"])
+    assert boss.get(PLATFORM).json() == []
+    upload_required(doc)
+    doc.post(ME, {}, format="json")
+    [req] = boss.get(PLATFORM).json()
+    boss.post(f"{PLATFORM}{req['id']}/approve/", {}, format="json")
+    assert [r["status"] for r in boss.get(PLATFORM).json()] == ["approved"]

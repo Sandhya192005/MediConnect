@@ -105,7 +105,7 @@ def connection_requests_waiting(ctx):
         return NOT_ADMIN
     rows = ConnectionRequest.objects.filter(status="pending").select_related("hospital").order_by("created_at")[:15]
     return {"waiting": [{"hospital": r.hospital.name, "city": r.hospital.city, "message": r.message,
-                         "asked_on": _date(r.created_at), "where": "Connection Requests"} for r in rows]}
+                         "asked_on": _date(r.created_at), "where": "Connect Hospitals"} for r in rows]}
 
 
 def support_messages_open(ctx):

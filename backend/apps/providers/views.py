@@ -30,6 +30,11 @@ from .serializers import ProviderConnectionRequestSerializer, ProviderSerializer
 User = get_user_model()
 
 
+
+def requests_page(kind: str) -> str:
+    """The platform admin's request page for a lab or pharmacy (Connect Labs / Connect Pharmacies, 2026-12-17)."""
+    return "/admin/connections/labs" if kind == "lab" else "/admin/connections/pharmacies"
+
 def notify(users, kind, title, message, link):
     """In-app notifications, sent once the database change is saved."""
     from apps.notifications.realtime import create_notification
@@ -157,7 +162,7 @@ class ProviderConnectionView(APIView):
                f"{word} sent its request again" if again else f"{word} wants to connect",
                f"{p.name}, {p.city} " + ("fixed its documents and sent its request again." if again
                                         else "asked to connect with MediConnect."),
-               f"/admin/connections#provider-request-{req.id}")
+               f"{requests_page(p.kind)}#provider-request-{req.id}")
         return Response(ProviderConnectionRequestSerializer(req).data, status=201)
 
 
@@ -177,7 +182,7 @@ class ProviderConnectionWithdrawView(APIView):
             req.save(update_fields=["status", "decided_at"])
         word = p.get_kind_display()
         notify(superusers(), "provider_connect_withdrawn", f"{word} withdrew its request",
-               f"{p.name}, {p.city} withdrew its request to connect.", f"/admin/connections#provider-request-{req.id}")
+               f"{p.name}, {p.city} withdrew its request to connect.", f"{requests_page(p.kind)}#provider-request-{req.id}")
         return Response(ProviderConnectionRequestSerializer(req).data)
 
 
@@ -203,7 +208,7 @@ class ProviderConnectionLeaveView(APIView):
                                                            message=reason, requested_by=request.user, decided_at=timezone.now())
         word = p.get_kind_display()
         notify(superusers(), "provider_left", f"{word} left MediConnect", f"{p.name}, {p.city} left MediConnect: {reason}",
-               f"/admin/connections#provider-request-{req.id}")
+               f"{requests_page(p.kind)}#provider-request-{req.id}")
         return Response(ProviderConnectionRequestSerializer(req).data)
 
 

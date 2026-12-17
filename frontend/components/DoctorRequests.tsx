@@ -1,32 +1,26 @@
 "use client";
 
 /**
- * Platform admin → Connection Requests → Doctors (owner request 2026-12-17): each doctor's request with their
+ * Platform admin → Connect Doctors (owner request 2026-12-17): each doctor's request with their
  * documents (medical council registration, degree, photo ID, optional specialist degree). Approve = patients can
  * book the doctor and the doctor may open patients' records. Decline and Ask for changes need a note. Connected
  * doctors are listed (and disconnected) on Connected Doctors, like hospitals, labs and pharmacies.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import { useHighlight } from "@/lib/highlight";
 import { fmtDate, timeAgo, type DoctorConnectionRequest } from "@/lib/types";
 import { DocumentList } from "./BusinessDocuments";
+import { emptyTitle, useRequestList, type RequestListProps } from "./ConnectRequests";
 import { EmptyState, IconTile, Panel, SkeletonRows } from "./DashboardShell";
 
 type Action = "approve" | "decline" | "ask-changes";
 
-export function DoctorRequests({ show }: { show: "pending" | "" }) {
-  const [items, setItems] = useState<DoctorConnectionRequest[] | null>(null);
+export function DoctorRequests({ show, onCounts }: RequestListProps) {
+  const { items, load, error, setError } = useRequestList<DoctorConnectionRequest>("/api/platform/doctor-requests/", show, onCounts);
   const [notes, setNotes] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState<number | null>(null);
-  const [error, setError] = useState("");
-
-  const load = useCallback(() => {
-    api<DoctorConnectionRequest[]>(`/api/platform/doctor-requests/${show ? `?status=${show}` : ""}`)
-      .then(setItems).catch((e) => setError(errorMessage(e)));
-  }, [show]);
-  useEffect(load, [load]);
   useHighlight(items); // a notification may open one request (#doctor-request-<id>)
 
   async function decide(r: DoctorConnectionRequest, action: Action) {
@@ -46,7 +40,7 @@ export function DoctorRequests({ show }: { show: "pending" | "" }) {
     <Panel title={`Doctors${items ? ` (${items.length})` : ""}`}>
       {error && <p role="alert" className="mb-3 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
       {items === null ? <SkeletonRows rows={2} /> : items.length === 0 ? (
-        <EmptyState icon="stethoscope" title={show ? "No doctors waiting" : "No doctor requests yet"} />
+        <EmptyState icon="stethoscope" title={emptyTitle(show, "doctors")} text="Doctors ask from Settings after signing up." />
       ) : (
         <ul className="space-y-3">
           {items.map((r) => {
