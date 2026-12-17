@@ -13,7 +13,9 @@ records (records.services.may_open_records). Doctors who had an account before t
   POST     /api/doctors/me/connection/withdraw/   take back a waiting request
   POST     /api/doctors/me/connection/leave/      {reason}
   GET      /api/platform/doctor-requests/?status= the platform admin's list; approve/ decline/ ask-changes/ {note}
-  POST     /api/platform/doctor-requests/<id>/disconnect/ {note}: disconnect a connected doctor
+  GET      /api/platform/connected-doctors/?q=    every connected doctor (also those kept connected from before)
+  GET      /api/platform/connected-doctors/<id>/  one doctor's details and real counts of their work
+  POST     /api/platform/connected-doctors/<id>/disconnect/ {note}
 """
 
 from django.contrib.auth import get_user_model
@@ -163,7 +165,7 @@ class MyDoctorConnectionLeaveView(APIView):
 
 
 class DoctorConnectionRequestViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
-    """The platform admin's doctor requests, with approve / decline / ask for changes / disconnect."""
+    """The platform admin's doctor requests (Connect Doctors page), with approve / decline / ask for changes."""
 
     serializer_class = DoctorConnectionRequestSerializer
     permission_classes = [IsPlatformAdmin]
@@ -214,22 +216,93 @@ class DoctorConnectionRequestViewSet(mixins.ListModelMixin, viewsets.GenericView
     def ask_changes(self, request, pk=None):
         return self._decide(request, pk, approve=False, changes=True)
 
+
+class ConnectedDoctorSerializer(serializers.ModelSerializer):
+    name = serializers.SerializerMethodField()
+    email = serializers.EmailField(source="user.email", read_only=True)
+    phone = serializers.CharField(source="user.phone", read_only=True)
+    hospital_name = serializers.CharField(source="hospital.name", read_only=True, default=None)
+    department = serializers.CharField(source="department.name", read_only=True, default=None)
+    photo = serializers.SerializerMethodField()
+
+    class Meta:
+        model = DoctorProfile
+        fields = ["id", "name", "email", "phone", "specialization", "qualification", "experience_years", "hospital_id",
+                  "hospital_name", "department", "verified_at", "photo"]
+
+    def get_name(self, d):
+        return _name(d)
+
+    def get_photo(self, d):
+        from apps.accounts.photos import public_photo_url
+
+        return public_photo_url(d.user)
+
+
+class ConnectedDoctorViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
+    """
+    Connected Doctors (owner request 2026-12-17), the same page as Connected Hospitals / Pharmacies / Labs: every
+    doctor connected with MediConnect, including those kept connected when the rule started (they have no request).
+    """
+
+    serializer_class = ConnectedDoctorSerializer
+    permission_classes = [IsPlatformAdmin]
+
+    def get_queryset(self):
+        from django.db.models import Q
+
+        qs = (DoctorProfile.objects.filter(is_verified=True, user__is_active=True)
+              .select_related("user", "hospital", "department").order_by("user__first_name", "user__last_name"))
+        if q := self.request.query_params.get("q", "").strip():
+            qs = qs.filter(Q(user__first_name__icontains=q) | Q(user__last_name__icontains=q) | Q(user__email__icontains=q)
+                           | Q(specialization__icontains=q) | Q(hospital__name__icontains=q) | Q(hospital__city__icontains=q))
+        return qs
+
+    def retrieve(self, request, pk=None):
+        """One connected doctor: profile, documents, connection history and real counts of their work."""
+        from apps.appointments.models import Appointment
+        from apps.records.models import RecordAccess
+        from apps.verification.services import documents_data
+
+        d = get_object_or_404(self.get_queryset(), pk=pk)
+        now = timezone.now()
+        month_start = timezone.localdate().replace(day=1)
+        visits = Appointment.objects.filter(doctor=d)
+        A = Appointment.Status
+        data = ConnectedDoctorSerializer(d).data
+        data.update({
+            "fee": d.fee, "slot_minutes": d.slot_minutes, "bio": d.bio, "is_active": d.is_active,
+            "hospital_connected": bool(d.hospital_id and d.hospital.is_approved),
+            "bookable": d.is_bookable, "has_hours": d.availability.exists(),
+            "joined": d.user.date_joined,
+            "documents": documents_data(d),
+            "history": [{"status": r.get_status_display(), "message": r.message, "note": r.admin_note,
+                         "asked": r.created_at, "decided": r.decided_at} for r in d.connection_requests.all()[:5]],
+            "work": {
+                "upcoming": visits.filter(status=A.BOOKED, start__gte=now).count(),
+                "this_month": visits.filter(start__date__gte=month_start).exclude(status=A.CANCELLED).count(),
+                "completed": visits.filter(status=A.COMPLETED).count(),
+                "patients": visits.exclude(status=A.CANCELLED).values("patient").distinct().count(),
+                "records_opened": RecordAccess.objects.filter(viewer=d.user).count(),
+            },
+        })
+        return Response(data)
+
     @action(detail=True, methods=["post"])
     def disconnect(self, request, pk=None):
-        """Disconnect the doctor of this (approved) request, with a reason the doctor sees."""
+        """Disconnect a connected doctor, with a reason the doctor sees."""
         note = str(request.data.get("note", "")).strip()[:500]
         if not note:
             raise ValidationError({"note": "Tell the doctor why, so they can fix it and ask again."})
         with transaction.atomic():
-            req = get_object_or_404(REQ_QS, pk=pk)
-            d = DoctorProfile.objects.select_for_update().select_related("user").get(pk=req.doctor_id)
+            d = get_object_or_404(DoctorProfile.objects.select_for_update().select_related("user"), pk=pk)
             if not d.is_verified:
                 raise ValidationError({"detail": "This doctor isn't connected."})
             d.is_verified, d.verified_at = False, None
-            d.save()
+            d.save()  # not bookable any more; re-indexed by the search signal
             DoctorConnectionRequest.objects.create(doctor=d, status=S.DISCONNECTED, admin_note=note,
                                                    decided_by=request.user, decided_at=timezone.now())
         _notify([d.user], "doctor_disconnected", "You were disconnected",
                 f"MediConnect disconnected your account: {note} Patients can't book you until you're connected again.",
                 "/settings")
-        return Response({"doctor": d.id, "connected": False})
+        return Response({"id": d.id, "connected": False})

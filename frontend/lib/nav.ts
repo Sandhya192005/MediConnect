@@ -90,6 +90,7 @@ const PLATFORM: NavItem[] = [
   // Separate pages, like hospitals (2026-11-30); order Hospitals, Pharmacies, Labs (owner request 2026-12-01).
   { label: "Connected Pharmacies", icon: "pill", href: "/admin/pharmacies" },
   { label: "Connected Labs", icon: "flask", href: "/admin/labs" },
+  { label: "Connected Doctors", icon: "stethoscope", href: "/admin/connected-doctors" }, // 2026-12-17
   { label: "Appointment Requests", icon: "calendar", href: "/admin/requests" },
   { label: "Support Inbox", icon: "chat", href: "/admin/support" },
   { label: "Django Admin", icon: "external", href: `${API_URL}/admin/`, external: true },

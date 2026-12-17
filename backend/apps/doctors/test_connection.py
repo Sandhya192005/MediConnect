@@ -114,7 +114,9 @@ def test_withdraw_changes_and_disconnect(world, django_capture_on_commit_callbac
     assert again["id"] == req["id"] and again["status"] == "pending"  # the same request, sent again
     boss.post(f"{PLATFORM}{req['id']}/approve/", {}, format="json")
     with django_capture_on_commit_callbacks(execute=True):
-        assert boss.post(f"{PLATFORM}{req['id']}/disconnect/", {"note": "Registration expired"}, format="json").status_code == 200
+        assert boss.post(f"/api/platform/connected-doctors/{w['profile'].id}/disconnect/", {}, format="json").status_code == 400
+        assert boss.post(f"/api/platform/connected-doctors/{w['profile'].id}/disconnect/", {"note": "Registration expired"},
+                         format="json").status_code == 200
     w["profile"].refresh_from_db()
     assert not w["profile"].is_verified
     assert Notification.objects.filter(user=w["doc"], kind="doctor_disconnected").exists()
@@ -126,3 +128,20 @@ def test_only_the_right_people(world):
     assert client_for(w["patient"]).get(ME).status_code == 403
     assert client_for(w["doc"]).get(PLATFORM).status_code == 403
     assert client_for(w["patient"]).post(f"{ME}leave/", {"reason": "x"}, format="json").status_code == 403
+
+
+def test_connected_doctors_lists_every_connected_doctor_with_details(world, settings):
+    """Connected Doctors (2026-12-17) also lists doctors kept connected from before, who never sent a request."""
+    w = world
+    boss = client_for(w["boss"])
+    settings.NEW_DOCTORS_CONNECTED = True
+    old = User.objects.create_user("old.doc@example.com", "pw", role="doctor", first_name="Jeya", last_name="Old")
+    old_profile = DoctorProfile.objects.get(user=old)
+    assert not old_profile.connection_requests.exists()
+    listed = boss.get("/api/platform/connected-doctors/").json()
+    assert [d["name"] for d in listed] == ["Dr. Jeya Old"]  # the new doctor isn't connected yet
+    assert boss.get("/api/platform/connected-doctors/?q=nothing").json() == []
+    detail = boss.get(f"/api/platform/connected-doctors/{old_profile.id}/").json()
+    assert detail["email"] == "old.doc@example.com" and detail["work"]["completed"] == 0 and detail["history"] == []
+    assert boss.get(f"/api/platform/connected-doctors/{w['profile'].id}/").status_code == 404  # not connected
+    assert client_for(w["doc"]).get("/api/platform/connected-doctors/").status_code == 403

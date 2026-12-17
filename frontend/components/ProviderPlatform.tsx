@@ -377,7 +377,7 @@ function ProviderProfile({ p }: { p: ProviderDetail }) {
   );
 }
 
-function DetailSection({ title, icon, children }: { title: string; icon: string; children: React.ReactNode }) {
+export function DetailSection({ title, icon, children }: { title: string; icon: string; children: React.ReactNode }) {
   return (
     <section aria-label={title} className="dash-card p-5">
       <div className="mb-2 flex items-center gap-3">
@@ -389,7 +389,7 @@ function DetailSection({ title, icon, children }: { title: string; icon: string;
   );
 }
 
-function DetailRow({ k, v }: { k: string; v: React.ReactNode }) {
+export function DetailRow({ k, v }: { k: string; v: React.ReactNode }) {
   return (
     <div className="grid grid-cols-[9rem_1fr] gap-4 py-2.5 text-sm">
       <dt className="text-slate-500">{k}</dt>

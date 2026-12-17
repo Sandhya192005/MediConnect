@@ -93,4 +93,19 @@ test("a new doctor sends documents, is connected by MediConnect, then can be boo
   await expect(card).toHaveCount(0); // gone from "Waiting"
   expect((await request.get(`${API}/api/records/patients/${pid}/`, { headers: D })).status()).toBe(200);
   expect((await (await request.get(`${API}/api/doctors/me/connection/`, { headers: D })).json()).connected).toBe(true);
+
+  // Connected Doctors (same page as Connected Labs): listed, View details, then Disconnect with a reason.
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Connected Doctors" }).click();
+  await page.getByLabel("Search connected doctors").fill(`Doc${stamp}`);
+  const row = page.getByRole("listitem", { name: `Dr. Nila Doc${stamp}` });
+  await row.getByRole("link", { name: `View Dr. Nila Doc${stamp}` }).click();
+  await expect(page.getByRole("heading", { name: `Dr. Nila Doc${stamp}` })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Documents" })).toContainText("Medical council registration");
+  await page.getByRole("link", { name: "Connected Doctors" }).first().click();
+  await page.getByLabel("Search connected doctors").fill(`Doc${stamp}`);
+  await row.getByRole("button", { name: "Disconnect" }).click();
+  await row.getByLabel(`Reason for disconnecting Dr. Nila Doc${stamp}`).fill("Registration expired");
+  await row.getByRole("button", { name: "Disconnect" }).click();
+  await expect(row).toHaveCount(0);
+  expect((await (await request.get(`${API}/api/doctors/me/connection/`, { headers: D })).json()).connected).toBe(false);
 });
