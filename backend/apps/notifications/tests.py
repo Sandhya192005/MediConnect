@@ -166,3 +166,42 @@ def test_notification_links_point_at_the_exact_item(django_capture_on_commit_cal
     with django_capture_on_commit_callbacks(execute=True):
         c.post(f"/api/support/inbox/{req.pk}/reply/", {"reply": "Reset your password."}, format="json")
     assert Notification.objects.get(user=pat).link == f"/support#support-{req.pk}"
+
+
+# ---- Notifications page: filters (owner request 2026-12-17) ----
+
+@pytest.mark.django_db
+def test_the_notifications_page_filters_by_recent_past_and_date(patient):
+    from .models import Notification
+
+    other = User.objects.create_user("other@example.com", "pw", role="doctor")
+    now = timezone.now()
+
+    def note(title, days_ago, user=patient):
+        n = Notification.objects.create(user=user, kind="test", title=title, message="m")
+        Notification.objects.filter(pk=n.pk).update(created_at=now - timedelta(days=days_ago))
+        return n
+
+    note("today", 0)
+    note("three days", 3)
+    note("ten days", 10)
+    note("forty days", 40)
+    note("not mine", 0, user=other)
+    c = APIClient()
+    c.force_authenticate(patient)
+
+    def titles(query=""):
+        r = c.get(f"/api/notifications/{query}")
+        assert r.status_code == 200, r.data
+        return [n["title"] for n in r.data["results"]], r.data["total"]
+
+    assert titles() == (["today", "three days", "ten days", "forty days"], 4)  # never someone else's
+    assert titles("?when=recent") == (["today", "three days"], 2)
+    assert titles("?when=past") == (["ten days", "forty days"], 2)
+    day = timezone.localtime(now - timedelta(days=10)).date().isoformat()
+    assert titles(f"?date={day}") == (["ten days"], 1)
+    assert titles(f"?date={day}&when=recent") == ([], 0)  # filters combine
+    assert titles("?limit=1&offset=1") == (["three days"], 4)  # "Load more"
+    for bad in ("?when=soon", "?date=17-12-2026", "?date=2026-02-30", "?limit=x"):
+        assert c.get(f"/api/notifications/{bad}").status_code == 400, bad
+    assert APIClient().get("/api/notifications/").status_code == 401

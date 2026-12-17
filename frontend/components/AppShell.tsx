@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api, type Role } from "@/lib/api";
-import { NOTIFICATION_EVENT } from "@/lib/notifications";
+import { NOTIFICATION_EVENT, useNotifications } from "@/lib/notifications";
 import { dashboardFor, useAuth } from "@/lib/auth";
 import { activeHref, matches, navFor, type NavItem } from "@/lib/nav";
 import Icon from "./Icons";
@@ -81,6 +81,7 @@ function Sidebar({ role, dark }: { role: Role; dark: boolean }) {
   const pathname = usePathname();
   const items = navFor(role, user);
   const current = activeHref(pathname, items);
+  const { unread } = useNotifications(); // the red count beside "Notifications"
 
   function doLogout() {
     logout();
@@ -99,7 +100,8 @@ function Sidebar({ role, dark }: { role: Role; dark: boolean }) {
 
       <nav className="mt-8 flex-1 space-y-1 overflow-y-auto" aria-label="Main menu">
         {items.map((item) => (
-          <SidebarItem key={item.label} item={item} active={item.href === current} dark={dark} />
+          <SidebarItem key={item.label} item={item} active={item.href === current} dark={dark}
+                       badge={item.href === "/notifications" ? unread : 0} />
         ))}
       </nav>
 
@@ -137,7 +139,7 @@ function Sidebar({ role, dark }: { role: Role; dark: boolean }) {
   );
 }
 
-function SidebarItem({ item, active, dark }: { item: NavItem; active: boolean; dark: boolean }) {
+function SidebarItem({ item, active, dark, badge = 0 }: { item: NavItem; active: boolean; dark: boolean; badge?: number }) {
   const base = "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition";
   const content = (
     <>
@@ -147,6 +149,11 @@ function SidebarItem({ item, active, dark }: { item: NavItem; active: boolean; d
       {item.soon && (
         <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${dark ? "bg-white/10 text-white/70" : "bg-slate-100 text-slate-500"}`}>
           Soon
+        </span>
+      )}
+      {badge > 0 && (
+        <span title={`${badge} unread`} className="shrink-0 rounded-full bg-red-500 px-1.5 text-xs font-[650] leading-5 text-white">
+          {badge > 99 ? "99+" : badge}
         </span>
       )}
       {item.external && <Icon name="external" className="h-3.5 w-3.5 opacity-60" />}

@@ -197,6 +197,15 @@ Owner request: **one Connection Requests page** for hospitals, pharmacies, labs 
 - Fixed on the way: the doctor request list reused a shared queryset, so "All requests" kept showing its first answer until the server restarted (`REQ_QS.all()`; regression test `test_the_request_list_is_fresh_on_every_call`).
 - e2e: `platform.spec.ts` checks the Waiting, Accepted and All requests tabs.
 
+#### Notifications page for every role (2026-12-17)
+
+Owner request: a **Notifications** item in every role's sidebar (just under Dashboard, with a red unread count), opening `/notifications`, the same page for patient, doctor, hospital, lab, pharmacy and platform admin.
+- Every notification of the signed-in user, newest first, grouped by day (Today, Yesterday, then the date); unread ones are tinted with a dot. "Load more" past 30.
+- Filters: **All / Recent** (last 7 days) **/ Past** (older), and a **Date**; they combine. Mark all read, Clear all, delete one.
+- Opening one marks it read and goes to its page with the item outlined, like the bell; new ones appear live.
+- API: `GET /api/notifications/` takes `when=recent|past`, `date=YYYY-MM-DD` (India time), `limit` (≤ 100), `offset`, and returns `total`; with no filters it is the bell's latest 30, as before. Only ever your own.
+- Tests: `test_the_notifications_page_filters_by_recent_past_and_date`; e2e `notifications-page.spec.ts`.
+
 #### Swagger API docs (2026-12-17)
 
 `drf-spectacular` 0.28.0 (+ its 7 helper packages, pinned): `/api/docs/` (Swagger UI), `/api/redoc/`, `/api/schema/`. See "API docs" under Run it. Checked in a real browser: login, Authorize, `GET /api/auth/me/` → 200.
