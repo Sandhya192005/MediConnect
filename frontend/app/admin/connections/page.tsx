@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { EmptyState, IconTile, Panel, SkeletonRows } from "@/components/DashboardShell";
 import { DocumentList } from "@/components/BusinessDocuments";
-import { DoctorRequests } from "@/components/DoctorRequests";
 import { ProviderRequests } from "@/components/ProviderPlatform";
 import RoleGuard from "@/components/RoleGuard";
 import { api, ApiError, errorMessage } from "@/lib/api";
@@ -35,11 +34,11 @@ export default function ConnectionRequestsPage() {
     if (user?.is_platform_admin) load();
   }, [load, user?.is_platform_admin]);
 
-  // A notification opened one request (#hospital-request-<id>, #provider-request-<id>, #doctor-request-<id>):
+  // A notification opened one request (#hospital-request-<id>, #provider-request-<id>):
   // show All, since a withdrawn or left request isn't in "Waiting"; each list outlines its own item.
   const target = useHighlight(items);
   useEffect(() => {
-    if (/^(hospital|provider|doctor)-request-/.test(target)) setShow("");
+    if (/^(hospital|provider)-request-/.test(target)) setShow("");
   }, [target]);
 
   async function decide(r: ConnectionRequest, action: "approve" | "decline" | "ask-changes") {
@@ -71,7 +70,7 @@ export default function ConnectionRequestsPage() {
             <div>
               <h1 className="page-title">Connection Requests</h1>
               <p className="page-subtitle text-sm">
-                Hospitals, labs, pharmacies and doctors that signed up and want patients to find them. Open their documents and check they are real before approving.
+                Hospitals, labs and pharmacies that signed up and want patients to find them. Open their documents and check they are real before approving.
               </p>
             </div>
             <div role="group" aria-label="Show" className="inline-flex rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200">
@@ -136,9 +135,6 @@ export default function ConnectionRequestsPage() {
           </Panel>
           <div className="mt-6">
             <ProviderRequests show={show} />
-          </div>
-          <div className="mt-6">
-            <DoctorRequests show={show} />
           </div>
         </>
       )}

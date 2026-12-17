@@ -85,7 +85,8 @@ test("a new doctor sends documents, is connected by MediConnect, then can be boo
   expect((await request.post(`${API}/api/doctors/me/connection/`, { headers: D, data: {} })).status()).toBe(201);
   await page.getByRole("button", { name: "Log out" }).click();
   await login(page, e2e().platform.email);
-  await page.goto("/admin/connections");
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Connect Doctors" }).click();
+  await expect(page.getByRole("heading", { name: "Connect Doctors" })).toBeVisible();
   const card = page.getByRole("listitem", { name: `Dr. Nila Doc${stamp}` });
   await expect(card).toContainText("Medical council registration");
   await card.getByRole("button", { name: "Approve" }).click();
