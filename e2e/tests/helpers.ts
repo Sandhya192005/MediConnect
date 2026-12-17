@@ -155,3 +155,10 @@ export async function uploadDocuments(request: APIRequestContext, headers: Recor
   }
 }
 
+
+/** Connection Requests (platform admin): pick a kind, Doctors / Hospitals / Pharmacies / Labs (the button may carry a waiting badge). */
+export async function chooseRequestKind(page: Page, label: "Doctors" | "Hospitals" | "Pharmacies" | "Labs") {
+  const button = page.getByRole("group", { name: "Kind" }).getByRole("button", { name: new RegExp(`^${label}`) });
+  await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+}

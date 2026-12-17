@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { API, e2e, login } from "./helpers";
+import { API, e2e, login, chooseRequestKind } from "./helpers";
 
 test("platform admin sees platform totals, usage charts and hospital growth", async ({ page }) => {
   await login(page, e2e().platform.email);
@@ -78,6 +78,9 @@ test("a signed-up hospital sends its documents and asks to connect; the platform
   await login(page, e2e().platform.email);
   await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Connection Requests" }).click();
   await expect(page.getByRole("heading", { name: "Connection Requests" })).toBeVisible();
+  // Doctors · Hospitals · Pharmacies · Labs, each with a badge of how many are waiting (owner request 2026-12-17).
+  await expect(page.getByTestId("waiting-hospitals")).toBeVisible();
+  await chooseRequestKind(page, "Hospitals");
   await expect(page.getByRole("button", { name: /^Waiting \(\d+\)$/ })).toHaveAttribute("aria-pressed", "true");
   const card = page.getByRole("listitem", { name });
   await expect(card).toContainText("We have 3 doctors");
@@ -95,6 +98,7 @@ test("a signed-up hospital sends its documents and asks to connect; the platform
   await expect(page.getByRole("dialog", { name: "Clinical Establishment registration certificate" })).toContainText("ce-certificate.pdf");
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   await page.getByRole("link", { name: "Connection Requests" }).first().click();
+  await chooseRequestKind(page, "Hospitals");
   await card.getByRole("button", { name: "Ask for changes" }).click();
   await expect(page.getByText(/Tell the hospital what to fix/)).toBeVisible();
   await card.getByLabel(`Note to ${name}`).fill("Please add your Fire NOC.");
@@ -113,6 +117,7 @@ test("a signed-up hospital sends its documents and asks to connect; the platform
 
   // ...the platform admin declines with a reason...
   await page.reload();
+  await chooseRequestKind(page, "Hospitals");
   await expect(card.getByRole("button", { name: "Open Fire NOC" })).toBeVisible();
   await card.getByRole("button", { name: "Decline" }).click();
   await expect(page.getByText(/Tell the hospital why/)).toBeVisible(); // (not getByRole("alert"): Next.js has an empty one too)
@@ -130,6 +135,7 @@ test("a signed-up hospital sends its documents and asks to connect; the platform
 
   // ...and is approved: patients can now see it, and the banner is gone.
   await page.reload();
+  await chooseRequestKind(page, "Hospitals");
   await page.getByRole("listitem", { name }).getByRole("button", { name: "Approve" }).click();
   await expect(page.getByRole("listitem", { name })).toHaveCount(0);
   // The same request is now under Accepted (tabs: All requests / Waiting / Accepted, owner request 2026-12-17).

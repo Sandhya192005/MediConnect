@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, test } from "@playwright/test";
-import { API, e2e, login, uploadDocuments } from "./helpers";
+import { API, e2e, login, uploadDocuments, chooseRequestKind } from "./helpers";
 
 /**
  * Settings → MediConnect connection (owner request 2026-12-17): a new lab requests a connection from Settings,
@@ -87,12 +87,15 @@ test("a new doctor sends documents, is connected by MediConnect, then can be boo
   await login(page, e2e().platform.email);
   await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Connection Requests" }).click();
   await expect(page.getByRole("heading", { name: "Connection Requests" })).toBeVisible();
+  await expect(page.getByTestId("waiting-doctors")).toBeVisible(); // the badge on Doctors
+  await chooseRequestKind(page, "Doctors");
   const card = page.getByRole("listitem", { name: `Dr. Nila Doc${stamp}` });
   await expect(card).toContainText("Medical council registration");
   await card.getByRole("link", { name: `View details: Dr. Nila Doc${stamp}` }).click();
   await expect(page.getByText("Not connected · Request waiting")).toBeVisible();
   await expect(page.getByRole("region", { name: "Documents" })).toContainText("Government photo ID");
   await page.getByRole("link", { name: "Connection Requests" }).first().click();
+  await chooseRequestKind(page, "Doctors");
   await card.getByRole("button", { name: "Approve" }).click();
   await expect(card).toHaveCount(0); // gone from "Waiting"
   expect((await request.get(`${API}/api/records/patients/${pid}/`, { headers: D })).status()).toBe(200);

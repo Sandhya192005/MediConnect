@@ -11,11 +11,11 @@ import { emptyTitle, useRequestList, type RequestListProps } from "./ConnectRequ
 import { EmptyState, IconTile, Panel, SkeletonRows } from "./DashboardShell";
 import { useHighlight } from "@/lib/highlight";
 
-export function HospitalConnectRequests({ show, onCounts }: RequestListProps) {
+export function HospitalConnectRequests({ show, onCounts, active }: RequestListProps) {
   const { items, load, error, setError } = useRequestList<ConnectionRequest>("/api/platform/connection-requests/", show, onCounts);
   const [notes, setNotes] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState<number | null>(null);
-  useHighlight(items); // a notification may open one request (#hospital-request-<id>)
+  useHighlight(active === false ? null : items); // a notification may open one request (#hospital-request-<id>)
 
   async function decide(r: ConnectionRequest, action: "approve" | "decline" | "ask-changes") {
     setBusy(r.id);

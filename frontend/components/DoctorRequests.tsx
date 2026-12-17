@@ -18,11 +18,11 @@ import { EmptyState, IconTile, Panel, SkeletonRows } from "./DashboardShell";
 
 type Action = "approve" | "decline" | "ask-changes";
 
-export function DoctorRequests({ show, onCounts }: RequestListProps) {
+export function DoctorRequests({ show, onCounts, active }: RequestListProps) {
   const { items, load, error, setError } = useRequestList<DoctorConnectionRequest>("/api/platform/doctor-requests/", show, onCounts);
   const [notes, setNotes] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState<number | null>(null);
-  useHighlight(items); // a notification may open one request (#doctor-request-<id>)
+  useHighlight(active === false ? null : items); // a notification may open one request (#doctor-request-<id>)
 
   async function decide(r: DoctorConnectionRequest, action: Action) {
     setBusy(r.id);

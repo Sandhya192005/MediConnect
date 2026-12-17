@@ -187,6 +187,14 @@ Owner request: **one Connection Requests page** for hospitals, pharmacies, labs 
 - Fixed on the way: the doctor request list reused a shared queryset, so "All requests" kept showing its first answer until the server restarted (`REQ_QS.all()`; regression test `test_the_request_list_is_fresh_on_every_call`).
 - e2e: `platform.spec.ts` checks the Waiting, Accepted and All requests tabs.
 
+#### Connection Requests: one button per kind with a waiting badge (2026-12-17)
+
+Owner request: on Connection Requests, buttons **Doctors · Hospitals · Pharmacies · Labs**, each with a red badge of how many requests are waiting; clicking one shows only that kind's requests. The tabs All requests / Waiting / Accepted (with that kind's counts) work inside the chosen kind.
+- The page opens on the first kind with requests waiting (else Doctors). A notification about one request opens its kind on All requests and outlines it.
+- All four lists stay loaded (only the chosen one is shown), so every badge is right (`ConnectRequestsPage({sections})` in `components/ConnectRequests.tsx`).
+- The sidebar logo of a hospital account opened `/hospital` (a 404); it now opens the hospital dashboard `/admin`.
+- e2e: `chooseRequestKind(page, "Hospitals")` in `tests/helpers.ts`; `platform.spec.ts` and `connection-settings.spec.ts` check the badges.
+
 #### Appointment requests to website hospitals removed (2026-12-17)
 
 Owner decision: patients call a hospital that isn't on MediConnect (or book on its website) themselves; MediConnect doesn't pass requests on.

@@ -30,12 +30,12 @@ const HospitalMap = dynamic(() => import("./HospitalMap"), {
 });
 
 /** Platform admin → Connection Requests → the lab or pharmacy section. */
-export function ProviderRequests({ kind, show, onCounts }: RequestListProps & { kind: ProviderKind }) {
+export function ProviderRequests({ kind, show, onCounts, active }: RequestListProps & { kind: ProviderKind }) {
   const { items, load, error, setError } = useRequestList<ProviderConnectionRequest>(
     `/api/platform/provider-requests/?kind=${kind}`, show, onCounts);
   const [notes, setNotes] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState<number | null>(null);
-  useHighlight(items); // a notification may open one request (#provider-request-<id>)
+  useHighlight(active === false ? null : items); // a notification may open one request (#provider-request-<id>)
 
   async function decide(r: ProviderConnectionRequest, action: "approve" | "decline" | "ask-changes") {
     setBusy(r.id);
