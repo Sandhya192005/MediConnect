@@ -15,6 +15,7 @@ for the patient; nobody can send new ones.
 from datetime import datetime, timedelta
 
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -34,6 +35,8 @@ def _staff_label(s) -> str:
     return f"Dr. {display_name(s)} ({specialty(s)})"
 
 
+# Named for Swagger: "AppointmentRequest" is already the request body of booking an Appointment.
+@extend_schema_serializer(component_name="PatientAppointmentRequest")
 class AppointmentRequestSerializer(serializers.ModelSerializer):
     status_label = serializers.CharField(source="get_status_display", read_only=True)
     hospital_name = serializers.CharField(source="hospital.name", read_only=True)

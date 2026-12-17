@@ -28,6 +28,7 @@ INSTALLED_APPS = [
     "rest_framework_simplejwt",
     "corsheaders",
     "channels",
+    "drf_spectacular",  # OpenAPI schema + Swagger UI (/api/docs/)
     # local
     "apps.accounts",
     "apps.hospitals",
@@ -110,6 +111,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # --- REST framework + JWT ---
 REST_FRAMEWORK = {
+    "DEFAULT_SCHEMA_CLASS": "config.schema.MediConnectSchema",  # drf-spectacular + fallbacks
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ],
@@ -124,6 +126,25 @@ REST_FRAMEWORK = {
         "password_reset_confirm": "20/hour",  # attempts to set a new password, per network address
         "support": "10/hour",  # support messages per user
     },
+}
+
+# --- API docs (drf-spectacular): /api/schema/ (OpenAPI 3 YAML), /api/docs/ (Swagger UI), /api/redoc/ ---
+# Built from the real views and serializers, so it can't drift from the code. Open to anyone while DEBUG is on
+# (local development); otherwise only staff accounts can read it (see config/urls.py).
+SPECTACULAR_SETTINGS = {
+    "TITLE": "MediConnect API",
+    "DESCRIPTION": (
+        "Hospital appointment discovery and booking (Chennai first).\n\n"
+        "**How to test with a login:** run `POST /api/auth/login/` with `email`, `password` and `role` "
+        "(patient / doctor / hospital / lab / pharmacy / admin), copy `access` from the answer, click "
+        "**Authorize** and paste it. Tokens expire: log in again or use `POST /api/auth/token/refresh/`.\n\n"
+        "Requests run against the real local database: be careful with POST, PATCH and DELETE."
+    ),
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,  # separate request/response shapes (read-only fields aren't asked for)
+    "SCHEMA_PATH_PREFIX": r"/api/",  # tags by the part after /api/ (auth, doctors, …)
+    "SWAGGER_UI_SETTINGS": {"persistAuthorization": True, "displayRequestDuration": True, "filter": True},
 }
 
 # "Forgot password?" links expire after an hour (and stop working once used).

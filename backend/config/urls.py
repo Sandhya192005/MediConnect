@@ -1,6 +1,11 @@
+from django.conf import settings
 from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import include, path
+from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, SpectacularSwaggerView
+from rest_framework.authentication import SessionAuthentication
+from rest_framework.permissions import BasePermission
+from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework.routers import DefaultRouter
 
 from apps.accounts.photos import PublicPhotoView
@@ -24,9 +29,22 @@ router.register("appointments", AppointmentViewSet, basename="appointment")
 router.register("appointment-requests", AppointmentRequestViewSet, basename="appointment-request")
 router.register("external-appointments", ExternalAppointmentViewSet, basename="external-appointment")
 
+class DocsAccess(BasePermission):
+    """API docs: open to anyone during local development (DEBUG); otherwise staff only (e.g. logged in to Django admin)."""
+
+    def has_permission(self, request, view):
+        return settings.DEBUG or bool(request.user and request.user.is_staff)
+
+
+DOCS = {"permission_classes": [DocsAccess], "authentication_classes": [SessionAuthentication, JWTAuthentication]}
+
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/health/", health),
+    # API docs (Swagger): open while DEBUG is on; otherwise staff only. Must stay before the app routes.
+    path("api/schema/", SpectacularAPIView.as_view(**DOCS), name="schema"),
+    path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema", **DOCS), name="swagger-ui"),
+    path("api/redoc/", SpectacularRedocView.as_view(url_name="schema", **DOCS), name="redoc"),
     path("api/auth/", include("apps.accounts.urls")),
     path("api/doctors/", include("apps.doctors.urls")),
     path("api/notifications/", include("apps.notifications.urls")),

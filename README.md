@@ -17,6 +17,7 @@ cd frontend; npm install; npm run dev                          # the frontend, o
 - The frontend runs on Windows with `npm run dev`, not in Docker. Its Docker service has a compose **profile** (`frontend`), so `docker compose up` and Docker Desktop's ▶ Start don't start it, and it can't take port 3000 by accident. To run it in Docker instead (and not `npm run dev` at the same time): `docker compose --profile frontend up -d frontend`.
 - App: http://localhost:3000
 - API: http://localhost:8000/api/
+- API docs (Swagger, try every endpoint in the browser): http://localhost:8000/api/docs/ · ReDoc: http://localhost:8000/api/redoc/ · raw OpenAPI schema: http://localhost:8000/api/schema/
 - Django admin: http://localhost:8000/admin/
 - Mailpit (all emails the app sends): http://localhost:8025
 - PostgreSQL from your PC (pgAdmin etc.): `localhost:5434`, db/user/password `mediconnect`
@@ -99,6 +100,15 @@ Flow: patient looks up a hospital → served from PostgreSQL if collected < 24 h
 - Messages from the server: `hello` (unread count), `notification` (new item + unread count), `pong`. Close code `4401` = token invalid → frontend refreshes and reconnects.
 
 Seeded doctor logins: `anita.rao@mediconnect.dev` (and others from `apps/doctors/management/commands/seed.py`) / `Doctor@123`.
+
+### API docs (Swagger, drf-spectacular)
+
+- **http://localhost:8000/api/docs/** lists every endpoint (220 paths, grouped by the part after `/api/`: auth, doctors, appointments, …) with its fields, and **Try it out → Execute** sends a real request.
+- **Logging in:** open `POST /api/auth/login/`, Try it out, send `{"email": …, "password": …, "role": "patient"}` (or doctor / hospital / lab / pharmacy / admin), copy `access` from the answer, click **Authorize** at the top and paste it. The lock icons close; requests now go as that user. Tokens expire after a while: log in again.
+- It runs against the **real local database**: GET is safe, but POST / PATCH / DELETE really change data.
+- Built from the code itself (`drf-spectacular` reads the views and serializers), so it can't go out of date. Views that build their JSON by hand have no serializer to read: Swagger then offers a free JSON body (a file picker for uploads) and a "JSON object" answer (`config/schema.py`); their exact fields are in the view's code.
+- Open to anyone while `DJANGO_DEBUG=1` (local development); otherwise only staff (e.g. logged in to Django admin). Tests: `config/test_api_docs.py` (the schema is valid OpenAPI, every write has a body, access rules).
+- `manage.py spectacular --file schema.yml --validate` writes the schema to a file (e.g. to import into Postman: File → Import).
 
 ### Home page (designed with the taste skill)
 
@@ -186,6 +196,10 @@ Owner request: **one Connection Requests page** for hospitals, pharmacies, labs 
 - Shared tab frame and loader in `components/ConnectRequests.tsx` (each section fetches all its requests once and the tab filters them, so counts and tabs agree); sections `HospitalConnectRequests`, `ProviderRequests` (pharmacy, lab), `DoctorRequests`.
 - Fixed on the way: the doctor request list reused a shared queryset, so "All requests" kept showing its first answer until the server restarted (`REQ_QS.all()`; regression test `test_the_request_list_is_fresh_on_every_call`).
 - e2e: `platform.spec.ts` checks the Waiting, Accepted and All requests tabs.
+
+#### Swagger API docs (2026-12-17)
+
+`drf-spectacular` 0.28.0 (+ its 7 helper packages, pinned): `/api/docs/` (Swagger UI), `/api/redoc/`, `/api/schema/`. See "API docs" under Run it. Checked in a real browser: login, Authorize, `GET /api/auth/me/` → 200.
 
 #### Connection Requests: one button per kind with a waiting badge (2026-12-17)
 

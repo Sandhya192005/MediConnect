@@ -2,7 +2,8 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
 from django.db import transaction
-from rest_framework import mixins, viewsets
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
@@ -78,6 +79,7 @@ class SupportInboxViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, view
             qs = qs.filter(status=status)
         return qs
 
+    @extend_schema(request=inline_serializer("SupportReply", {"reply": serializers.CharField(max_length=4000)}))
     @action(detail=True, methods=["post"])
     def reply(self, request, pk=None):
         req = self.get_object()
@@ -93,6 +95,7 @@ class SupportInboxViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, view
                       f"/support#support-{req.pk}")
         return Response(self.get_serializer(req).data)
 
+    @extend_schema(request=inline_serializer("SupportStatus", {"status": serializers.ChoiceField(SupportRequest.Status.choices)}))
     @action(detail=True, methods=["post"])
     def status(self, request, pk=None):
         req = self.get_object()

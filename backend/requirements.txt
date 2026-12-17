@@ -2,6 +2,14 @@ Django==5.1.4
 djangorestframework==3.15.2
 djangorestframework-simplejwt==5.3.1
 django-cors-headers==4.6.0
+drf-spectacular==0.28.0  # Swagger / OpenAPI docs at /api/docs/ (2026-12-17); below: what it needs, pinned too
+inflection==0.6.1
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+referencing==0.37.0
+rpds-py==2026.9.1
+PyYAML==6.0.5
+uritemplate==4.2.0
 psycopg[binary]==3.2.3
 redis==5.2.1
 celery==5.4.0
