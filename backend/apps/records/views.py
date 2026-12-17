@@ -15,11 +15,22 @@ from apps.accounts.permissions import IsPatient, role_required
 from .models import MedicalRecord, RecordAccess
 from .serializers import MedicalRecordSerializer, RecordAccessSerializer
 from .services import (
-    RECORD_VIEWER_ROLES, delete_for_patient, log_access, may_open_records, records_visible_to, staff_hospital,
+    NOT_CONNECTED_DOCTOR, RECORD_VIEWER_ROLES, delete_for_patient, log_access, may_open_records, records_visible_to, staff_hospital,
 )
 
 NOT_FOUND = "No patient with this ID."
-IsRecordViewer = role_required(*RECORD_VIEWER_ROLES)  # doctors, hospital accounts and platform admins
+
+
+class IsRecordViewer(role_required(*RECORD_VIEWER_ROLES)):
+    """Doctors (once connected with MediConnect, 2026-12-17), hospital accounts and platform admins."""
+
+    def has_permission(self, request, view):
+        if not super().has_permission(request, view):
+            return False
+        if not may_open_records(request.user):
+            self.message = NOT_CONNECTED_DOCTOR
+            return False
+        return True
 
 
 class MyRecordViewSet(

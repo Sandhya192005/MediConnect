@@ -21,7 +21,7 @@ from .models import StaffMember
 
 
 def _bookable_profile_ids():
-    return DoctorProfile.objects.filter(is_active=True, hospital__is_approved=True,
+    return DoctorProfile.objects.filter(is_active=True, is_verified=True, hospital__is_approved=True,
                                         availability__isnull=False).values("id")
 
 

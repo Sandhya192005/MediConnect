@@ -110,7 +110,7 @@ function AccountSettings() {
       )}
 
       {/* Request, withdraw or leave the MediConnect connection (owner request 2026-12-17). */}
-      {(user.role === "hospital" || user.role === "lab" || user.role === "pharmacy") && <ConnectionSettings role={user.role} />}
+      {(user.role === "hospital" || user.role === "lab" || user.role === "pharmacy" || user.role === "doctor") && <ConnectionSettings role={user.role} />}
 
       <p className="pt-2 text-center text-xs text-slate-400">
         Need to change the login email? <Link href="/support" className="dash-link text-xs">Contact support</Link>

@@ -13,6 +13,7 @@ def _test_settings(settings, tmp_path):
     settings.ES_INDEX_PREFIX = "test_mediconnect"  # never touch the real search indexes
     settings.OPENAI_API_KEY = ""  # tests never call the real OpenAI (they use fakes)
     settings.SCRAPER_ALLOWED_PRIVATE_HOSTS = ["mockhospital"]
+    settings.NEW_DOCTORS_CONNECTED = True  # see config/settings.py; doctor connection tests set it back to False
     celery_app.conf.task_always_eager = True  # run .delay() tasks immediately, in-process
     celery_app.conf.task_eager_propagates = True
     from django.core.cache import cache

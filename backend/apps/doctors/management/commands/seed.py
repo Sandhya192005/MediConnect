@@ -87,6 +87,7 @@ class Command(BaseCommand):
                     "hospital": hospitals[h_idx], "department": depts[dept], "specialization": spec,
                     "fee": fee, "experience_years": years, "qualification": "MBBS, MD",
                     "bio": f"{spec} with {years} years of experience.",
+                    "is_verified": True,  # connected with MediConnect (2026-12-17)
                 },
             )
             hospitals[h_idx].departments.add(depts[dept])

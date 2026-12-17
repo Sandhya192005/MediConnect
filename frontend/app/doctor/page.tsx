@@ -9,7 +9,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { greetingFor } from "@/lib/greeting";
 import { NOTIFICATION_EVENT } from "@/lib/notifications";
-import { fmtTime, isoDate, type Appointment, type Doctor } from "@/lib/types";
+import { fmtTime, isoDate, type Appointment, type Doctor, type DoctorConnection } from "@/lib/types";
 
 /** Python's Monday=0 weekday, as used by WeeklyAvailability. */
 const todayWeekday = () => (new Date().getDay() + 6) % 7;
@@ -58,6 +58,7 @@ export default function DoctorDashboard() {
       greeting={greetingFor(user)}
       subtitle="Here's your schedule for today."
     >
+      <ConnectionNotice />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard
           icon="calendar"
@@ -145,5 +146,23 @@ export default function DoctorDashboard() {
         </div>
       </div>
     </DashboardShell>
+  );
+}
+
+/** Until the doctor is connected with MediConnect (2026-12-17): what that means, and where to ask. */
+function ConnectionNotice() {
+  const [c, setC] = useState<DoctorConnection | null>(null);
+  useEffect(() => { api<DoctorConnection>("/api/doctors/me/connection/").then(setC).catch(() => {}); }, []);
+  if (!c || c.connected) return null;
+  const waiting = c.request?.status === "pending";
+  return (
+    <section aria-label="MediConnect connection" className="dash-card mb-4 flex flex-wrap items-center gap-4 border border-amber-200 bg-amber-50/60 p-5">
+      <IconTile icon="stethoscope" tone="orange" />
+      <div className="min-w-0 flex-1">
+        <p className="font-[650] text-[#00295c]">{waiting ? "Waiting for MediConnect to check your documents" : "Not connected to MediConnect yet"}</p>
+        <p className="text-sm text-slate-600">Until you&apos;re connected, patients can&apos;t book you and you can&apos;t open patients&apos; records.</p>
+      </div>
+      <Link href="/settings" className="btn-solid shrink-0 rounded-xl px-4 py-2.5">{waiting ? "See your request" : "Connect in Settings"}</Link>
+    </section>
   );
 }

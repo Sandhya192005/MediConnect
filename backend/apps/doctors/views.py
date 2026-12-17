@@ -22,7 +22,7 @@ class DoctorListView(generics.ListAPIView):
     permission_classes = [permissions.AllowAny]
 
     def get_queryset(self):
-        qs = BASE_QS.filter(is_active=True, hospital__isnull=False, hospital__is_approved=True)
+        qs = BASE_QS.filter(is_active=True, is_verified=True, hospital__isnull=False, hospital__is_approved=True)
         p = self.request.query_params
         if q := p.get("q"):
             qs = qs.filter(

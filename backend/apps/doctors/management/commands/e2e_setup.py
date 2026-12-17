@@ -80,6 +80,9 @@ class Command(BaseCommand):
         doctor.hospital, doctor.department = partner, cardiology
         doctor.specialization, doctor.qualification, doctor.fee = "Cardiologist", "MBBS, MD", 700
         doctor.experience_years, doctor.slot_minutes, doctor.is_active = 9, 30, True
+        doctor.is_verified, doctor.verified_at = True, timezone.now()  # connected with MediConnect (2026-12-17)
+        doctor.connection_requests.all().delete()
+        doctor.documents.all().delete()
         doctor.save()
         WeeklyAvailability.objects.filter(doctor=doctor).delete()
         WeeklyAvailability.objects.bulk_create(

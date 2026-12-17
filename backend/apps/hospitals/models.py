@@ -96,7 +96,7 @@ class Hospital(models.Model):
     @property
     def is_partner(self) -> bool:
         """Instant booking possible: approved, with at least one MediConnect doctor who has working hours."""
-        return self.is_approved and self.doctors.filter(is_active=True, availability__isnull=False).exists()
+        return self.is_approved and self.doctors.filter(is_active=True, is_verified=True, availability__isnull=False).exists()
 
     @property
     def is_listed(self) -> bool:

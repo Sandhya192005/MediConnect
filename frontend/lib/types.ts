@@ -730,6 +730,28 @@ export type ProviderConnectionRequest = {
   missing_documents: string[];
 };
 
+/** A doctor's connection with MediConnect (2026-12-17): GET /api/doctors/me/connection/ and the platform list. */
+export type DoctorConnectionRequest = {
+  id: number;
+  doctor: number;
+  doctor_name: string;
+  doctor_email: string;
+  doctor_phone: string;
+  specialization: string;
+  qualification: string;
+  hospital_name: string | null;
+  connected: boolean;
+  message: string;
+  status: ConnectionStatus;
+  status_label: string;
+  admin_note: string;
+  decided_at: string | null;
+  created_at: string;
+  documents: BusinessDocRow[];
+  missing_documents: string[];
+};
+export type DoctorConnection = { connected: boolean; connected_since: string | null; request: DoctorConnectionRequest | null };
+
 export type ProviderConnection = {
   connected: boolean;
   connected_since?: string | null; // 2026-12-17

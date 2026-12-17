@@ -166,6 +166,7 @@ class Command(BaseCommand):
                 doc = DoctorProfile.objects.get(user=user)
                 doc.hospital, doc.department, doc.specialization, doc.qualification = hospital, department, specialization, qual
                 doc.fee, doc.experience_years, doc.slot_minutes, doc.is_active = fee, years, 30, True
+                doc.is_verified = True  # connected with MediConnect (2026-12-17)
                 doc.save()
                 WeeklyAvailability.objects.filter(doctor=doc).delete()
                 WeeklyAvailability.objects.bulk_create(

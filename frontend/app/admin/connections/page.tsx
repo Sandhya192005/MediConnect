@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { EmptyState, IconTile, Panel, SkeletonRows } from "@/components/DashboardShell";
 import { DocumentList } from "@/components/BusinessDocuments";
+import { DoctorRequests } from "@/components/DoctorRequests";
 import { ProviderRequests } from "@/components/ProviderPlatform";
 import RoleGuard from "@/components/RoleGuard";
 import { api, ApiError, errorMessage } from "@/lib/api";
@@ -62,7 +63,7 @@ export default function ConnectionRequestsPage() {
             <div>
               <h1 className="page-title">Connection Requests</h1>
               <p className="page-subtitle text-sm">
-                Hospitals, labs and pharmacies that signed up and want patients to find them. Open their documents and check they are real before approving.
+                Hospitals, labs, pharmacies and doctors that signed up and want patients to find them. Open their documents and check they are real before approving.
               </p>
             </div>
             <div role="group" aria-label="Show" className="inline-flex rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200">
@@ -127,6 +128,9 @@ export default function ConnectionRequestsPage() {
           </Panel>
           <div className="mt-6">
             <ProviderRequests show={show} />
+          </div>
+          <div className="mt-6">
+            <DoctorRequests show={show} />
           </div>
         </>
       )}

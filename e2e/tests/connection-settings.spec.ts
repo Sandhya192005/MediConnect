@@ -55,3 +55,41 @@ test("a connected hospital sees Leave MediConnect in Settings", async ({ page })
   await expect(box).toContainText("Connected to MediConnect");
   await expect(box.getByRole("button", { name: "Leave MediConnect" })).toBeVisible();
 });
+
+test("a new doctor sends documents, is connected by MediConnect, then can be booked and open records", async ({ page, request }) => {
+  test.setTimeout(180_000);
+  const stamp = Date.now();
+  const doc = { email: `e2e.doc.${stamp}@mediconnect.dev`, password: "Doc-E2e-4821!" };
+  expect((await request.post(`${API}/api/auth/register/`, { data: { ...doc, first_name: "Nila", last_name: `Doc${stamp}`, role: "doctor" } })).status()).toBe(201);
+  const D = await token(request, doc.email, doc.password);
+  // Not connected yet: no patient records by ID.
+  const pid = e2e().patient.patient_id;
+  expect((await request.get(`${API}/api/records/patients/${pid}/`, { headers: D })).status()).toBe(403);
+  await uploadDocuments(request, D);
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await login(page, doc.email, doc.password, "Doctor");
+  const notice = page.getByRole("region", { name: "MediConnect connection" });
+  await expect(notice).toContainText("Not connected to MediConnect yet");
+  await notice.getByRole("link", { name: "Connect in Settings" }).click();
+  const box = page.getByRole("group", { name: "MediConnect connection" });
+  await expect(box).toContainText("patients can't book you");
+  await box.getByRole("button", { name: "Request connection" }).click();
+  await expect(box.getByText(/Medical council registration/).first()).toBeVisible();
+  await box.getByRole("button", { name: "Send request" }).click();
+  await expect(box).toContainText("Waiting for MediConnect to check your documents");
+  await box.getByRole("button", { name: "Withdraw request" }).click();
+  await expect(box.getByRole("button", { name: "Ask again" })).toBeVisible();
+
+  // Asked again; the platform admin approves it on Connection Requests → Doctors.
+  expect((await request.post(`${API}/api/doctors/me/connection/`, { headers: D, data: {} })).status()).toBe(201);
+  await page.getByRole("button", { name: "Log out" }).click();
+  await login(page, e2e().platform.email);
+  await page.goto("/admin/connections");
+  const card = page.getByRole("listitem", { name: `Dr. Nila Doc${stamp}` });
+  await expect(card).toContainText("Medical council registration");
+  await card.getByRole("button", { name: "Approve" }).click();
+  await expect(card).toHaveCount(0); // gone from "Waiting"
+  expect((await request.get(`${API}/api/records/patients/${pid}/`, { headers: D })).status()).toBe(200);
+  expect((await (await request.get(`${API}/api/doctors/me/connection/`, { headers: D })).json()).connected).toBe(true);
+});

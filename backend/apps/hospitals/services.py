@@ -13,7 +13,7 @@ def listed_hospitals():
     """
     from apps.doctors.models import DoctorProfile
 
-    bookable = DoctorProfile.objects.filter(hospital=OuterRef("pk"), is_active=True, availability__isnull=False)
+    bookable = DoctorProfile.objects.filter(hospital=OuterRef("pk"), is_active=True, is_verified=True, availability__isnull=False)
     return (
         Hospital.objects.filter(Q(is_approved=True) | Q(source__in=[Hospital.Source.OSM, Hospital.Source.SCRAPED]))
         .annotate(has_bookable=Exists(bookable))

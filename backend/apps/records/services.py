@@ -69,9 +69,22 @@ def staff_hospital(user) -> Hospital | None:
 RECORD_VIEWER_ROLES = ("doctor", "hospital", "admin")  # admin = platform admin
 
 
+NOT_CONNECTED_DOCTOR = ("Your doctor account isn't connected with MediConnect yet, so you can't open patients' records. "
+                        "Send your documents from Settings → MediConnect connection.")
+
+
 def may_open_records(user) -> bool:
-    """General patient ID: any doctor or admin account may open any patient's records (patients: only their own)."""
-    return user.role in RECORD_VIEWER_ROLES
+    """
+    General patient ID: any doctor or admin account may open any patient's records (patients: only their own).
+    A doctor must be connected with MediConnect first (owner decision 2026-12-17).
+    """
+    if user.role not in RECORD_VIEWER_ROLES:
+        return False
+    if user.role == "doctor":
+        from apps.doctors.models import DoctorProfile
+
+        return DoctorProfile.objects.filter(user=user, is_verified=True).exists()
+    return True
 
 
 LOG_REPEAT_WINDOW = timedelta(minutes=1)

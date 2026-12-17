@@ -17,20 +17,28 @@ from .models import DOC_TYPES, BusinessDocument
 
 
 def business_of(user):
-    """The hospital, lab or pharmacy this account runs, or None."""
+    """The hospital, lab or pharmacy this account runs, or the doctor's own profile (2026-12-17); else None."""
     from apps.accounts.permissions import account_provider, admin_hospital
 
+    if user.is_authenticated and user.role == "doctor":
+        from apps.doctors.models import DoctorProfile
+
+        return DoctorProfile.objects.get_or_create(user=user)[0]
     return admin_hospital(user) or account_provider(user)
 
 
 def kind_of(owner) -> str:
+    from apps.doctors.models import DoctorProfile
     from apps.hospitals.models import Hospital
 
+    if isinstance(owner, DoctorProfile):
+        return "doctor"
     return "hospital" if isinstance(owner, Hospital) else owner.kind
 
 
 def owner_filter(owner) -> dict:
-    return {"hospital": owner} if kind_of(owner) == "hospital" else {"provider": owner}
+    kind = kind_of(owner)
+    return {"hospital": owner} if kind == "hospital" else {"doctor": owner} if kind == "doctor" else {"provider": owner}
 
 
 def documents_of(owner):

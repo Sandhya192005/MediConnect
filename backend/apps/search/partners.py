@@ -27,7 +27,7 @@ MAX_MATCHES = 300
 
 def _bookable_doctors():
     return (
-        DoctorProfile.objects.filter(is_active=True, hospital__is_approved=True, availability__isnull=False)
+        DoctorProfile.objects.filter(is_active=True, is_verified=True, hospital__is_approved=True, availability__isnull=False)
         .select_related("user", "hospital", "department")
         .distinct()
     )

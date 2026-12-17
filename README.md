@@ -180,9 +180,21 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase D — Profit share (below)
 - [x] Phase E — Chatbot, README, full runs (below)
 
+#### Doctors connect with MediConnect too: phase 2 (2026-12-17)
+
+Owner request: doctors also ask MediConnect to connect them, with documents, from **Settings → MediConnect connection**.
+- **Why it matters:** until connected, patients **can't book** the doctor and the doctor **can't open patients' records** by patient ID (403 with a message pointing to Settings). This changes the earlier rule that any doctor account could open records.
+- **Documents** (verification app, now with a doctor owner): Medical council registration, Medical degree certificate and Government photo ID (required), Specialist degree (optional). Locked while MediConnect checks them; only the doctor and the platform admin can open them.
+- **Flow** (`doctors/connection.py`, `DoctorConnectionRequest`, one waiting request per doctor): Request connection → Withdraw request while waiting → the platform admin approves, declines or asks for changes (a note is needed) on **Connection Requests → Doctors**; later it can Disconnect (with a reason). A connected doctor may **Leave MediConnect** with a reason. Each step notifies the other side.
+- **Who must ask:** every new doctor account, self-registered or created by a hospital. **Existing doctors stay connected** (owner decision; migration `doctors.0003` marks them). e2e and demo doctors are connected by `e2e_setup` / `demo_setup`.
+- **Doctor Dashboard** shows "Not connected to MediConnect yet" with a link to Settings until approved.
+- **API:** `GET/POST /api/doctors/me/connection/`, `withdraw/`, `leave/`; `GET /api/platform/doctor-requests/?status=` with `approve/`, `decline/`, `ask-changes/`, `disconnect/`.
+- **Data:** `DoctorProfile.is_verified` + `verified_at`; every bookable-doctor filter (doctor list, partner search, listed doctors, chatbot, analytics, hospital partner check) also needs `is_verified`. Backend tests keep making doctors connected by default (`NEW_DOCTORS_CONNECTED` in `conftest.py`); the doctor connection tests switch it off. Backup first: `mediconnect-before-doctor-connection-2026-12-17.dump`.
+- **Tests:** `doctors/test_connection.py` (3); e2e `connection-settings.spec.ts` (new doctor test).
+
 #### MediConnect connection in Settings: phase 1, hospitals, labs, pharmacies (2026-12-17)
 
-Owner request: request, withdraw and leave the MediConnect connection from **Settings**. Phase 1 covers hospital, lab and pharmacy. Phase 2 will add a new doctor connection with required documents.
+Owner request: request, withdraw and leave the MediConnect connection from **Settings**. Phase 1 covers hospital, lab and pharmacy; phase 2 (above) adds doctors.
 - **Settings → MediConnect connection** (`components/ConnectionSettings.tsx`):
   - **Not connected:** the same box as on the Dashboard: Request connection with address, phone and documents, or Ask again / Fix and send again. Both boxes now also have **Withdraw request** while MediConnect hasn't answered.
   - **Connected:** "Connected to MediConnect, since <date>" and **Leave MediConnect**. Leaving needs a reason and shows a warning that patients won't find you until you ask again; records, bills and employees stay.

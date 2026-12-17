@@ -125,7 +125,7 @@ def overview() -> dict:
         "doctors": total_with_growth(doctors(), "date_joined"),
         "hospitals": {
             **total_with_growth(connected_hospitals(), "approved_at"),
-            "bookable": connected_hospitals().filter(doctors__is_active=True, doctors__availability__isnull=False)
+            "bookable": connected_hospitals().filter(doctors__is_active=True, doctors__is_verified=True, doctors__availability__isnull=False)
             .distinct().count(),
             "listed_not_connected": Hospital.objects.filter(is_approved=False).count(),
         },

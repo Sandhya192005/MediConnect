@@ -136,6 +136,11 @@ SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", "support@mediconnect.dev")
 PRIVATE_MEDIA_ROOT = os.environ.get("PRIVATE_MEDIA_ROOT", str(BASE_DIR / "private_media"))
 RECORD_MAX_BYTES = 10 * 1024 * 1024  # 10 MB per file
 
+# A new doctor account starts "not connected" with MediConnect (owner request 2026-12-17): it uploads its documents
+# and the platform admin approves it. Only the backend tests switch this on (conftest.py), so the hundreds of
+# tests that book a freshly made doctor keep working; tests of the rule itself switch it off again.
+NEW_DOCTORS_CONNECTED = False
+
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),

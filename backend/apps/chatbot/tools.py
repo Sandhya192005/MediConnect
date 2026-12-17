@@ -199,7 +199,7 @@ def search_doctors(ctx, query: str, city: str | None = None, max_fee: float | No
     except (ESConnectionError, ApiError):
         # Search engine down: fall back to a simple database search.
         qs = DoctorProfile.objects.select_related("user", "hospital").filter(
-            is_active=True, hospital__is_approved=True
+            is_active=True, is_verified=True, hospital__is_approved=True
         ).filter(
             Q(specialization__icontains=query) | Q(user__first_name__icontains=query)
             | Q(user__last_name__icontains=query) | Q(department__name__icontains=query)
