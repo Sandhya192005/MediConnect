@@ -247,3 +247,17 @@ def test_from_settings_a_hospital_withdraws_its_request_and_can_leave_mediconnec
     assert Notification.objects.filter(user=world["boss"], kind="connection_left").exists()
     assert c.get(URL).json()["request"]["status"] == "left"
     assert ask(c).status_code == 201  # and can ask again
+
+
+@pytest.mark.django_db
+def test_the_platform_admin_views_a_waiting_hospital_and_its_documents_before_approving(world):
+    """Owner request 2026-12-17: View details (with the documents) works for a request, before approving."""
+    w = world
+    boss = client_for(w["boss"])
+    detail = f"/api/platform/connected-hospitals/{w['hospital'].id}/"
+    assert boss.get(detail).status_code == 404  # not connected and never asked: nothing to look at
+    ask(client_for(w["manager"]))
+    d = boss.get(detail).json()
+    assert d["connected"] is False and d["request_status"] == "pending"
+    assert [x["document"] is not None for x in d["documents"] if x["required"]] == [True, True]
+    assert client_for(w["manager"]).get(detail).status_code == 403

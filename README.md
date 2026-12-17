@@ -187,6 +187,13 @@ Owner request: **one Connection Requests page** for hospitals, pharmacies, labs 
 - Fixed on the way: the doctor request list reused a shared queryset, so "All requests" kept showing its first answer until the server restarted (`REQ_QS.all()`; regression test `test_the_request_list_is_fresh_on_every_call`).
 - e2e: `platform.spec.ts` checks the Waiting, Accepted and All requests tabs.
 
+#### View details before approving a connection request (2026-12-17)
+
+Owner request: before accepting, the platform admin sees the full details and the documents of whoever asked.
+- Every card on **Connection Requests** has **View details**. It opens the same page as for a connected one (`/admin/hospitals/<id>`, `/admin/labs/<id>`, `/admin/pharmacies/<id>`, `/admin/connected-doctors/<id>`, with `?from=requests` so the back link returns to Connection Requests).
+- Those detail APIs now also open a hospital, lab, pharmacy or doctor that has a connection request (not only connected ones); anyone else not connected is still 404. They return `documents` and `request_status`. The page shows "Not connected · Request waiting" (or Changes asked, Declined, …) instead of "Connected to MediConnect", and a **Documents** box where each file opens in the viewer (`components/RequestDetailBits.tsx`).
+- Tests: `test_the_platform_admin_views_a_waiting_{hospital,lab,doctor}_…`; e2e `platform.spec.ts` and `connection-settings.spec.ts` open View details and a document before deciding.
+
 #### Notifications open the exact item: phase 2 (2026-12-17)
 
 Owner request: a notification opens its list with **that item outlined** (phase 1 already opened bills, lab orders and connection pages directly).

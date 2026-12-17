@@ -2,6 +2,7 @@
 
 /** Platform admin → Connection Requests → Hospitals: hospitals that signed up and ask to connect with MediConnect. */
 
+import Link from "next/link";
 import { useState } from "react";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { fmtDate, timeAgo, type ConnectionRequest } from "@/lib/types";
@@ -66,6 +67,8 @@ export function HospitalConnectRequests({ show, onCounts }: RequestListProps) {
                         )}
                         <DocumentList docs={r.documents} name={r.hospital_name} />
                       </div>
+                      <Link href={`/admin/hospitals/${r.hospital}?from=requests`} aria-label={`View details: ${r.hospital_name}`}
+                            className="btn border border-slate-200 bg-white px-3 py-1.5 text-xs text-[#00295c] hover:bg-slate-50">View details</Link>
                     </div>
                     {r.status === "pending" && (
                       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">

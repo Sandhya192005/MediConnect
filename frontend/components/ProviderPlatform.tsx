@@ -6,8 +6,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, errorMessage } from "@/lib/api";
-import { fmtDate, timeAgo, type ConnectedProvider, type ProviderConnectionRequest, type ProviderKind } from "@/lib/types";
+import { fmtDate, timeAgo, type BusinessDocRow, type ConnectedProvider, type ProviderConnectionRequest, type ProviderKind } from "@/lib/types";
 import { emptyTitle, useRequestList, type RequestListProps } from "./ConnectRequests";
+import { BackLink, ConnectionBadge, DocumentsBox } from "./RequestDetailBits";
 import { EmptyState, IconTile, Panel, SkeletonRows } from "./DashboardShell";
 import RoleGuard from "./RoleGuard";
 import { useAuth } from "@/lib/auth";
@@ -88,6 +89,8 @@ export function ProviderRequests({ kind, show, onCounts }: RequestListProps & { 
                   )}
                   <DocumentList docs={r.documents} name={r.provider_name} />
                 </div>
+                <Link href={`${WORDS[r.provider_kind].base}/${r.provider}?from=requests`} aria-label={`View details: ${r.provider_name}`}
+                      className="btn border border-slate-200 bg-white px-3 py-1.5 text-xs text-[#00295c] hover:bg-slate-50">View details</Link>
               </div>
               {r.status === "pending" && (
                 <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -223,6 +226,7 @@ type ProviderDetail = {
   employees: { total: number; by_role: { role: string; count: number }[] };
   history: { status: string; message: string; note: string; asked: string; decided: string | null }[];
   work: Record<string, number | boolean>;
+  documents: BusinessDocRow[]; request_status: string | null;
 };
 
 /**
@@ -250,7 +254,7 @@ export function ConnectedProviderDetailPage({ kind }: { kind: ProviderKind }) {
         <EmptyState icon={ICON[kind]} title="This page is for the MediConnect platform admin" />
       ) : (
         <div className="space-y-6">
-          <Link href={w.base} className="dash-link text-sm"><Icon name="arrow" className="h-4 w-4 rotate-180" /> {w.title}</Link>
+          <BackLink href={w.base} label={w.title} />
           {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
           {!p ? (!error && <SkeletonRows rows={6} />) : <ProviderProfile p={p} />}
         </div>
@@ -278,7 +282,7 @@ function ProviderProfile({ p }: { p: ProviderDetail }) {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-bold text-[#00295c]">{p.name}</h1>
-              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-[650] text-emerald-700 ring-1 ring-emerald-200">Connected to MediConnect</span>
+              <ConnectionBadge connected={p.connected} requestStatus={p.request_status} />
             </div>
             <p className="mt-1 flex items-start gap-1.5 text-sm text-slate-600">
               <Icon name="pin" className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" /> {where || "Address not added"}
@@ -336,6 +340,8 @@ function ProviderProfile({ p }: { p: ProviderDetail }) {
           </DetailSection>
         )}
       </div>
+
+      <DocumentsBox docs={p.documents} name={p.name} />
 
       <DetailSection title="Location" icon="map">
         {hasPin ? (

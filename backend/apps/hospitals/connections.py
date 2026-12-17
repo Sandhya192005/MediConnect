@@ -14,6 +14,7 @@ Documents (licence, registrations) are uploaded first: apps/verification.
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import mixins, serializers, viewsets
@@ -23,6 +24,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsHospitalAdmin, IsPlatformAdmin
+from apps.verification.services import documents_data
 
 from .models import ConnectionRequest, Hospital
 
@@ -293,6 +295,9 @@ def hospital_detail(h: Hospital) -> dict:
         "history": [{"status": r.get_status_display(), "message": r.message, "note": r.admin_note,
                      "asked": r.created_at, "decided": r.decided_at}
                     for r in h.connection_requests.order_by("-created_at")[:5]],
+        # Before approving, the platform admin checks the documents here too (owner request 2026-12-17).
+        "documents": documents_data(h),
+        "request_status": (h.connection_requests.order_by("-created_at").values_list("status", flat=True).first()),
     }
 
 
@@ -318,7 +323,10 @@ class ConnectedHospitalViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
 
     def retrieve(self, request, pk=None):
         """GET /api/platform/connected-hospitals/<id>/ — the hospital's profile, staff counts and exact pin."""
-        return Response(hospital_detail(get_object_or_404(Hospital.objects.prefetch_related("departments"), pk=pk, is_approved=True)))
+        # Also a hospital that has only asked to connect: the admin looks at it before approving (2026-12-17).
+        h = get_object_or_404(Hospital.objects.prefetch_related("departments").filter(
+            Q(is_approved=True) | Q(connection_requests__isnull=False)).distinct(), pk=pk)
+        return Response(hospital_detail(h))
 
     @action(detail=True, methods=["post"])
     def disconnect(self, request, pk=None):

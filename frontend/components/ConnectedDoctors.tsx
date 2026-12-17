@@ -18,6 +18,7 @@ import { EmptyState, Panel, SkeletonRows } from "./DashboardShell";
 import Icon from "./Icons";
 import { Avatar } from "./PageHeader";
 import { DetailRow, DetailSection } from "./ProviderPlatform";
+import { BackLink, ConnectionBadge } from "./RequestDetailBits";
 import RoleGuard from "./RoleGuard";
 
 const BASE = "/admin/connected-doctors";
@@ -30,7 +31,7 @@ type ConnectedDoctor = {
 
 type DoctorDetail = ConnectedDoctor & {
   fee: string; slot_minutes: number; bio: string; is_active: boolean; hospital_connected: boolean; bookable: boolean;
-  has_hours: boolean; joined: string; documents: BusinessDocRow[];
+  has_hours: boolean; joined: string; documents: BusinessDocRow[]; connected: boolean; request_status: string | null;
   history: { status: string; message: string; note: string; asked: string; decided: string | null }[];
   work: { upcoming: number; this_month: number; completed: number; patients: number; records_opened: number };
 };
@@ -153,7 +154,7 @@ export function ConnectedDoctorDetailPage() {
         <EmptyState icon="stethoscope" title="This page is for the MediConnect platform admin" />
       ) : (
         <div className="space-y-6">
-          <Link href={BASE} className="dash-link text-sm"><Icon name="arrow" className="h-4 w-4 rotate-180" /> Connected Doctors</Link>
+          <BackLink href={BASE} label="Connected Doctors" />
           {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
           {!d ? (!error && <SkeletonRows rows={6} />) : <DoctorProfileView d={d} />}
         </div>
@@ -178,7 +179,7 @@ function DoctorProfileView({ d }: { d: DoctorDetail }) {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-bold text-[#00295c]">{d.name}</h1>
-              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-[650] text-emerald-700 ring-1 ring-emerald-200">Connected to MediConnect</span>
+              <ConnectionBadge connected={d.connected} requestStatus={d.request_status} />
             </div>
             <p className="mt-1 text-sm text-slate-600">{[d.specialization, d.qualification].filter(Boolean).join(" · ") || "Specialization not added"}</p>
             {d.hospital_name && <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-600"><Icon name="hospital" className="h-4 w-4 text-slate-400" /> {d.hospital_name}{d.department && ` · ${d.department}`}</p>}

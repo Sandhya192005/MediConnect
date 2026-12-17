@@ -1,7 +1,6 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { EmptyState, IconTile, SkeletonRows } from "@/components/DashboardShell";
@@ -10,7 +9,8 @@ import RoleGuard from "@/components/RoleGuard";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { directionsUrl } from "@/lib/directions";
-import { fmtDate } from "@/lib/types";
+import { fmtDate, type BusinessDocRow } from "@/lib/types";
+import { BackLink, ConnectionBadge, DocumentsBox } from "@/components/RequestDetailBits";
 
 const HospitalMap = dynamic(() => import("@/components/HospitalMap"), {
   ssr: false,
@@ -30,6 +30,7 @@ type Detail = {
   doctor_accounts: number; bookable_online: number; patients: number;
   providers: { name: string; kind: string; connected: boolean }[];
   history: { status: string; message: string; note: string; asked: string; decided: string | null }[];
+  documents: BusinessDocRow[]; request_status: string | null;
 };
 
 export default function ConnectedHospitalPage() {
@@ -54,7 +55,7 @@ function Screen() {
   if (!user?.is_platform_admin) return <EmptyState icon="hospital" title="This page is for the MediConnect platform admin" />;
   return (
     <div className="space-y-6">
-      <Link href="/admin/hospitals" className="dash-link text-sm"><Icon name="arrow" className="h-4 w-4 rotate-180" /> Connected Hospitals</Link>
+      <BackLink href="/admin/hospitals" label="Connected Hospitals" />
       {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
       {!h ? (!error && <SkeletonRows rows={6} />) : <Profile h={h} />}
     </div>
@@ -77,7 +78,7 @@ function Profile({ h }: { h: Detail }) {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-bold text-[#00295c]">{h.name}</h1>
-              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-[650] text-emerald-700 ring-1 ring-emerald-200">Connected to MediConnect</span>
+              <ConnectionBadge connected={h.connected} requestStatus={h.request_status} />
             </div>
             <p className="mt-1 flex items-start gap-1.5 text-sm text-slate-600">
               <Icon name="pin" className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" /> {where || "Address not added"}
@@ -132,6 +133,8 @@ function Profile({ h }: { h: Detail }) {
           <div className="flex flex-wrap gap-2 py-1">{h.departments.map((d) => <span key={d} className="chip">{d}</span>)}</div>
         )}
       </Section>
+
+      <DocumentsBox docs={h.documents} name={h.name} />
 
       <Section title="Location" icon="map">
         {hasPin ? (

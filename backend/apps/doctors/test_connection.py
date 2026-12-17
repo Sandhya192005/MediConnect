@@ -157,3 +157,17 @@ def test_the_request_list_is_fresh_on_every_call(world):
     [req] = boss.get(PLATFORM).json()
     boss.post(f"{PLATFORM}{req['id']}/approve/", {}, format="json")
     assert [r["status"] for r in boss.get(PLATFORM).json()] == ["approved"]
+
+
+def test_the_platform_admin_views_a_waiting_doctor_and_their_documents_before_approving(world):
+    """Owner request 2026-12-17: View details (with the documents) works for a request, before approving."""
+    w = world
+    doc, boss = client_for(w["doc"]), client_for(w["boss"])
+    detail = f"/api/platform/connected-doctors/{w['profile'].id}/"
+    assert boss.get(detail).status_code == 404
+    upload_required(doc)
+    doc.post(ME, {}, format="json")
+    d = boss.get(detail).json()
+    assert d["connected"] is False and d["request_status"] == "pending"
+    assert sum(1 for x in d["documents"] if x["document"]) == 3
+    assert w["profile"].id not in [x["id"] for x in boss.get("/api/platform/connected-doctors/").json()]  # list: connected only

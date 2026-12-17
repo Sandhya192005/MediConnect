@@ -89,6 +89,10 @@ test("a new doctor sends documents, is connected by MediConnect, then can be boo
   await expect(page.getByRole("heading", { name: "Connection Requests" })).toBeVisible();
   const card = page.getByRole("listitem", { name: `Dr. Nila Doc${stamp}` });
   await expect(card).toContainText("Medical council registration");
+  await card.getByRole("link", { name: `View details: Dr. Nila Doc${stamp}` }).click();
+  await expect(page.getByText("Not connected · Request waiting")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Documents" })).toContainText("Government photo ID");
+  await page.getByRole("link", { name: "Connection Requests" }).first().click();
   await card.getByRole("button", { name: "Approve" }).click();
   await expect(card).toHaveCount(0); // gone from "Waiting"
   expect((await request.get(`${API}/api/records/patients/${pid}/`, { headers: D })).status()).toBe(200);

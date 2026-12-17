@@ -86,6 +86,15 @@ test("a signed-up hospital sends its documents and asks to connect; the platform
   await expect(viewer).toContainText("ce-certificate.pdf");
   await expect(viewer.locator('iframe[src^="blob:"]')).toHaveCount(1); // the private file, fetched with the token
   await viewer.getByRole("button", { name: "Close" }).click();
+  // View details before deciding (owner request 2026-12-17): the full profile and the documents, then back.
+  await card.getByRole("link", { name: `View details: ${name}` }).click();
+  await expect(page.getByText("Not connected · Request waiting")).toBeVisible();
+  const docsBox = page.getByRole("region", { name: "Documents" });
+  await expect(docsBox).toContainText("Clinical Establishment registration certificate");
+  await docsBox.getByRole("button", { name: "Open Clinical Establishment registration certificate" }).click();
+  await expect(page.getByRole("dialog", { name: "Clinical Establishment registration certificate" })).toContainText("ce-certificate.pdf");
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await page.getByRole("link", { name: "Connection Requests" }).first().click();
   await card.getByRole("button", { name: "Ask for changes" }).click();
   await expect(page.getByText(/Tell the hospital what to fix/)).toBeVisible();
   await card.getByLabel(`Note to ${name}`).fill("Please add your Fire NOC.");

@@ -10,6 +10,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from apps.accounts.permissions import IsPlatformAdmin
+from apps.verification.services import documents_data
 
 from .models import Provider, ProviderConnectionRequest
 from .serializers import ProviderConnectionRequestSerializer
@@ -124,6 +125,8 @@ def provider_detail(p: Provider) -> dict:
         "history": [{"status": r.get_status_display(), "message": r.message, "note": r.admin_note,
                      "asked": r.created_at, "decided": r.decided_at}
                     for r in p.connection_requests.order_by("-created_at")[:5]],
+        "documents": documents_data(p),  # checked before approving (owner request 2026-12-17)
+        "request_status": p.connection_requests.order_by("-created_at").values_list("status", flat=True).first(),
     }
     if p.kind == Provider.Kind.LAB:
         from apps.labs.models import LabOrder
@@ -172,7 +175,9 @@ class ConnectedProviderViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
 
     def retrieve(self, request, pk=None):
         """GET /api/platform/connected-providers/<id>/ — one connected lab's or pharmacy's details and counts."""
-        p = get_object_or_404(Provider.objects.select_related("hospital"), pk=pk, is_approved=True)
+        # Also a lab or pharmacy that has only asked to connect: the admin looks at it before approving (2026-12-17).
+        p = get_object_or_404(Provider.objects.select_related("hospital").filter(
+            Q(is_approved=True) | Q(connection_requests__isnull=False)).distinct(), pk=pk)
         return Response(provider_detail(p))
 
     @action(detail=True, methods=["post"])

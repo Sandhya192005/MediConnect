@@ -264,7 +264,11 @@ class ConnectedDoctorViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         from apps.records.models import RecordAccess
         from apps.verification.services import documents_data
 
-        d = get_object_or_404(self.get_queryset(), pk=pk)
+        # Also a doctor who has only asked to connect: the admin looks at them before approving (2026-12-17).
+        from django.db.models import Q
+
+        d = get_object_or_404(DoctorProfile.objects.select_related("user", "hospital", "department").filter(
+            Q(is_verified=True) | Q(connection_requests__isnull=False), user__is_active=True).distinct(), pk=pk)
         now = timezone.now()
         month_start = timezone.localdate().replace(day=1)
         visits = Appointment.objects.filter(doctor=d)
@@ -274,7 +278,8 @@ class ConnectedDoctorViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
             "fee": d.fee, "slot_minutes": d.slot_minutes, "bio": d.bio, "is_active": d.is_active,
             "hospital_connected": bool(d.hospital_id and d.hospital.is_approved),
             "bookable": d.is_bookable, "has_hours": d.availability.exists(),
-            "joined": d.user.date_joined,
+            "joined": d.user.date_joined, "connected": d.is_verified,
+            "request_status": d.connection_requests.values_list("status", flat=True).first(),
             "documents": documents_data(d),
             "history": [{"status": r.get_status_display(), "message": r.message, "note": r.admin_note,
                          "asked": r.created_at, "decided": r.decided_at} for r in d.connection_requests.all()[:5]],

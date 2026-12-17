@@ -393,3 +393,18 @@ def test_from_settings_a_lab_withdraws_its_request_and_can_leave_mediconnect(dja
     assert not lab.is_approved
     assert Notification.objects.filter(user=boss, kind="provider_left").exists()
     assert c.post("/api/provider/connection/leave/", {"reason": "again"}, format="json").status_code == 400
+
+
+@pytest.mark.django_db
+def test_the_platform_admin_views_a_waiting_lab_and_its_documents_before_approving():
+    """Owner request 2026-12-17: View details (with the documents) works for a request, before approving."""
+    from apps.verification.testing import give_documents
+
+    lab, lab_user = make("lab")
+    give_documents(lab)
+    boss = client_for(User.objects.create_superuser("boss@example.com", "pw"))
+    detail = f"/api/platform/connected-providers/{lab.id}/"
+    assert boss.get(detail).status_code == 404
+    client_for(lab_user).post("/api/provider/connection/", {"address": "4 Lake Road", "phone": "044 1234"}, format="json")
+    d = boss.get(detail).json()
+    assert d["connected"] is False and d["request_status"] == "pending" and d["documents"]
