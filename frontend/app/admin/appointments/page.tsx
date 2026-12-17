@@ -1,5 +1,6 @@
 "use client";
 
+import { useHighlight } from "@/lib/highlight";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState, Panel, pillFor, SkeletonRows, StatusPill } from "@/components/DashboardShell";
@@ -73,6 +74,30 @@ export default function HospitalAppointmentsPage() {
   const doctors = useMemo(() => [...new Set((items ?? []).map((a) => a.doctor_name))].sort(), [items]);
   const shown = (items ?? []).filter((a) => (!doctor || a.doctor_name === doctor) && inDateFilter(a.start, dates));
   const filtered = !!doctor || dates.preset !== "any";
+
+  // A notification opened one booking (#appointment-<id>): find its tab (trying them in order), clear any
+  // filter that hides it, and outline it.
+  const target = useHighlight(items === null ? null : shown);
+  const tabNow = useRef(tab);
+  tabNow.current = tab;
+  const search = useRef({ target: "", tried: [] as Tab[], done: false });
+  useEffect(() => {
+    if (!items || !target.startsWith("appointment-")) return;
+    const s = search.current;
+    if (s.target !== target) search.current = { target, tried: [], done: false };
+    const cur = search.current;
+    if (cur.done) return;
+    if (items.some((a) => `appointment-${a.id}` === target)) {
+      cur.done = true;
+      setDoctor("");
+      setDates(NO_DATE_FILTER);
+      return;
+    }
+    cur.tried.push(tabNow.current);
+    const next = TABS.find((t) => t.key !== "today" && !cur.tried.includes(t.key));
+    if (next) setTab(next.key);
+    else cur.done = true;
+  }, [items, target]);
 
   /** No-show (2026-11-20): "Didn't come", or Undo for a wrong click. The server checks the rules. */
   async function markMissed(a: Appointment, action: "no-show" | "undo-no-show") {
@@ -170,7 +195,7 @@ export default function HospitalAppointmentsPage() {
             ) : (
               <ul className="divide-y divide-slate-100">
                 {shown.map((a) => (
-                  <li key={a.id} aria-label={`${a.patient_name} with ${a.doctor_name}`} className="py-4 first:pt-0 last:pb-0">
+                  <li key={a.id} id={`appointment-${a.id}`} aria-label={`${a.patient_name} with ${a.doctor_name}`} className="py-4 first:pt-0 last:pb-0">
                     <div className="flex flex-wrap items-start gap-3">
                       <div className="min-w-0 flex-1">
                         <p className="flex flex-wrap items-center gap-2 text-sm font-[650] text-[#00295c]">

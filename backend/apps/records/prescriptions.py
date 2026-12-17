@@ -76,7 +76,7 @@ class DoctorPrescriptionsView(APIView):
 
         _notify([patient], "prescription_added", "New prescription",
                 f"{doctor_label(request.user)} added a prescription to your medical records. Pharmacies on MediConnect "
-                "see it when you give them your patient ID.", "/patient/records")
+                "see it when you give them your patient ID.", f"/patient/prescriptions#record-{record.id}")
         record = MedicalRecord.objects.select_related("patient__patient_profile", "uploaded_by").get(pk=record.pk)
         return Response(row(record, request), status=status.HTTP_201_CREATED)
 

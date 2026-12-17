@@ -173,7 +173,7 @@ class AppointmentRequestViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, 
         req.save(update_fields=["status", "admin_note", "updated_at"])
         title = "Appointment request confirmed" if new_status == "confirmed" else "Appointment request declined"
         msg = f"{req.hospital.name} · {req.preferred_date:%a %d %b}" + (f" · {req.admin_note}" if req.admin_note else "")
-        create_notification(req.patient, f"request_{new_status}", title, msg[:300], link="/patient/appointments")
+        create_notification(req.patient, f"request_{new_status}", title, msg[:300], link=f"/patient/appointments#request-{req.id}")
         return Response(self.get_serializer(req).data)
 
     @action(detail=True, methods=["post"])
@@ -239,7 +239,7 @@ class AppointmentRequestViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, 
         if req.admin_note:
             msg += f" · {req.admin_note}"
         create_notification(req.patient, "request_confirmed", "Appointment request confirmed", msg[:300],
-                            link="/patient/appointments")
+                            link=f"/patient/appointments#request-{req.id}")
         return Response(self.get_serializer(req).data)
 
     @action(detail=True, methods=["post"], url_path="hospital-decline")
@@ -254,7 +254,7 @@ class AppointmentRequestViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, 
         create_notification(req.patient, "request_declined", "Appointment request declined",
                             f"{req.hospital.name} · {self.get_serializer(req).data['doctor_name'] or 'any doctor'} · "
                             f"{req.preferred_date:%a %d %b} · Reason: {req.admin_note}"[:300],
-                            link="/patient/appointments")
+                            link=f"/patient/appointments#request-{req.id}")
         return Response(self.get_serializer(req).data)
 
     # --- Patient ----------------------------------------------------------------------------------------

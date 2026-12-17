@@ -75,7 +75,7 @@ def test_a_reply_in_django_admin_closes_it_and_notifies_the_user():
     obj.refresh_from_db()
     assert obj.status == "closed"
     note = Notification.objects.get(user=user, kind="support_reply")
-    assert "Fixed now" in note.message and note.link == "/support"
+    assert "Fixed now" in note.message and note.link == f"/support#support-{req_id}"
     assert client_for(user).get("/api/support/").json()[0]["reply"] == "Fixed now, please try again."
 
 
@@ -106,7 +106,7 @@ def test_a_new_message_notifies_the_platform_admin(inbox_world, django_capture_o
     with django_capture_on_commit_callbacks(execute=True):
         assert send(client_for(inbox_world["doctor"]), subject="Slots not showing").status_code == 201
     n = Notification.objects.get(user=inbox_world["boss"])
-    assert n.kind == "support_request" and n.link == "/admin/support"
+    assert n.kind == "support_request" and n.link.startswith("/admin/support#support-")
     assert "Jeeva D (doctor): Slots not showing" == n.message
     assert not Notification.objects.filter(user=inbox_world["doctor"]).exists()
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { highlightNext } from "@/lib/highlight";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useNotifications, type Notification } from "@/lib/notifications";
@@ -30,7 +31,10 @@ export default function NotificationBell() {
   async function openItem(n: Notification) {
     if (!n.is_read) await markRead(n.id);
     setOpen(false);
-    if (n.link) router.push(n.link);
+    if (n.link) {
+      highlightNext(n.link); // the list page outlines the item (#kind-id), even if it's already open
+      router.push(n.link);
+    }
   }
 
   async function run(action: () => Promise<void>) {

@@ -59,7 +59,7 @@ def recommend(*, doctor, patient, tests, notes="") -> LabRecommendation:
     rec = LabRecommendation.objects.create(doctor=doctor, patient=patient, tests=names, notes=notes,
                                            hospital=staff_hospital(doctor))
     _notify([patient], "lab_recommended", "Tests recommended",
-            f"{doctor_name(doctor)} recommends: {', '.join(names)}. Book them at any lab on Lab Tests.", "/patient/lab-tests")
+            f"{doctor_name(doctor)} recommends: {', '.join(names)}. Book them at any lab on Lab Tests.", f"/patient/lab-tests#lab-rec-{rec.id}")
     return rec
 
 

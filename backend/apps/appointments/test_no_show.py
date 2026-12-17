@@ -60,7 +60,7 @@ def test_doctor_marks_a_missed_visit_and_the_patient_is_told(world, django_captu
     assert body["can_undo_no_show"] and not body["can_mark_no_show"]
     note = Notification.objects.get(user=world["patient"], kind="no_show")
     assert note.title == "Missed appointment"
-    assert str(world["doctor"]) in note.message and note.link == "/patient/appointments"
+    assert str(world["doctor"]) in note.message and note.link == f"/patient/appointments#appointment-{note.appointment_id}"
 
 
 @pytest.mark.django_db

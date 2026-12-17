@@ -1,5 +1,6 @@
 "use client";
 
+import { useHighlight } from "@/lib/highlight";
 import { useCallback, useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import { fmtTime, isoDate } from "@/lib/types";
@@ -101,6 +102,7 @@ type Visit = {
 export function LabHomePage() {
   const [when, setWhen] = useState<"upcoming" | "past">("upcoming");
   const [visits, setVisits] = useState<Visit[] | null>(null);
+  useHighlight(visits); // a notification may open one visit (#lab-visit-<id>)
   const [error, setError] = useState("");
   const load = useCallback(() => {
     setVisits(null);
@@ -142,7 +144,7 @@ export function LabHomePage() {
                   <h3 className="mb-2 text-xs font-[650] uppercase tracking-wide text-slate-400">{day}</h3>
                   <ul className="divide-y divide-slate-100 rounded-xl border border-slate-100">
                     {list.map((v) => (
-                      <li key={v.id} aria-label={`Visit to ${v.patient.name}`} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-start">
+                      <li key={v.id} id={`lab-visit-${v.id}`} aria-label={`Visit to ${v.patient.name}`} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-start">
                         <span className="w-40 shrink-0 whitespace-nowrap text-sm font-[650] text-[#00295c]">{fmtTime(v.slot_start)}–{fmtTime(v.slot_end)}</span>
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-[650] text-[#00295c]">

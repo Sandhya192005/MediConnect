@@ -180,6 +180,14 @@ Owner request: patients see every pharmacy and lab on an OpenStreetMap map, also
 - [x] Phase D — Profit share (below)
 - [x] Phase E — Chatbot, README, full runs (below)
 
+#### Notifications open the exact item: phase 2 (2026-12-17)
+
+Owner request: a notification opens its list with **that item outlined** (phase 1 already opened bills, lab orders and connection pages directly).
+- **How:** the link ends in `#<kind>-<id>` (e.g. `/patient/appointments#appointment-12`). The list gives each item that `id`, and `lib/highlight.ts` (`useHighlight`) scrolls to it and outlines it for 4 seconds (`.highlight-flash` in `globals.css`). The bell hands the target over directly (`highlightNext`), because the lists load after the page and Next.js doesn't tell a page when only the `#` part changes. Clicking the same notification again outlines it again.
+- **Covered:** appointments (patient, doctor, hospital: the hospital page tries each tab in turn and clears filters; the patient's list looks in Past too), appointment requests and bookings made directly with a hospital, medical records and prescriptions, lab orders, doctors' test recommendations and home visits, connection requests (hospital, lab/pharmacy, doctor: the page switches to All), and support messages (both sides).
+- **Old notifications** keep their old links and still open the list, just without an outline.
+- **Tests:** `notifications/tests.py::test_notification_links_point_at_the_exact_item`, updated link checks in `test_no_show.py` and `support/tests.py`; e2e `notification-highlight.spec.ts`.
+
 #### Doctors connect with MediConnect too: phase 2 (2026-12-17)
 
 Owner request: doctors also ask MediConnect to connect them, with documents, from **Settings → MediConnect connection**.

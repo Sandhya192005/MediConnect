@@ -1,5 +1,6 @@
 "use client";
 
+import { useHighlight } from "@/lib/highlight";
 import { useState } from "react";
 import { downloadFile, errorMessage, fetchFile } from "@/lib/api";
 import { fmtDate, fmtSize, RECORD_TYPES, type MedicalRecord } from "@/lib/types";
@@ -24,6 +25,7 @@ export default function RecordList({
   viewer?: "patient" | "hospital" | "lab";
 }) {
   const [busy, setBusy] = useState<number | null>(null);
+  useHighlight(records); // a notification may open one record (#record-<id>)
   const [error, setError] = useState("");
   const [viewing, setViewing] = useState<Viewing | null>(null);
 
@@ -46,7 +48,7 @@ export default function RecordList({
       {error && <p role="alert" className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       <ul className="divide-y divide-slate-100">
         {records.map((r) => (
-          <li key={r.id} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center">
+          <li key={r.id} id={`record-${r.id}`} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center">
             <div className="flex min-w-0 flex-1 items-center gap-3">
               <IconTile icon={RECORD_TYPES.find((t) => t.value === r.record_type)?.icon ?? "file"} tone={TONE[r.record_type]} size="sm" />
               <div className="min-w-0">

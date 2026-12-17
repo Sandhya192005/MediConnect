@@ -10,6 +10,7 @@ import { fmtDate, timeAgo, type ConnectedProvider, type ProviderConnectionReques
 import { EmptyState, IconTile, Panel, SkeletonRows } from "./DashboardShell";
 import RoleGuard from "./RoleGuard";
 import { useAuth } from "@/lib/auth";
+import { useHighlight } from "@/lib/highlight";
 import { directionsUrl } from "@/lib/directions";
 import Icon from "./Icons";
 
@@ -38,6 +39,7 @@ export function ProviderRequests({ show }: { show: "pending" | "" }) {
       .catch((e) => setError(errorMessage(e)));
   }, [show]);
   useEffect(load, [load]);
+  useHighlight(items); // a notification may open one request (#provider-request-<id>)
 
   async function decide(r: ProviderConnectionRequest, action: "approve" | "decline" | "ask-changes") {
     setBusy(r.id);
@@ -68,7 +70,7 @@ export function ProviderRequests({ show }: { show: "pending" | "" }) {
       ) : (
         <ul className="space-y-4">
           {items.map((r) => (
-            <li key={r.id} aria-label={r.provider_name} className="rounded-xl border border-slate-100 p-4">
+            <li key={r.id} id={`provider-request-${r.id}`} aria-label={r.provider_name} className="rounded-xl border border-slate-100 p-4">
               <div className="flex flex-wrap items-start gap-3">
                 <IconTile icon={ICON[r.provider_kind]} size="sm"
                           tone={r.status === "approved" ? "teal" : r.status === "declined" || r.status === "disconnected" ? "rose" : r.status === "changes" ? "orange" : "indigo"} />

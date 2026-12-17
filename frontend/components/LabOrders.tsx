@@ -1,5 +1,6 @@
 "use client";
 
+import { useHighlight } from "@/lib/highlight";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
@@ -149,7 +150,7 @@ function OrderCard({ order, viewer, onChange }: { order: LabOrder; viewer: "pati
   }
 
   return (
-    <li aria-label={`Order ${order.id}`} className="space-y-3 rounded-xl border border-slate-100 p-4">
+    <li id={`lab-order-${order.id}`} aria-label={`Order ${order.id}`} className="space-y-3 rounded-xl border border-slate-100 p-4">
       <div className="flex flex-wrap items-start gap-3">
         <IconTile icon="flask" tone="rose" size="sm" />
         <div className="min-w-0 flex-1">
@@ -448,6 +449,8 @@ export function PatientLabTestsPage() {
   const [booking, setBooking] = useState<LabRecommendation | null>(null);
   const [bookKey, setBookKey] = useState(0); // a fresh form for each recommendation picked (not when one is done)
   const open = (recs ?? []).filter((r) => r.status === "open");
+  useHighlight(orders); // a notification may open one order (#lab-order-<id>)
+  useHighlight(recs === null ? null : open); // … or one recommendation (#lab-rec-<id>)
   return (
     <RoleGuard role="patient">
       <PageHeader icon="flask" title="Lab Tests" subtitle="Book tests at a lab on MediConnect and follow each one until it's completed. Reports go to My Medical Records." />
@@ -500,7 +503,7 @@ function RecommendationRow({ rec, onBook, onChange }: { rec: LabRecommendation; 
     }
   }
   return (
-    <li aria-label={`Recommended by ${rec.doctor_name}`} className="flex flex-wrap items-start gap-3 rounded-xl border border-slate-100 p-4">
+    <li id={`lab-rec-${rec.id}`} aria-label={`Recommended by ${rec.doctor_name}`} className="flex flex-wrap items-start gap-3 rounded-xl border border-slate-100 p-4">
       <IconTile icon="stethoscope" size="sm" />
       <div className="min-w-0 flex-1">
         <p className="font-[650] text-[#00295c]">{rec.tests.join(", ")}</p>

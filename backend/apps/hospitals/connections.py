@@ -130,7 +130,7 @@ class HospitalConnectionView(APIView):
                 "Hospital sent its request again" if again else "Hospital wants to connect",
                 f"{h.name}, {h.city} " + ("fixed its documents and sent its request again." if again
                                          else "asked to connect with MediConnect."),
-                "/admin/connections")
+                f"/admin/connections#hospital-request-{req.id}")
         return Response(ConnectionRequestSerializer(req).data, status=201)
 
 
@@ -149,7 +149,7 @@ class HospitalConnectionWithdrawView(APIView):
             req.status, req.decided_at = ConnectionRequest.Status.WITHDRAWN, timezone.now()
             req.save(update_fields=["status", "decided_at"])
         _notify(User.objects.filter(is_superuser=True, is_active=True), "connection_withdrawn",
-                "Hospital withdrew its request", f"{h.name}, {h.city} withdrew its request to connect.", "/admin/connections")
+                "Hospital withdrew its request", f"{h.name}, {h.city} withdrew its request to connect.", f"/admin/connections#hospital-request-{req.id}")
         return Response(ConnectionRequestSerializer(req).data)
 
 
@@ -175,7 +175,7 @@ class HospitalConnectionLeaveView(APIView):
             req = ConnectionRequest.objects.create(hospital=h, status=ConnectionRequest.Status.LEFT, message=reason,
                                                    requested_by=request.user, decided_at=timezone.now())
         _notify(User.objects.filter(is_superuser=True, is_active=True), "connection_left",
-                "Hospital left MediConnect", f"{h.name}, {h.city} left MediConnect: {reason}", "/admin/connections")
+                "Hospital left MediConnect", f"{h.name}, {h.city} left MediConnect: {reason}", f"/admin/connections#hospital-request-{req.id}")
         return Response(ConnectionRequestSerializer(req).data)
 
 

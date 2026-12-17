@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
+import { useHighlight } from "@/lib/highlight";
 import { fmtDate, timeAgo, type DoctorConnectionRequest } from "@/lib/types";
 import { DocumentList } from "./BusinessDocuments";
 import { EmptyState, IconTile, Panel, SkeletonRows } from "./DashboardShell";
@@ -26,6 +27,7 @@ export function DoctorRequests({ show }: { show: "pending" | "" }) {
       .then(setItems).catch((e) => setError(errorMessage(e)));
   }, [show]);
   useEffect(load, [load]);
+  useHighlight(items); // a notification may open one request (#doctor-request-<id>)
 
   async function decide(r: DoctorConnectionRequest, action: Action) {
     setBusy(r.id);
@@ -50,7 +52,7 @@ export function DoctorRequests({ show }: { show: "pending" | "" }) {
           {items.map((r) => {
             const live = r.status === "approved" && r.connected;
             return (
-              <li key={r.id} aria-label={r.doctor_name} className="rounded-xl border border-slate-100 p-4">
+              <li key={r.id} id={`doctor-request-${r.id}`} aria-label={r.doctor_name} className="rounded-xl border border-slate-100 p-4">
                 <div className="flex flex-wrap items-start gap-3">
                   <IconTile icon="stethoscope" size="sm"
                             tone={r.status === "approved" ? "teal" : ["declined", "disconnected", "left"].includes(r.status) ? "rose" : r.status === "changes" ? "orange" : "indigo"} />

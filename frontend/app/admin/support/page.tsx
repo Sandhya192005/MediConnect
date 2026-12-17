@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { EmptyState, IconTile, SkeletonRows } from "@/components/DashboardShell";
 import RoleGuard from "@/components/RoleGuard";
 import { api, errorMessage } from "@/lib/api";
+import { useHighlight } from "@/lib/highlight";
 import { NOTIFICATION_EVENT } from "@/lib/notifications";
 import { timeAgo, type SupportInboxItem } from "@/lib/types";
 
@@ -46,6 +47,12 @@ function SupportInbox() {
     window.addEventListener(NOTIFICATION_EVENT, load); // a new message arrives as a notification
     return () => window.removeEventListener(NOTIFICATION_EVENT, load);
   }, [load]);
+
+  // A notification opened one message (#support-<id>): outline it; not open any more → look in All.
+  const target = useHighlight(items);
+  useEffect(() => {
+    if (items && target.startsWith("support-") && show === "open" && !items.some((m) => `support-${m.id}` === target)) setShow("");
+  }, [items, target, show]);
 
   return (
     <>
@@ -100,7 +107,7 @@ function Message({ m, onChange }: { m: SupportInboxItem; onChange: () => void })
   }
 
   return (
-    <li aria-label={m.subject} className="dash-card p-5">
+    <li id={`support-${m.id}`} aria-label={m.subject} className="dash-card p-5">
       <div className="flex flex-wrap items-start gap-4">
         <IconTile icon="chat" tone={m.status === "open" ? "orange" : "indigo"} size="sm" />
         <div className="min-w-0 flex-1">

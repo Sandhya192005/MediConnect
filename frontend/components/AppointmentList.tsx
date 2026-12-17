@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
+import { useHighlight } from "@/lib/highlight";
 import { NOTIFICATION_EVENT } from "@/lib/notifications";
 import { fmtDateTime, type Appointment } from "@/lib/types";
 import HospitalPlace from "./HospitalPlace";
@@ -31,6 +32,17 @@ export default function AppointmentList({ viewer, extraQuery = "" }: { viewer: V
   }, [when, extraQuery]);
 
   useEffect(load, [load]);
+
+  // A notification opened one appointment (#appointment-<id>): outline it; not upcoming → look in Past.
+  const target = useHighlight(items);
+  const whenNow = useRef(when);
+  whenNow.current = when;
+  const searched = useRef("");
+  useEffect(() => {
+    if (!items || !target.startsWith("appointment-") || searched.current === target) return;
+    if (!items.some((a) => `appointment-${a.id}` === target) && whenNow.current === "upcoming") setWhen("past");
+    else searched.current = target;
+  }, [items, target]);
 
   // Reload when a live notification arrives (e.g. a doctor confirms, a patient books).
   useEffect(() => {
@@ -82,7 +94,7 @@ export default function AppointmentList({ viewer, extraQuery = "" }: { viewer: V
             const d = new Date(a.start);
             const who = viewer === "patient" ? a.doctor_name : a.patient_name;
             return (
-              <li key={a.id} aria-label={`${who}, ${fmtDateTime(a.start)}`}
+              <li key={a.id} id={`appointment-${a.id}`} aria-label={`${who}, ${fmtDateTime(a.start)}`}
                   className={`card flex flex-wrap items-center gap-4 p-4 ${a.status === "cancelled" ? "opacity-70" : ""} ${toAnswer ? "ring-2 ring-amber-200" : ""}`}>
                 <div className="flex w-14 shrink-0 flex-col items-center rounded-xl bg-teal-50 py-2 text-teal-800">
                   <span className="text-[10px] font-semibold uppercase">{d.toLocaleDateString(undefined, { month: "short" })}</span>

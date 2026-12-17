@@ -8,6 +8,7 @@ import { ProviderRequests } from "@/components/ProviderPlatform";
 import RoleGuard from "@/components/RoleGuard";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useHighlight } from "@/lib/highlight";
 import { fmtDate, timeAgo, type ConnectionRequest } from "@/lib/types";
 
 type Show = "pending" | "";
@@ -33,6 +34,13 @@ export default function ConnectionRequestsPage() {
   useEffect(() => {
     if (user?.is_platform_admin) load();
   }, [load, user?.is_platform_admin]);
+
+  // A notification opened one request (#hospital-request-<id>, #provider-request-<id>, #doctor-request-<id>):
+  // show All, since a withdrawn or left request isn't in "Waiting"; each list outlines its own item.
+  const target = useHighlight(items);
+  useEffect(() => {
+    if (/^(hospital|provider|doctor)-request-/.test(target)) setShow("");
+  }, [target]);
 
   async function decide(r: ConnectionRequest, action: "approve" | "decline" | "ask-changes") {
     setBusy(r.id);
@@ -85,7 +93,7 @@ export default function ConnectionRequestsPage() {
             ) : (
               <ul className="space-y-4">
                 {items.map((r) => (
-                  <li key={r.id} aria-label={r.hospital_name} className="rounded-xl border border-slate-100 p-4">
+                  <li key={r.id} id={`hospital-request-${r.id}`} aria-label={r.hospital_name} className="rounded-xl border border-slate-100 p-4">
                     <div className="flex flex-wrap items-start gap-3">
                       <IconTile icon="hospital" tone={r.status === "approved" ? "teal" : r.status === "declined" || r.status === "disconnected" ? "rose" : r.status === "changes" ? "orange" : "indigo"} size="sm" />
                       <div className="min-w-0 flex-1">

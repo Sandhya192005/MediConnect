@@ -6,6 +6,7 @@ import Icon from "@/components/Icons";
 import RoleGuard from "@/components/RoleGuard";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useHighlight } from "@/lib/highlight";
 import { NOTIFICATION_EVENT } from "@/lib/notifications";
 import { timeAgo } from "@/lib/types";
 
@@ -40,6 +41,7 @@ export default function SupportPage() {
   // The emergency line is for patients (and the platform admin): doctors and hospitals don't see it (2026-11-25).
   const showEmergency = !!user && user.role !== "doctor" && user.role !== "hospital";
   const [items, setItems] = useState<SupportRequest[] | null>(null);
+  useHighlight(items); // "Support replied" opens the message (#support-<id>)
   const [f, setF] = useState({ topic: "appointment", subject: "", message: "" });
   const [busy, setBusy] = useState(false);
   const [ok, setOk] = useState("");
@@ -119,7 +121,7 @@ export default function SupportPage() {
           ) : (
             <ul className="divide-y divide-slate-100">
               {items.map((r) => (
-                <li key={r.id} className="py-3 first:pt-0 last:pb-0">
+                <li key={r.id} id={`support-${r.id}`} className="py-3 first:pt-0 last:pb-0">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-[650] text-[#00295c]">{r.subject}</p>

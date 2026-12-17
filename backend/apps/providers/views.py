@@ -156,7 +156,8 @@ class ProviderConnectionView(APIView):
         notify(superusers(), "provider_connect_request",
                f"{word} sent its request again" if again else f"{word} wants to connect",
                f"{p.name}, {p.city} " + ("fixed its documents and sent its request again." if again
-                                        else "asked to connect with MediConnect."), "/admin/connections")
+                                        else "asked to connect with MediConnect."),
+               f"/admin/connections#provider-request-{req.id}")
         return Response(ProviderConnectionRequestSerializer(req).data, status=201)
 
 
@@ -176,7 +177,7 @@ class ProviderConnectionWithdrawView(APIView):
             req.save(update_fields=["status", "decided_at"])
         word = p.get_kind_display()
         notify(superusers(), "provider_connect_withdrawn", f"{word} withdrew its request",
-               f"{p.name}, {p.city} withdrew its request to connect.", "/admin/connections")
+               f"{p.name}, {p.city} withdrew its request to connect.", f"/admin/connections#provider-request-{req.id}")
         return Response(ProviderConnectionRequestSerializer(req).data)
 
 
@@ -202,7 +203,7 @@ class ProviderConnectionLeaveView(APIView):
                                                            message=reason, requested_by=request.user, decided_at=timezone.now())
         word = p.get_kind_display()
         notify(superusers(), "provider_left", f"{word} left MediConnect", f"{p.name}, {p.city} left MediConnect: {reason}",
-               "/admin/connections")
+               f"/admin/connections#provider-request-{req.id}")
         return Response(ProviderConnectionRequestSerializer(req).data)
 
 

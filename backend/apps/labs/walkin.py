@@ -112,7 +112,8 @@ def walk_in_report(lab: Provider, *, request, patient, data) -> tuple[LabOrder, 
 
     remember(lab, patient, phone=phone, address=data.get("address", ""), by=request.user)
     services._notify([patient], "lab_report_ready", "Lab report ready",
-                     f"{lab.name}: your report for {names} is ready. It's in your medical records.", "/patient/records")
+                     f"{lab.name}: your report for {names} is ready. It's in your medical records.",
+                     f"/patient/records#record-{order.report_id}" if order.report_id else "/patient/records")
     # The lab learned who the patient is from their ID: in the patient's access history, as for any lookup.
     log_access(viewer=request.user, patient=patient, hospital=None, action=RecordAccess.Action.VIEW_LIST, place=lab.name)
     return order, bill

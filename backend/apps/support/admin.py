@@ -25,4 +25,4 @@ class SupportRequestAdmin(admin.ModelAdmin):
         super().save_model(request, obj, form, change)
         if new_reply:
             create_notification(obj.user, "support_reply", "Support replied",
-                                f"{obj.subject}: {obj.reply[:200]}", link="/support")
+                                f"{obj.subject}: {obj.reply[:200]}", link=f"/support#support-{obj.pk}")

@@ -145,3 +145,24 @@ def test_clear_all_only_clears_mine(db):
     assert Notification.objects.filter(user=me).count() == 0
     assert Notification.objects.filter(user=other).count() == 1
     assert APIClient().post("/api/notifications/clear/").status_code == 401  # must be logged in
+
+
+@pytest.mark.django_db
+def test_notification_links_point_at_the_exact_item(django_capture_on_commit_callbacks):
+    """Owner request 2026-12-17 (phase 2): a notification opens its list with that item outlined (#kind-id)."""
+    from apps.support.models import SupportRequest
+    from apps.notifications.models import Notification
+    from rest_framework.test import APIClient
+
+    boss = User.objects.create_superuser("boss.links@example.com", "pw")
+    pat = User.objects.create_user("pat.links@example.com", "pw", role="patient")
+    c = APIClient()
+    c.force_authenticate(pat)
+    with django_capture_on_commit_callbacks(execute=True):
+        r = c.post("/api/support/", {"topic": "other", "subject": "Login trouble", "message": "I can't log in."}, format="json")
+    req = SupportRequest.objects.get(pk=r.json()["id"])
+    assert Notification.objects.get(user=boss).link == f"/admin/support#support-{req.pk}"
+    c.force_authenticate(boss)
+    with django_capture_on_commit_callbacks(execute=True):
+        c.post(f"/api/support/inbox/{req.pk}/reply/", {"reply": "Reset your password."}, format="json")
+    assert Notification.objects.get(user=pat).link == f"/support#support-{req.pk}"

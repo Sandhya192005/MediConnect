@@ -37,7 +37,9 @@ def notify_appointment_in_app(appointment, event: str) -> int:
     doctor = str(appointment.doctor)
     patient_name = patient.get_full_name() or patient.email
     when = timezone.localtime(appointment.start).strftime("%a %d %b, %I:%M %p")
-    p_link, d_link, h_link = "/patient/appointments", "/doctor/appointments", "/admin/appointments"
+    # "#appointment-<id>": the list page outlines this appointment (frontend lib/highlight.ts, 2026-12-17).
+    item = f"#appointment-{appointment.id}"
+    p_link, d_link, h_link = f"/patient/appointments{item}", f"/doctor/appointments{item}", f"/admin/appointments{item}"
     hospital = appointment.doctor.hospital
     hospital_name = hospital.name if hospital else "The hospital"
     # The hospital's managers, only for the events that go to them (one query, not on every event).

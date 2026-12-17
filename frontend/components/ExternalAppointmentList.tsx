@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
+import { useHighlight } from "@/lib/highlight";
 import { fmtDateTime, type ExternalAppointment } from "@/lib/types";
 import ExternalAppointmentForm from "./ExternalAppointmentForm";
 import HospitalPlace from "./HospitalPlace";
@@ -12,6 +13,7 @@ export default function ExternalAppointmentList() {
   const [items, setItems] = useState<ExternalAppointment[] | null>(null);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
+  useHighlight(items); // a notification may open one of these (#request-<id> / #booked-direct-<id>)
 
   const load = useCallback(() => {
     api<ExternalAppointment[]>("/api/external-appointments/?when=upcoming").then(setItems).catch((e) => setError(errorMessage(e)));
@@ -40,7 +42,7 @@ export default function ExternalAppointmentList() {
       {items && items.length > 0 && (
         <ul className="mt-3 space-y-3">
           {items.map((e) => (
-            <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-slate-300 bg-white p-4">
+            <li key={e.id} id={`booked-direct-${e.id}`} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-slate-300 bg-white p-4">
               <div>
                 <p className="font-semibold text-navy-800">
                   {e.hospital ? <Link href={`/hospitals/${e.hospital}`} className="hover:text-teal-700">{e.display_hospital}</Link> : e.display_hospital}

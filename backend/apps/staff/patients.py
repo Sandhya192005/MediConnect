@@ -304,7 +304,7 @@ class PatientRecordsView(APIView):
             from apps.notifications.realtime import create_notification
 
             create_notification(p, "record_added", "New medical record",
-                                f"{hospital.name} added “{record.title}” to your records.", "/patient/records")
+                                f"{hospital.name} added “{record.title}” to your records.", f"/patient/records#record-{record.id}")
 
         transaction.on_commit(tell_patient)
         return Response({**MedicalRecordSerializer(record).data, "can_delete": True}, status=201)

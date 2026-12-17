@@ -102,7 +102,7 @@ def create_order(*, lab: Provider, patient, source: str, by, test_ids, notes: st
     if source != LabOrder.Source.PATIENT:
         _notify([patient], "lab_order_new", "Tests ordered for you",
                 f"{lab.name}: {names}." + (f" Ordered by Dr. {by.get_full_name()}." if source == LabOrder.Source.DOCTOR else ""),
-                "/patient/lab-tests")
+                f"/patient/lab-tests#lab-order-{order.id}")
     return order
 
 
@@ -164,7 +164,7 @@ def collect_sample(order_id: int, lab: Provider, staff_id=None) -> LabOrder:
         order.status, order.sample_collected_at = S.SAMPLE_COLLECTED, now
         order.save()
     _notify([order.patient], "lab_order_update", "Sample collected",
-            f"{lab.name} collected your sample for {test_names(order)}.", "/patient/lab-tests")
+            f"{lab.name} collected your sample for {test_names(order)}.", f"/patient/lab-tests#lab-order-{order.id}")
     return order
 
 
@@ -258,7 +258,8 @@ def mark_ready(order_id: int, lab: Provider, *, request, data) -> LabOrder:
 
     names = test_names(order)
     _notify([order.patient], "lab_report_ready", "Lab report ready",
-            f"{lab.name}: your report for {names} is ready. It's in your medical records.", "/patient/lab-tests")
+            f"{lab.name}: your report for {names} is ready. It's in your medical records.",
+            f"/patient/lab-tests#lab-order-{order.id}")
     # Doctors get no lab notifications (owner decision 2026-12-15: in India the doctor isn't told about a patient's
     # lab work); the doctor can still look at the status on Patient Prescription & Tests.
     return order

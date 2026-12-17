@@ -161,6 +161,15 @@ body:has(.auth-ground) {
     @apply inline-flex items-center gap-1 rounded-full bg-teal-600 px-3 py-1 text-xs font-medium text-white;
   }
 
+  /* The item a notification opened (lib/highlight.ts): an outline, so nothing in the list moves. */
+  .highlight-flash {
+    outline: 2px solid #1f4f9e;
+    outline-offset: 3px;
+    border-radius: 0.75rem;
+    background-color: #eef3fa;
+    transition: outline-color 0.3s, background-color 0.3s;
+  }
+
   /* Dashboard cards and links (reference design) */
   .dash-card {
     @apply rounded-2xl border border-slate-200/70 bg-white shadow-[0_1px_2px_rgba(0,41,92,0.04),0_10px_28px_-14px_rgba(0,41,92,0.18)];

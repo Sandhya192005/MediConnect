@@ -112,7 +112,7 @@ def book_home(order: LabOrder, *, slot_start, address: str, phone: str, by) -> H
     when = f"{timezone.localtime(visit.slot_start):%a %d %b, %I:%M %p}"
     _notify(lab_accounts(order.lab), "lab_home_booked", "Home Collection booked",
             f"{order.patient.get_full_name() or 'A patient'}: {test_names(order)} on {when}. {collector.full_name} is assigned.",
-            "/lab/home")
+            f"/lab/home#lab-visit-{visit.id}")
     return visit
 
 
@@ -134,10 +134,10 @@ def cancel_home(visit: HomeCollection, *, reason: str = "", by_lab: bool) -> Hom
     if by_lab:
         _notify([order.patient], "lab_home_cancelled", "Home visit cancelled",
                 f"{order.lab.name} cancelled the home visit on {when}: {reason} Your order is still open: book another time or visit the lab.",
-                "/patient/lab-tests")
+                f"/patient/lab-tests#lab-order-{order.id}")
     else:
         _notify(lab_accounts(order.lab), "lab_home_cancelled", "Home visit cancelled",
-                f"{order.patient.get_full_name() or 'A patient'} cancelled the home visit on {when}.", "/lab/home")
+                f"{order.patient.get_full_name() or 'A patient'} cancelled the home visit on {when}.", f"/lab/home#lab-visit-{visit.id}")
     return visit
 
 

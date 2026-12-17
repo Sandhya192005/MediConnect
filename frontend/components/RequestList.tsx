@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
+import { useHighlight } from "@/lib/highlight";
 import { NOTIFICATION_EVENT } from "@/lib/notifications";
 import type { AppointmentRequest } from "@/lib/types";
 import HospitalPlace from "./HospitalPlace";
@@ -21,6 +22,7 @@ const fmtTime = (hms: string) => new Date(`2000-01-01T${hms}`).toLocaleTimeStrin
 export default function RequestList() {
   const [items, setItems] = useState<AppointmentRequest[] | null>(null);
   const [error, setError] = useState("");
+  useHighlight(items); // a notification may open one of these (#request-<id> / #booked-direct-<id>)
 
   const load = useCallback(() => {
     api<AppointmentRequest[]>("/api/appointment-requests/").then(setItems).catch((e) => setError(errorMessage(e)));
@@ -45,7 +47,7 @@ export default function RequestList() {
       {error && <p className="mb-2 text-sm text-red-600">{error}</p>}
       <ul className="space-y-3">
         {items.map((r) => (
-          <li key={r.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
+          <li key={r.id} id={`request-${r.id}`} className="card flex flex-wrap items-center justify-between gap-3 p-4">
             <div>
               <p className="font-semibold text-navy-800">
                 <Link href={`/hospitals/${r.hospital}`} className="hover:text-teal-700">{r.hospital_name}</Link>{" "}

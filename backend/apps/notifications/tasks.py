@@ -104,7 +104,7 @@ def push_external_reminder_task(ext_id: int, event: str):
     when = timezone.localtime(ext.start).strftime("%a %d %b, %I:%M %p")
     who = f" with {ext.doctor_name}" if ext.doctor_name else ""
     create_notification(ext.patient, event, title, f"{ext.display_hospital}{who} · {when} (booked with the hospital)",
-                        link="/patient/appointments")
+                        link=f"/patient/appointments#booked-direct-{ext.id}")
     return 1
 
 
