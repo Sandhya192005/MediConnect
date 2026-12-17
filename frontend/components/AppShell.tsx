@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api, type Role } from "@/lib/api";
 import { NOTIFICATION_EVENT } from "@/lib/notifications";
-import { useAuth } from "@/lib/auth";
+import { dashboardFor, useAuth } from "@/lib/auth";
 import { activeHref, matches, navFor, type NavItem } from "@/lib/nav";
 import Icon from "./Icons";
 import NotificationBell from "./NotificationBell";
@@ -89,7 +89,7 @@ function Sidebar({ role, dark }: { role: Role; dark: boolean }) {
 
   return (
     <div className="flex h-full flex-col px-4 py-5">
-      <Link href={`/${role}`} className="flex items-center gap-2.5 px-2" aria-label="MediConnect dashboard">
+      <Link href={dashboardFor(role)} className="flex items-center gap-2.5 px-2" aria-label="MediConnect dashboard">
         {/* The clear logo has see-through white parts, so it sits on a white tile on the dark sidebar. */}
         <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${dark ? "bg-white" : ""}`}>
           <Image src="/logo-mark-clear.png" alt="" width={34} height={34} priority />

@@ -89,3 +89,13 @@ test("hospital admin adds a doctor and a nurse, sees the payroll and counts, and
   await page.goto(`/admin/patients/records?id=${e2e().patient.patient_id}`);
   await expect(page).toHaveURL(new RegExp(`/admin/patients/${e2e().patient.patient_id}$`));
 });
+
+test("the sidebar logo takes a hospital account back to its dashboard", async ({ page }) => {
+  // It used to link to /<role> = /hospital, a page that doesn't exist (404); the hospital dashboard is /admin.
+  await login(page, e2e().admin.email);
+  await page.goto("/admin/staff");
+  await page.getByRole("link", { name: "MediConnect dashboard" }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page.getByRole("heading", { name: "Hospital Dashboard" })).toBeVisible();
+  await expect(page.getByText("This page could not be found")).toHaveCount(0);
+});
