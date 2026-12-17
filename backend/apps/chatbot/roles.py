@@ -24,8 +24,7 @@ TOOLS = {
                "hospital_payments"],
     LAB: ["lab_summary", "lab_orders", "lab_home_visits", "lab_tests_catalog", "lab_bills"],
     PHARMACY: ["pharmacy_summary", "find_on_shelf", "low_stock", "expiring_stock", "pharmacy_sales"],
-    PLATFORM: ["platform_summary", "platform_growth", "connection_requests_waiting", "support_messages_open",
-               "website_requests_waiting"],
+    PLATFORM: ["platform_summary", "platform_growth", "connection_requests_waiting", "support_messages_open"],
 }
 
 PURPOSE = {
@@ -43,8 +42,7 @@ PURPOSE = {
               "where each medicine sits on the shelves, its employees, its profile and its connection with MediConnect. "
               "You only ever see this one pharmacy's data.",
     PLATFORM: "You help the MediConnect PLATFORM ADMIN: platform totals and growth (hospitals, patients, doctors, "
-              "appointments), connection requests, open support messages, appointment requests for website "
-              "hospitals, and how to handle them on the platform pages.",
+              "appointments), connection requests, open support messages, and how to handle them on the platform pages.",
 }
 
 GUIDE = {
@@ -117,13 +115,12 @@ GUIDE = {
 - Patients can't find the pharmacy until it is connected: Dashboard → Connect with MediConnect (address and phone needed); the platform admin approves or declines with a note.
 - Name, phone, address, city and the hospital the pharmacy belongs to: Pharmacy Profile.
 - Add, edit or mark as left: Employees → Add employee (pharmacists, assistants, cashiers, receptionists, delivery, other).""",
-    PLATFORM: """Sidebar: Dashboard · Reports & Analytics · Connection Requests · Connected Doctors · Connected Hospitals · Connected Pharmacies · Connected Labs · Appointment Requests · Support Inbox · Django Admin.
+    PLATFORM: """Sidebar: Dashboard · Reports & Analytics · Connection Requests · Connected Doctors · Connected Hospitals · Connected Pharmacies · Connected Labs · Support Inbox · Django Admin.
 - Hospitals, pharmacies, labs and doctors asking to join: Connection Requests (tabs All requests, Waiting, Accepted; one section each for hospitals, pharmacies, labs and doctors) → open each document they sent (licence, registrations) → Approve (only when every required document is there), Ask for changes with a note (they fix the documents and send the same request again), or Decline with a note.
 - Doctors asking to connect: Connection Requests → Doctors section → open their Medical council registration, Medical degree certificate and Government photo ID (Specialist degree is optional) → Approve (patients can then book them and they can open patients' records), Ask for changes or Decline with a note.
 - Every connected doctor (also those on MediConnect before doctors had to send documents): Connected Doctors → View details (profile, documents, connection history, visit counts) or Disconnect (a reason is needed; patients can't book them until they ask again and are approved).
 - A connected hospital's, lab's or pharmacy's details (contact, staff counts, exact map pin): Connected Hospitals / Connected Pharmacies / Connected Labs → View details. Disconnect is there too (a reason is needed).
 - Disconnect a hospital: Connected Hospitals → Disconnect (a reason is needed).
-- Requests for website (non-connected) hospitals: Appointment Requests → Confirm or Decline.
 - Messages from users: Support Inbox → reply (a reply closes the message).
 - Platform numbers and growth: Dashboard and Reports & Analytics.""",
 }

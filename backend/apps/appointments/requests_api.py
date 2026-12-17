@@ -1,10 +1,13 @@
 """
 Appointment REQUESTS. Kept apart from real bookings on purpose: a request never reserves a slot and is
-always shown as "Pending – not confirmed" until someone confirms it. Two kinds:
+always shown as "Pending – not confirmed" until the hospital confirms it.
 
-  - website hospitals (not on MediConnect): the platform admin answers (`confirm/`, `decline/`);
-  - a doctor a connected hospital added in Doctor Management, who can't be booked online
-    (owner request 2026-11-26, `staff_doctor`, `for_hospital=True`): that hospital answers.
+Only one kind is left: a doctor a connected hospital added in Doctor Management, who can't be booked online
+(owner request 2026-11-26, `staff_doctor`, `for_hospital=True`): that hospital answers.
+
+Requests to website hospitals (not on MediConnect) that the platform admin answered were removed (owner decision
+2026-12-17): patients call the hospital or use its website instead. Old ones (`for_hospital=False`) stay readable
+for the patient; nobody can send new ones.
     `hospital-confirm/` sets the doctor (the one asked for, or another, e.g. another neurologist),
     the date and the time; `hospital-decline/` needs a reason the patient can read.
 """
@@ -130,8 +133,8 @@ class AppointmentRequestViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, 
         )
         user = self.request.user
         status = self.request.query_params.get("status")
-        if is_platform_admin(user):  # requests to non-partner hospitals: the platform answers them
-            qs = qs.filter(for_hospital=False)
+        if is_platform_admin(user):  # the platform admin no longer handles appointment requests (2026-12-17)
+            return qs.none()
         elif user.role == "hospital":  # requests for the doctors it added itself
             hospital = admin_hospital(user)
             qs = qs.filter(hospital=hospital, for_hospital=True) if hospital else qs.none()
@@ -144,45 +147,26 @@ class AppointmentRequestViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, 
         if user.role != "patient":
             raise PermissionDenied("Only patient accounts can send appointment requests.")
         d = serializer.validated_data
+        if not d.get("staff_doctor"):
+            raise ValidationError("Call the hospital or use its website to book: MediConnect doesn't pass on requests "
+                                  "to hospitals that aren't on MediConnect.")
         duplicate = AppointmentRequest.objects.filter(
             patient=user, hospital=d["hospital"], scraped_doctor=d.get("scraped_doctor"),
             staff_doctor=d.get("staff_doctor"), preferred_date=d["preferred_date"], status="pending",
         ).exists()
         if duplicate:
             raise ValidationError("You already sent this request. We'll notify you when it's answered.")
-        req = serializer.save(patient=user, for_hospital=bool(d.get("staff_doctor")))
-        if req.for_hospital:
-            who = user.get_full_name() or user.email
-            _notify_hospital(req, "request_new", "New appointment request",
-                             f"{who} · {_staff_label(req.staff_doctor)} · {req.preferred_date:%a %d %b}"
-                             + (f", {req.preferred_time}" if req.preferred_time else ""))
+        req = serializer.save(patient=user, for_hospital=True)
+        who = user.get_full_name() or user.email
+        _notify_hospital(req, "request_new", "New appointment request",
+                         f"{who} · {_staff_label(req.staff_doctor)} · {req.preferred_date:%a %d %b}"
+                         + (f", {req.preferred_time}" if req.preferred_time else ""))
 
     def _pending(self):
         req = self.get_object()
         if req.status != "pending":
             raise ValidationError({"status": f"Request is already {req.get_status_display().lower()}."})
         return req
-
-    # --- Website hospitals: answered by the platform admin -------------------------------------------
-
-    def _platform_answer(self, new_status):
-        req = self._pending()  # first: others get "not found" for requests they can't see
-        if not is_platform_admin(self.request.user):
-            raise PermissionDenied("Only an admin can do this.")
-        req.status, req.admin_note = new_status, str(self.request.data.get("note", ""))[:300]
-        req.save(update_fields=["status", "admin_note", "updated_at"])
-        title = "Appointment request confirmed" if new_status == "confirmed" else "Appointment request declined"
-        msg = f"{req.hospital.name} · {req.preferred_date:%a %d %b}" + (f" · {req.admin_note}" if req.admin_note else "")
-        create_notification(req.patient, f"request_{new_status}", title, msg[:300], link=f"/patient/appointments#request-{req.id}")
-        return Response(self.get_serializer(req).data)
-
-    @action(detail=True, methods=["post"])
-    def confirm(self, request, pk=None):
-        return self._platform_answer("confirmed")
-
-    @action(detail=True, methods=["post"])
-    def decline(self, request, pk=None):
-        return self._platform_answer("declined")
 
     # --- Hospital-added doctors: answered by the hospital ---------------------------------------------
 

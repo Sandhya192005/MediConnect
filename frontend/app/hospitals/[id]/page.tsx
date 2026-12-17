@@ -37,7 +37,6 @@ export default function HospitalDetailPage() {
   const [error, setError] = useState("");
   const [refreshMsg, setRefreshMsg] = useState("");
   const [startedJob, setStartedJob] = useState<ScrapeJob | null>(null);
-  const [requestDoctor, setRequestDoctor] = useState<number | null>(null);
   const [requestStaff, setRequestStaff] = useState<number | null>(null); // a hospital-added doctor (2026-11-26)
   const [autoTried, setAutoTried] = useState(false);
   const [mapFocus, setMapFocus] = useState<number | null>(null); // "Show on map" (2026-11-24)
@@ -349,9 +348,6 @@ export default function HospitalDetailPage() {
                           {d.timings && <p className="text-xs text-slate-500">As listed: {d.timings}</p>}
                         </div>
                       </div>
-                      {!partner && user?.role === "patient" && (
-                        <button onClick={() => setRequestDoctor(d.id)} className="btn-outline px-3 py-1 text-xs">Request</button>
-                      )}
                     </li>
                   ))}
                 </ul>
@@ -360,12 +356,13 @@ export default function HospitalDetailPage() {
             )}
           </div>
 
-          {/* Booking (website hospitals; a connected hospital's own doctors have their request buttons above) */}
+          {/* Website hospitals: call or use their website (owner decision 2026-12-17: no requests through MediConnect).
+              A connected hospital's own doctors have their request buttons above. */}
           {!partner && !(hospital.hospital_listed_doctors?.length) && (
             <div className="card space-y-4 p-5">
               <div>
                 <h2 className="section-title">How to book</h2>
-                <p className="text-sm text-slate-600">This hospital isn&apos;t a MediConnect partner yet, so we can&apos;t confirm slots instantly.</p>
+                <p className="text-sm text-slate-600">This hospital isn&apos;t on MediConnect yet, so you can&apos;t book it here. Call the hospital or book on its website.</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 {hospital.booking_url && (
@@ -377,7 +374,6 @@ export default function HospitalDetailPage() {
               </div>
               {user?.role === "patient" ? (
                 <>
-                  <AppointmentRequestForm key={requestDoctor ?? "any"} hospitalId={hospital.id} doctors={hospital.scraped_doctors} presetDoctor={requestDoctor} />
                   <details className="rounded-xl border border-slate-200 bg-white">
                     <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-teal-700">
                       Already booked on their website or by phone? Add it to get reminders
@@ -388,7 +384,7 @@ export default function HospitalDetailPage() {
                   </details>
                 </>
               ) : !user ? (
-                <p className="text-sm"><Link href="/login" className="font-semibold text-teal-700 hover:underline">Log in</Link> as a patient to send an appointment request.</p>
+                <p className="text-sm"><Link href="/login" className="font-semibold text-teal-700 hover:underline">Log in</Link> as a patient to add a visit you booked with them and get reminders.</p>
               ) : null}
             </div>
           )}

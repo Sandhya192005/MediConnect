@@ -291,7 +291,7 @@ def test_hospital_admins_cannot_approve_hospitals_or_answer_platform_requests(wo
 
     boss = client_for(User.objects.create_superuser("boss@example.com", "pw"))
     assert boss.patch(f"/api/hospitals/{pending.id}/", {"is_approved": True}, format="json").status_code == 200
-    assert [r["id"] for r in boss.get("/api/appointment-requests/").json()] == [req.id]
+    assert boss.get("/api/appointment-requests/").json() == []  # the platform admin no longer answers requests (2026-12-17)
 
 
 @pytest.mark.django_db

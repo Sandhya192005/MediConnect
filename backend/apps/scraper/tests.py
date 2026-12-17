@@ -360,22 +360,16 @@ def _req(c, h, d=None, days=3, **extra):
     return c.post("/api/appointment-requests/", body, format="json")
 
 
-def test_request_flow(patient, admin, scraped):
+def test_no_requests_to_website_hospitals_any_more(patient, admin, scraped):
+    """Owner decision 2026-12-17: patients call the hospital or use its website; the platform admin passes nothing on."""
     h, d = scraped
-    c = client_for(patient)
-    res = _req(c, h, d, reason="Chest checkup")
-    assert res.status_code == 201
-    assert res.data["status"] == "pending" and res.data["status_label"] == "Pending – not confirmed"
-    assert Appointment.objects.count() == 0  # a request is not a booking
-
-    assert _req(c, h, d).status_code == 400  # duplicate pending request
-    rid = res.data["id"]
-    assert client_for(patient).post(f"/api/appointment-requests/{rid}/confirm/").status_code == 403
-
-    res = client_for(admin).post(f"/api/appointment-requests/{rid}/confirm/", {"note": "Come at 10 am"}, format="json")
-    assert res.data["status"] == "confirmed"
-    n = Notification.objects.get(user=patient)
-    assert n.title == "Appointment request confirmed" and "10 am" in n.message
+    res = _req(client_for(patient), h, d, reason="Chest checkup")
+    assert res.status_code == 400 and "Call the hospital" in str(res.data)
+    assert AppointmentRequest.objects.count() == 0 and Appointment.objects.count() == 0
+    old = AppointmentRequest.objects.create(patient=patient, hospital=h, preferred_date=timezone.localdate())
+    assert client_for(admin).get("/api/appointment-requests/").data == []  # nothing for the platform admin
+    assert client_for(admin).post(f"/api/appointment-requests/{old.id}/confirm/").status_code == 404  # no such action
+    assert Notification.objects.filter(user=admin).count() == 0
 
 
 def test_request_validation(patient, scraped, db):
@@ -389,9 +383,9 @@ def test_request_validation(patient, scraped, db):
     assert _req(client_for(doc_user), h).status_code == 403
 
 
-def test_requests_private_and_cancellable(patient, scraped):
+def test_old_requests_stay_private_and_cancellable(patient, scraped):
     h, _ = scraped
-    rid = _req(client_for(patient), h).data["id"]
+    rid = AppointmentRequest.objects.create(patient=patient, hospital=h, preferred_date=timezone.localdate()).id
     other = User.objects.create_user("o@x.com", "pw")
     assert client_for(other).get("/api/appointment-requests/").data == []
     assert client_for(other).post(f"/api/appointment-requests/{rid}/cancel/").status_code == 404

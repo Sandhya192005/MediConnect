@@ -34,6 +34,8 @@ test("opening a hospital reads its website, and its doctors can be searched", as
   await expect(list.getByText("Dr. Farhan Ali")).toBeVisible();
   await expect(list.getByText("Dr. Kavitha Raman")).toHaveCount(0);
 
-  // Not a partner: no instant booking, only a request that stays "not confirmed".
+  // Not a partner: no booking and no request through MediConnect (2026-12-17): call or use their website.
   await expect(page.getByRole("button", { name: "Confirm booking" })).toHaveCount(0);
+  await expect(page.getByText("Call the hospital or book on its website.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Send request/ })).toHaveCount(0);
 });

@@ -91,7 +91,6 @@ const PLATFORM: NavItem[] = [
   { label: "Connected Hospitals", icon: "hospital", href: "/admin/hospitals" },
   { label: "Connected Pharmacies", icon: "pill", href: "/admin/pharmacies" },
   { label: "Connected Labs", icon: "flask", href: "/admin/labs" },
-  { label: "Appointment Requests", icon: "calendar", href: "/admin/requests" },
   { label: "Support Inbox", icon: "chat", href: "/admin/support" },
   { label: "Django Admin", icon: "external", href: `${API_URL}/admin/`, external: true },
 ];

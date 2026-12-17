@@ -153,11 +153,10 @@ class ExternalAppointment(models.Model):
 
 class AppointmentRequest(models.Model):
     """
-    A patient's request to visit a hospital that is NOT a MediConnect partner (scraped only), or (since
-    2026-11-26) to see a doctor a connected hospital added without online booking (`staff_doctor`).
-    This is not an appointment: it never reserves a slot, and it is shown as
-    "Pending – not confirmed" until the platform admin (website hospitals) or the hospital (its own
-    doctors) confirms it.
+    A patient's request to see a doctor a connected hospital added without online booking (`staff_doctor`,
+    since 2026-11-26). This is not an appointment: it never reserves a slot, and it is shown as
+    "Pending – not confirmed" until the hospital confirms it. Old requests to hospitals that aren't on
+    MediConnect (`for_hospital=False`, answered by the platform admin) were stopped on 2026-12-17.
     """
 
     class Status(models.TextChoices):

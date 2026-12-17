@@ -11,7 +11,7 @@ import StaffChart from "@/components/StaffChart";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { greetingFor } from "@/lib/greeting";
-import { fmtRupees, timeAgo, type AppointmentRequest, type ConnectionRequest, type HospitalOverview, type PlatformOverview, type SupportInboxItem } from "@/lib/types";
+import { fmtRupees, timeAgo, type ConnectionRequest, type HospitalOverview, type PlatformOverview, type SupportInboxItem } from "@/lib/types";
 
 type Counts = { connections: ConnectionRequest[]; support: SupportInboxItem[] };
 
@@ -144,7 +144,6 @@ function PlatformDashboard() {
   const { user } = useAuth();
   const [o, setO] = useState<PlatformOverview | null>(null);
   const [counts, setCounts] = useState<Partial<Counts>>({});
-  const [requests, setRequests] = useState<AppointmentRequest[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -158,12 +157,6 @@ function PlatformDashboard() {
     api<SupportInboxItem[]>("/api/support/inbox/?status=open")
       .then((rs) => setCounts((c) => ({ ...c, support: rs })))
       .catch(fail);
-    api<AppointmentRequest[]>("/api/appointment-requests/?status=pending")
-      .then(setRequests)
-      .catch(() => {
-        setRequests([]);
-        fail();
-      });
   }, []);
 
   const newThisMonth = (n: number | undefined) => (n ? `+${n} this month` : "None new this month");
@@ -230,11 +223,11 @@ function PlatformDashboard() {
       </div>
 
       <div>
-        <Panel title="Waiting for you" action={{ href: "/admin/requests", label: "View all" }}>
-          {requests === null ? (
+        <Panel title="Waiting for you" action={{ href: "/admin/connections", label: "View all" }}>
+          {(counts.connections === undefined || counts.support === undefined) && !failed ? (
             <SkeletonRows rows={3} />
-          ) : requests.length === 0 && (counts.connections?.length ?? 0) === 0 && (counts.support?.length ?? 0) === 0 ? (
-            <EmptyState icon="check" title="All caught up" text="No connection requests, appointment requests or support messages waiting." />
+          ) : (counts.connections?.length ?? 0) === 0 && (counts.support?.length ?? 0) === 0 ? (
+            <EmptyState icon="check" title="All caught up" text="No connection requests or support messages waiting." />
           ) : (
             <ul className="divide-y divide-slate-100">
               {(counts.connections ?? []).slice(0, 3).map((r) => (
@@ -255,18 +248,6 @@ function PlatformDashboard() {
                     <p className="truncate text-xs text-slate-500">{m.subject} · {m.sender_name} ({m.sender_role}) · {timeAgo(m.created_at)}</p>
                   </div>
                   <Link href="/admin/support" className="dash-link text-xs">Reply</Link>
-                </li>
-              ))}
-              {requests.slice(0, 4).map((r) => (
-                <li key={`r${r.id}`} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                  <IconTile icon="calendar" tone="orange" size="sm" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-[650] text-[#00295c]">Appointment request</p>
-                    <p className="truncate text-xs text-slate-500">
-                      {r.hospital_name} · {timeAgo(r.created_at)}
-                    </p>
-                  </div>
-                  <Link href="/admin/requests" className="dash-link text-xs">Review</Link>
                 </li>
               ))}
             </ul>

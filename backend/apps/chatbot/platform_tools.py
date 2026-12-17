@@ -15,7 +15,7 @@ SPECS = [
         "type": "function",
         "function": {
             "name": "platform_summary",
-            "description": "MediConnect's totals with this month's growth: hospital accounts, connected hospitals (bookable, not connected), patients, doctors, appointments booked this month; and how many connection requests, support messages and website appointment requests are waiting.",
+            "description": "MediConnect's totals with this month's growth: hospital accounts, connected hospitals (bookable, not connected), patients, doctors, appointments booked this month; and how many connection requests and support messages are waiting.",
             "parameters": {"type": "object", "properties": {}},
         },
     },
@@ -46,14 +46,6 @@ SPECS = [
             "parameters": {"type": "object", "properties": {}},
         },
     },
-    {
-        "type": "function",
-        "function": {
-            "name": "website_requests_waiting",
-            "description": "Patients' appointment requests for website (not connected) hospitals that the platform admin still has to confirm or decline.",
-            "parameters": {"type": "object", "properties": {}},
-        },
-    },
 ]
 
 
@@ -63,7 +55,6 @@ def _date(dt):
 
 def platform_summary(ctx):
     from apps.analytics.services import overview
-    from apps.appointments.models import AppointmentRequest
     from apps.hospitals.models import ConnectionRequest
     from apps.support.models import SupportRequest
 
@@ -76,7 +67,6 @@ def platform_summary(ctx):
         "waiting_for_you": {
             "connection_requests": ConnectionRequest.objects.filter(status="pending").count(),
             "open_support_messages": SupportRequest.objects.filter(status="open").count(),
-            "website_appointment_requests": AppointmentRequest.objects.filter(for_hospital=False, status="pending").count(),
         },
         "note": "change_pct compares with the start of this month; null means there was nothing to compare with.",
     }
@@ -118,23 +108,9 @@ def support_messages_open(ctx):
                       "subject": r.subject, "sent_on": _date(r.created_at), "where": "Support Inbox"} for r in rows]}
 
 
-def website_requests_waiting(ctx):
-    from apps.appointments.models import AppointmentRequest
-
-    if not is_platform_admin(ctx.user):
-        return NOT_ADMIN
-    rows = (AppointmentRequest.objects.filter(for_hospital=False, status="pending")
-            .select_related("hospital", "patient", "scraped_doctor").order_by("preferred_date")[:15])
-    return {"waiting": [{"patient": r.patient.get_full_name() or "Patient", "hospital": r.hospital.name,
-                         "doctor": r.scraped_doctor.name if r.scraped_doctor else "any doctor",
-                         "preferred": f"{r.preferred_date:%a %d %b}, {r.preferred_time or 'any time'}",
-                         "where": "Appointment Requests"} for r in rows]}
-
-
 REGISTRY = {
     "platform_summary": platform_summary,
     "platform_growth": platform_growth,
     "connection_requests_waiting": connection_requests_waiting,
     "support_messages_open": support_messages_open,
-    "website_requests_waiting": website_requests_waiting,
 }

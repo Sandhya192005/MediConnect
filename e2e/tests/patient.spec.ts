@@ -63,18 +63,19 @@ test("an upcoming appointment shows where the hospital is: directions and a map"
   await expect(card.locator(".leaflet-container")).toHaveCount(0);
   await cancelPatientBookings(request);
 });
-test("a request to a hospital that isn't on MediConnect also shows how to get there", async ({ page, request }) => {
-  // The mock-website hospital isn't a partner and its pin isn't verified, like MIOT.
+test("a visit booked directly with a hospital that isn't on MediConnect shows how to get there", async ({ page, request }) => {
+  // The mock-website hospital isn't a partner and its pin isn't verified, like MIOT. Patients book such hospitals
+  // by phone or on their website (no requests through MediConnect since 2026-12-17) and add the visit for reminders.
   const headers = { Authorization: `Bearer ${await patientToken(request)}` };
   const mock = e2e().mock_hospital;
-  const r = await request.post(`${API}/api/appointment-requests/`, {
-    headers, data: { hospital: mock.id, preferred_date: tomorrow(), preferred_time: "Morning", reason: "Directions request test" },
+  const r = await request.post(`${API}/api/external-appointments/`, {
+    headers, data: { hospital: mock.id, start: `${tomorrow()}T10:00:00+05:30`, notes: "Directions test" },
   });
   expect(r.status()).toBe(201);
   try {
     await login(page, e2e().patient.email);
     await page.goto("/patient/appointments");
-    const card = page.locator("li", { hasText: mock.name }).filter({ hasText: "Pending" });
+    const card = page.locator(`#booked-direct-${(await r.json()).id}`);
     // Unverified pin: directions search the hospital's name and address instead of coordinates.
     const directions = card.getByRole("link", { name: `Get directions to ${mock.name}` });
     await expect(directions).toHaveAttribute("href", /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=E2E%20Mock%20Website%20Hospital/);
@@ -82,6 +83,6 @@ test("a request to a hospital that isn't on MediConnect also shows how to get th
     await expect(card.getByRole("region", { name: `Map of ${mock.name}` }).locator(".leaflet-container")).toBeVisible();
     await expect(card).toContainText("Approximate location");
   } finally {
-    await request.post(`${API}/api/appointment-requests/${(await r.json()).id}/cancel/`, { headers });
+    await request.delete(`${API}/api/external-appointments/${(await r.json()).id}/`, { headers });
   }
 });

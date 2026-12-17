@@ -187,6 +187,13 @@ Owner request: **one Connection Requests page** for hospitals, pharmacies, labs 
 - Fixed on the way: the doctor request list reused a shared queryset, so "All requests" kept showing its first answer until the server restarted (`REQ_QS.all()`; regression test `test_the_request_list_is_fresh_on_every_call`).
 - e2e: `platform.spec.ts` checks the Waiting, Accepted and All requests tabs.
 
+#### Appointment requests to website hospitals removed (2026-12-17)
+
+Owner decision: patients call a hospital that isn't on MediConnect (or book on its website) themselves; MediConnect doesn't pass requests on.
+- Removed: the platform admin's **Appointment Requests** page and menu item, its rows in the dashboard's "Waiting for you" box, the admin's Confirm/Decline actions, the request form and the doctors' "Request" buttons on website hospitals, and the chatbot's `website_requests_waiting` tool.
+- `POST /api/appointment-requests/` now accepts only requests for a doctor a connected hospital added ("Listed by the hospital · not bookable online"); that hospital still answers them. Anything else gets "Call the hospital or use its website…". The platform admin's list is always empty.
+- Kept: the hospital's phone and website buttons, and "Already booked on their website or by phone? Add it to get reminders". Old requests stay readable (and cancellable) for the patient; no data was changed.
+
 #### View details before approving a connection request (2026-12-17)
 
 Owner request: before accepting, the platform admin sees the full details and the documents of whoever asked.

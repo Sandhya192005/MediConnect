@@ -104,7 +104,7 @@ TOOL_SPECS = [
         "type": "function",
         "function": {
             "name": "my_requests",
-            "description": "The patient's appointment requests (doctors without online booking, website hospitals): status, the doctor, the confirmed time or the reason for a decline.",
+            "description": "The patient's appointment requests (doctors a hospital listed without online booking): status, the doctor, the confirmed time or the reason for a decline.",
             "parameters": {"type": "object", "properties": {}},
         },
     },
