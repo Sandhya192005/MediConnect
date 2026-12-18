@@ -60,13 +60,23 @@ export function ConnectRequestsPage({ title, subtitle, icon, sections }: {
   sections: RequestSection[];
 }) {
   const { user } = useAuth();
-  const [show, setShow] = useState<RequestShow>("pending");
+  const [picked, setShow] = useState<RequestShow | null>(null); // null until the admin (or a notification) picks a tab
   const [chosen, setChosen] = useState<string | null>(null); // null until the admin (or a notification) picks one
   const [byList, setByList] = useState<Record<string, RequestCounts>>({});
   const handlers = useRef<Record<string, (c: RequestCounts) => void>>({});
   const loaded = sections.every((s) => byList[s.name]);
-  // Until something is picked: the first kind with requests waiting, else the first kind.
-  const section = chosen ?? (loaded ? sections.find((s) => byList[s.name].pending > 0)?.name : undefined) ?? sections[0].name;
+  // The starting view, picked once when every list has loaded (so approving the last waiting request doesn't
+  // switch the page away): Waiting if anything waits, else All requests (owner report 2026-12-18: the page opened
+  // on an empty list); the first kind with requests waiting, else the first kind with any requests.
+  useEffect(() => {
+    if (!loaded) return;
+    const anyWaiting = sections.some((s) => byList[s.name].pending > 0);
+    setShow((v) => v ?? (anyWaiting ? "pending" : ""));
+    setChosen((c) => c ?? (sections.find((s) => byList[s.name].pending > 0)
+      ?? sections.find((s) => byList[s.name].all > 0) ?? sections[0]).name);
+  }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps -- only the first load decides
+  const show: RequestShow = picked ?? "pending";
+  const section = chosen ?? sections[0].name;
   const props = (name: string): RequestListProps => {
     // One stable callback per list, so a list doesn't reload each time the counts change.
     handlers.current[name] ??= (c) => setByList((b) => ({ ...b, [name]: c }));
