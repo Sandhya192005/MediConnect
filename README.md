@@ -197,6 +197,10 @@ Owner request: **one Connection Requests page** for hospitals, pharmacies, labs 
 - Fixed on the way: the doctor request list reused a shared queryset, so "All requests" kept showing its first answer until the server restarted (`REQ_QS.all()`; regression test `test_the_request_list_is_fresh_on_every_call`).
 - e2e: `platform.spec.ts` checks the Waiting, Accepted and All requests tabs.
 
+#### No top-bar search; the brand line for every role (2026-12-18)
+
+Owner request: the top-bar quick search is gone for every role (patients and the platform admin had it). Every page's top bar now shows "**MediConnect** is your Better Partner", as doctors, hospitals, labs and pharmacies already had. Patients search hospitals and doctors on Book an Appointment. e2e: `no-show.spec.ts` checks the patient dashboard.
+
 #### Connection Requests: waiting requests only (2026-12-18)
 
 Owner report: Connection Requests showed All requests (0) / Waiting (0) / Accepted (0).
