@@ -65,8 +65,6 @@ function PlaceView() {
 
   return (
     <div className="space-y-6">
-      <Link href="/patient/places" className="inline-flex items-center gap-1 text-sm font-medium text-teal-700 hover:underline">← Pharmacies &amp; Labs</Link>
-
       {/* Header */}
       <section className="card overflow-hidden" aria-label={p.name}>
         <div className={`${p.can_order ? "bg-brand-gradient" : "bg-gradient-to-r from-slate-500 to-slate-400"} relative h-24`}>

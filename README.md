@@ -197,6 +197,13 @@ Owner request: **one Connection Requests page** for hospitals, pharmacies, labs 
 - Fixed on the way: the doctor request list reused a shared queryset, so "All requests" kept showing its first answer until the server restarted (`REQ_QS.all()`; regression test `test_the_request_list_is_fresh_on_every_call`).
 - e2e: `platform.spec.ts` checks the Waiting, Accepted and All requests tabs.
 
+#### Back button on pages reached through a link (2026-12-18)
+
+Owner request: an **← Back** button on every page you open through a link (not a sidebar menu item), for every role.
+- In `AppShell` (`BackButton`): hidden on pages that are a menu item. It goes back to the page you came from; if the page was opened directly (new tab, refresh) it goes to the matching menu page (or the dashboard).
+- The old in-page links ("← Customers", "← Patients", "← My Medical Records", "← Pharmacies & Labs", "← Book an Appointment", the request-detail back links) were replaced by it; logged-out visitors on public hospital and doctor pages keep their own link.
+- e2e: `back-button.spec.ts`; `lab.spec.ts` and `records.spec.ts` use the button.
+
 #### Notifications page for every role (2026-12-17)
 
 Owner request: a **Notifications** item in every role's sidebar (just under Dashboard, with a red unread count), opening `/notifications`, the same page for patient, doctor, hospital, lab, pharmacy and platform admin.

@@ -168,7 +168,6 @@ export function PharmacyCustomerPage({ customerKey }: { customerKey: string }) {
 
   return (
     <RoleGuard role="pharmacy">
-      <Link href="/pharmacy/customers" className="text-sm text-teal-700 hover:underline">← Customers</Link>
       {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
       {!ready ? <div className="mt-4"><SkeletonRows rows={3} /></div> : (customer || rxData) && (
         <div className="mt-4 space-y-6">

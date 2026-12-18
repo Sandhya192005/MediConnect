@@ -84,7 +84,7 @@ test("patient uploads a record, a doctor opens it with the general patient ID, a
   await expect(log.getByText("Opened a file: Blood test")).toBeVisible();
 
   // Patient deletes the record.
-  await page.getByRole("link", { name: "← My Medical Records" }).click();
+  await page.getByRole("button", { name: "Back", exact: true }).click(); // the app's "← Back" (2026-12-17)
   page.once("dialog", (d) => d.accept());
   await myRecords.getByRole("button", { name: "Delete Blood test" }).click();
   await expect(myRecords.getByText("No records yet")).toBeVisible();

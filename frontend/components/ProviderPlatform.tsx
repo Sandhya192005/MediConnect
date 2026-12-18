@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { fmtDate, timeAgo, type BusinessDocRow, type ConnectedProvider, type ProviderConnectionRequest, type ProviderKind } from "@/lib/types";
 import { emptyTitle, useRequestList, type RequestListProps } from "./ConnectRequests";
-import { BackLink, ConnectionBadge, DocumentsBox } from "./RequestDetailBits";
+import { ConnectionBadge, DocumentsBox } from "./RequestDetailBits";
 import { EmptyState, IconTile, Panel, SkeletonRows } from "./DashboardShell";
 import RoleGuard from "./RoleGuard";
 import { useAuth } from "@/lib/auth";
@@ -254,7 +254,6 @@ export function ConnectedProviderDetailPage({ kind }: { kind: ProviderKind }) {
         <EmptyState icon={ICON[kind]} title="This page is for the MediConnect platform admin" />
       ) : (
         <div className="space-y-6">
-          <BackLink href={w.base} label={w.title} />
           {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
           {!p ? (!error && <SkeletonRows rows={6} />) : <ProviderProfile p={p} />}
         </div>

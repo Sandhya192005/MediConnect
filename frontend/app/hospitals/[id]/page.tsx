@@ -101,7 +101,8 @@ export default function HospitalDetailPage() {
 
   return (
     <div className="space-y-6">
-      <Link href="/doctors" className="inline-flex items-center gap-1 text-sm font-medium text-teal-700 hover:underline">← All hospitals</Link>
+      {/* Logged in, the app's "← Back" button does this (2026-12-17). */}
+      {!user && <Link href="/doctors" className="inline-flex items-center gap-1 text-sm font-medium text-teal-700 hover:underline">← All hospitals</Link>}
 
       {/* Header */}
       <section className="card overflow-hidden">

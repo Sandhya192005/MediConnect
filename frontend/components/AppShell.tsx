@@ -69,9 +69,46 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="lg:pl-64">
         <TopBar onMenu={() => setMenuOpen(true)} />
-        <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+        <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+          <BackButton role={role} />
+          {children}
+        </main>
       </div>
     </div>
+  );
+}
+
+// How many different pages this tab has shown inside the app (a reload starts again at 0). Counted by path
+// change, so React's double effects in development don't count one page twice.
+let pagesSeen = 0;
+let lastPath = "";
+
+/**
+ * "← Back" at the top of every page that isn't itself a sidebar item, i.e. a page reached through a link
+ * (a detail page, a hospital, a doctor, Support, …) (owner request 2026-12-17). It goes back to the page you came
+ * from; opened directly (new tab, reload), it goes to the matching menu page, else the dashboard.
+ */
+function BackButton({ role }: { role: Role }) {
+  const { user } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
+  useEffect(() => {
+    if (pathname !== lastPath) {
+      lastPath = pathname;
+      pagesSeen += 1;
+    }
+  }, [pathname]);
+
+  const items = navFor(role, user);
+  if (items.some((i) => i.href === pathname)) return null; // a menu page: nothing to go back to
+  const parent = activeHref(pathname, items) ?? dashboardFor(role);
+
+  return (
+    <button onClick={() => (pagesSeen > 1 ? router.back() : router.push(parent))}
+            className="mb-4 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-[650] text-[#00295c] ring-1 ring-slate-200 bg-white hover:bg-slate-50">
+      <Icon name="arrow-left" className="h-4 w-4" />
+      Back
+    </button>
   );
 }
 

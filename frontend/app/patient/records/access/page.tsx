@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { EmptyState, Panel, SkeletonRows } from "@/components/DashboardShell";
 import Icon from "@/components/Icons";
@@ -47,7 +46,6 @@ export default function AccessHistoryPage() {
 
   return (
     <RoleGuard role="patient">
-      <Link href="/patient/records" className="dash-link mb-4 inline-flex items-center gap-1 text-sm">← My Medical Records</Link>
       <div className="mb-6">
         <h1 className="page-title">Access History</h1>
         <p className="page-subtitle text-sm">

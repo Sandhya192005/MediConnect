@@ -10,7 +10,7 @@ import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { directionsUrl } from "@/lib/directions";
 import { fmtDate, type BusinessDocRow } from "@/lib/types";
-import { BackLink, ConnectionBadge, DocumentsBox } from "@/components/RequestDetailBits";
+import { ConnectionBadge, DocumentsBox } from "@/components/RequestDetailBits";
 
 const HospitalMap = dynamic(() => import("@/components/HospitalMap"), {
   ssr: false,
@@ -55,7 +55,6 @@ function Screen() {
   if (!user?.is_platform_admin) return <EmptyState icon="hospital" title="This page is for the MediConnect platform admin" />;
   return (
     <div className="space-y-6">
-      <BackLink href="/admin/hospitals" label="Connected Hospitals" />
       {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
       {!h ? (!error && <SkeletonRows rows={6} />) : <Profile h={h} />}
     </div>

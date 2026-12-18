@@ -18,7 +18,7 @@ import { EmptyState, Panel, SkeletonRows } from "./DashboardShell";
 import Icon from "./Icons";
 import { Avatar } from "./PageHeader";
 import { DetailRow, DetailSection } from "./ProviderPlatform";
-import { BackLink, ConnectionBadge } from "./RequestDetailBits";
+import { ConnectionBadge } from "./RequestDetailBits";
 import RoleGuard from "./RoleGuard";
 
 const BASE = "/admin/connected-doctors";
@@ -154,7 +154,6 @@ export function ConnectedDoctorDetailPage() {
         <EmptyState icon="stethoscope" title="This page is for the MediConnect platform admin" />
       ) : (
         <div className="space-y-6">
-          <BackLink href={BASE} label="Connected Doctors" />
           {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
           {!d ? (!error && <SkeletonRows rows={6} />) : <DoctorProfileView d={d} />}
         </div>

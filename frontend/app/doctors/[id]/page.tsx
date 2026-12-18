@@ -74,7 +74,8 @@ export default function DoctorDetailPage() {
 
   return (
     <div className="space-y-6">
-      <Link href="/doctors" className="inline-flex items-center gap-1 text-sm font-medium text-teal-700 hover:underline">← Find hospitals or doctors</Link>
+      {/* Logged in, the app's "← Back" button does this (2026-12-17). */}
+      {!user && <Link href="/doctors" className="inline-flex items-center gap-1 text-sm font-medium text-teal-700 hover:underline">← Find hospitals or doctors</Link>}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <aside className="space-y-4 lg:col-span-1">

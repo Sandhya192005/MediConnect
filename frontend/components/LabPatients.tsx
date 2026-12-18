@@ -226,7 +226,6 @@ export function LabPatientPage({ patientId }: { patientId: string }) {
 
   return (
     <RoleGuard role="lab">
-      <Link href="/lab/patients" className="text-sm text-teal-700 hover:underline">← Patients</Link>
       {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
       {patient === null ? (!error && <div className="mt-4"><SkeletonRows rows={3} /></div>) : (
         <div className="mt-4 space-y-6">

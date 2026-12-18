@@ -56,7 +56,7 @@ test("a lab uploads a report into a patient's records", async ({ page, request }
   await expect(page.getByRole("region", { name: /Reports from your lab \(1\)/ }).getByText(title)).toBeVisible();
   await expect(page.getByRole("region", { name: /^Bills \(1\)/ })).toContainText("Complete blood count");
   // The patient is in the lab's list, with the report and the payment.
-  await page.getByRole("link", { name: "← Patients" }).click();
+  await page.getByRole("button", { name: "Back", exact: true }).click(); // the app's "← Back" (2026-12-17)
   const listed = page.getByRole("listitem").filter({ hasText: patient_id });
   await expect(listed).toContainText("Paid ₹400");
   await listed.getByRole("link", { name: /^Open bill / }).click();
@@ -205,7 +205,7 @@ test("a lab adds a patient without an ID, with phone and address", async ({ page
   await expect(page.getByRole("region", { name: /^Bills \(1\)/ })).toContainText("Ultrasound - hand");
 
   // On the list with phone and address.
-  await page.getByRole("link", { name: "← Patients" }).click();
+  await page.getByRole("button", { name: "Back", exact: true }).click(); // the app's "← Back" (2026-12-17)
   const row = page.getByRole("listitem").filter({ hasText: `Selvi E2E ${stamp}` });
   await expect(row).toContainText("98400 11111 · 4, Gandhi Street, Chennai");
   await expect(row).toContainText("Paid ₹800");
