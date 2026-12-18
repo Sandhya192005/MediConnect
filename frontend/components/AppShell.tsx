@@ -12,6 +12,11 @@ import Icon from "./Icons";
 import NotificationBell from "./NotificationBell";
 import { useOwnPhoto } from "@/lib/photos";
 
+/** The role shown after the top bar's brand line, e.g. "(Admin)" (owner request 2026-12-18). */
+const ROLE_LABEL: Record<string, string> = {
+  patient: "Patient", doctor: "Doctor", hospital: "Hospital", lab: "Lab", pharmacy: "Pharmacy", admin: "Admin",
+};
+
 /** Each role's profile page (the avatar menu's "My Profile"); the platform admin has none. */
 const PROFILE_HREF: Record<string, string> = {
   patient: "/patient/profile", doctor: "/doctor/profile", hospital: "/admin/hospital", lab: "/lab/profile", pharmacy: "/pharmacy/profile",
@@ -345,6 +350,7 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
             Patients search hospitals and doctors on Book an Appointment. */}
         <p className="min-w-0 flex-1 text-xs font-[650] leading-snug text-[#00295c] sm:text-sm">
           <span className="text-teal-600">MediConnect</span> is your Better Partner
+          {user && ROLE_LABEL[user.role] && <span className="text-slate-500"> ({ROLE_LABEL[user.role]})</span>}
         </p>
 
         <div className="ml-auto flex items-center gap-2 sm:gap-3">

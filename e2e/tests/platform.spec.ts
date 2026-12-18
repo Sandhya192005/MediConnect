@@ -78,6 +78,7 @@ test("a signed-up hospital sends its documents and asks to connect; the platform
   await login(page, e2e().platform.email);
   await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Connection Requests" }).click();
   await expect(page.getByRole("heading", { name: "Connection Requests" })).toBeVisible();
+  await expect(page.getByText("MediConnect is your Better Partner (Admin)")).toBeVisible(); // top bar + role (2026-12-18)
   // Doctors · Hospitals · Pharmacies · Labs, each with a badge of how many are waiting (owner request 2026-12-17).
   await expect(page.getByTestId("waiting-hospitals")).toBeVisible();
   await chooseRequestKind(page, "Hospitals");

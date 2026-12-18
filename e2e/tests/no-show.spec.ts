@@ -38,7 +38,7 @@ test("doctor and hospital mark a missed visit; the patient is told; reports coun
   await login(page, email);
   await page.goto("/patient");
   await expect(page.getByLabel("Quick search")).toHaveCount(0); // no top-bar search for any role (2026-12-18)…
-  await expect(page.getByText("MediConnect is your Better Partner")).toBeVisible(); // …the brand line instead
+  await expect(page.getByText("MediConnect is your Better Partner (Patient)")).toBeVisible(); // …the brand line + role instead
   await expect(page.getByText("Emergency? Call")).toBeVisible(); // patients keep the emergency numbers
   await page.goto("/patient/records");
   await expect(page.getByRole("heading", { name: /medical records/i })).toBeVisible();
