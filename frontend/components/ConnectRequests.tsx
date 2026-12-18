@@ -2,8 +2,8 @@
 
 /**
  * The platform admin's Connection Requests page (2026-12-17): a button per kind (doctors, hospitals, pharmacies,
- * labs) with a waiting badge, and the tabs All requests / Waiting / Accepted with their counts. Each list fetches all its requests once and
- * the tab filters them, so the counts and the tabs always agree.
+ * labs) with a waiting badge, and only the waiting requests (owner request 2026-12-18: accepted ones are on the
+ * Connected Doctors / Hospitals / Pharmacies / Labs pages). Each list fetches its requests once and shows the waiting ones.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -18,12 +18,6 @@ export type RequestShow = "" | "pending" | "approved";
 export type RequestCounts = { all: number; pending: number; approved: number };
 /** `active` = this list is the one on screen (a hidden list doesn't scroll to a notification's request). */
 export type RequestListProps = { show: RequestShow; onCounts: (c: RequestCounts) => void; active?: boolean };
-
-const TABS: [RequestShow, string, keyof RequestCounts][] = [
-  ["", "All requests", "all"],
-  ["pending", "Waiting", "pending"],
-  ["approved", "Accepted", "approved"],
-];
 
 /** Fetch every request from `url` once; give back the ones the tab shows, and report the counts. */
 export function useRequestList<T extends { status: string }>(url: string, show: RequestShow, onCounts: (c: RequestCounts) => void) {
@@ -48,10 +42,8 @@ export type RequestSection = { name: string; label: string; render: (props: Requ
 
 /**
  * The page (owner request 2026-12-17): buttons for each kind (Doctors · Hospitals · Pharmacies · Labs) with a
- * badge of how many are waiting; the chosen kind's list, with the tabs All requests / Waiting / Accepted and that
- * kind's counts. Every list stays loaded (hidden when not chosen) so all the badges are right.
- * A notification that opens one request (#…-request-<id>) picks that request's kind and shows All requests,
- * since that request may not be waiting any more.
+ * badge of how many are waiting, and the chosen kind's waiting requests. Every list stays loaded (hidden when not
+ * chosen) so all the badges are right. A notification that opens one request (#…-request-<id>) picks its kind.
  */
 export function ConnectRequestsPage({ title, subtitle, icon, sections }: {
   title: string;
@@ -60,34 +52,27 @@ export function ConnectRequestsPage({ title, subtitle, icon, sections }: {
   sections: RequestSection[];
 }) {
   const { user } = useAuth();
-  const [picked, setShow] = useState<RequestShow | null>(null); // null until the admin (or a notification) picks a tab
   const [chosen, setChosen] = useState<string | null>(null); // null until the admin (or a notification) picks one
   const [byList, setByList] = useState<Record<string, RequestCounts>>({});
   const handlers = useRef<Record<string, (c: RequestCounts) => void>>({});
   const loaded = sections.every((s) => byList[s.name]);
-  // The starting view, picked once when every list has loaded (so approving the last waiting request doesn't
-  // switch the page away): Waiting if anything waits, else All requests (owner report 2026-12-18: the page opened
-  // on an empty list); the first kind with requests waiting, else the first kind with any requests.
+  // The starting kind, picked once when every list has loaded (so approving the last waiting request doesn't
+  // switch the page away): the first kind with requests waiting, else the first kind.
   useEffect(() => {
     if (!loaded) return;
-    const anyWaiting = sections.some((s) => byList[s.name].pending > 0);
-    setShow((v) => v ?? (anyWaiting ? "pending" : ""));
-    setChosen((c) => c ?? (sections.find((s) => byList[s.name].pending > 0)
-      ?? sections.find((s) => byList[s.name].all > 0) ?? sections[0]).name);
+    setChosen((c) => c ?? (sections.find((s) => byList[s.name].pending > 0) ?? sections[0]).name);
   }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps -- only the first load decides
-  const show: RequestShow = picked ?? "pending";
+  const show: RequestShow = "pending";
   const section = chosen ?? sections[0].name;
   const props = (name: string): RequestListProps => {
     // One stable callback per list, so a list doesn't reload each time the counts change.
     handlers.current[name] ??= (c) => setByList((b) => ({ ...b, [name]: c }));
     return { show, onCounts: handlers.current[name], active: name === section };
   };
-  const counts = byList[section];
 
   const target = useHighlight(null);
   useEffect(() => {
     if (!/^(hospital|provider|doctor)-request-/.test(target)) return;
-    setShow("");
     // Which kind holds it: doctors and hospitals by the name; labs and pharmacies share "provider-request".
     const kind = target.startsWith("doctor-") ? "doctors" : target.startsWith("hospital-") ? "hospitals"
       : (document.getElementById(target)?.closest<HTMLElement>("[data-section]")?.dataset.section ?? null);
@@ -123,14 +108,6 @@ export function ConnectRequestsPage({ title, subtitle, icon, sections }: {
                   </button>
                 );
               })}
-            </div>
-            <div role="group" aria-label="Show" className="inline-flex rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200">
-              {TABS.map(([v, label, key]) => (
-                <button key={label} onClick={() => setShow(v)} aria-pressed={show === v}
-                        className={`rounded-lg px-3 py-1.5 text-sm ${show === v ? "bg-teal-600 font-[650] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
-                  {label}{counts && ` (${counts[key]})`}
-                </button>
-              ))}
             </div>
           </div>
           {sections.map((s) => (

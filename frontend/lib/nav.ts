@@ -89,7 +89,7 @@ export const NAV: Record<Role, NavItem[]> = {
 /** Platform admin (Django superuser): connects hospitals, answers appointment requests and support messages. */
 const PLATFORM: NavItem[] = [
   { label: "Reports & Analytics", icon: "chart", href: "/admin/reports" },
-  // One page for hospitals, pharmacies, labs and doctors: All requests / Waiting / Accepted (owner decision 2026-12-17).
+  // One page for hospitals, pharmacies, labs and doctors: waiting requests only; accepted ones are on the Connected pages (owner 2026-12-18).
   { label: "Connection Requests", icon: "hospital", href: "/admin/connections" },
   // Order Doctors, Hospitals, Pharmacies, Labs (owner request 2026-12-17).
   { label: "Connected Doctors", icon: "stethoscope", href: "/admin/connected-doctors" },

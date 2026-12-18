@@ -197,11 +197,11 @@ Owner request: **one Connection Requests page** for hospitals, pharmacies, labs 
 - Fixed on the way: the doctor request list reused a shared queryset, so "All requests" kept showing its first answer until the server restarted (`REQ_QS.all()`; regression test `test_the_request_list_is_fresh_on_every_call`).
 - e2e: `platform.spec.ts` checks the Waiting, Accepted and All requests tabs.
 
-#### Connection Requests: already-connected doctors listed, page never opens empty (2026-12-18)
+#### Connection Requests: waiting requests only (2026-12-18)
 
 Owner report: Connection Requests showed All requests (0) / Waiting (0) / Accepted (0).
 - Doctors connected before doctor requests existed had no request, so Doctors → Accepted was empty. Migration `doctors/0004` gives each one an accepted request (backup first: `mediconnect-before-doctor-request-backfill-2026-12-18.dump`).
-- When nothing is waiting, the page now opens on **All requests** and on the first kind that has any requests. The start view is picked once, so approving the last waiting request doesn't switch the page.
+- Then (owner request, same day): Connection Requests shows **only waiting requests**; the All requests / Waiting / Accepted tabs are gone. Once accepted, a request's doctor, hospital, pharmacy or lab shows on its Connected … page. The kind buttons and red waiting badges stay; the page opens on the first kind with something waiting.
 
 #### Back button on pages reached through a link (2026-12-18)
 

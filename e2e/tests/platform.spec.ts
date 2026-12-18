@@ -81,7 +81,8 @@ test("a signed-up hospital sends its documents and asks to connect; the platform
   // Doctors · Hospitals · Pharmacies · Labs, each with a badge of how many are waiting (owner request 2026-12-17).
   await expect(page.getByTestId("waiting-hospitals")).toBeVisible();
   await chooseRequestKind(page, "Hospitals");
-  await expect(page.getByRole("button", { name: /^Waiting \(\d+\)$/ })).toHaveAttribute("aria-pressed", "true");
+  // Only waiting requests: no All requests / Waiting / Accepted tabs (owner request 2026-12-18).
+  await expect(page.getByRole("group", { name: "Show" })).toHaveCount(0);
   const card = page.getByRole("listitem", { name });
   await expect(card).toContainText("We have 3 doctors");
   await card.getByRole("button", { name: "Open Clinical Establishment registration certificate" }).click();
@@ -138,11 +139,9 @@ test("a signed-up hospital sends its documents and asks to connect; the platform
   await chooseRequestKind(page, "Hospitals");
   await page.getByRole("listitem", { name }).getByRole("button", { name: "Approve" }).click();
   await expect(page.getByRole("listitem", { name })).toHaveCount(0);
-  // The same request is now under Accepted (tabs: All requests / Waiting / Accepted, owner request 2026-12-17).
-  await page.getByRole("group", { name: "Show" }).getByRole("button", { name: /^Accepted/ }).click();
-  await expect(page.getByRole("listitem", { name })).toContainText("Connected");
-  await page.getByRole("group", { name: "Show" }).getByRole("button", { name: /^All requests/ }).click();
-  await expect(page.getByRole("listitem", { name })).toHaveCount(2); // the declined request (sent again after changes) and the accepted one
+  // It now shows on Connected Hospitals (Connection Requests keeps only waiting ones, owner request 2026-12-18).
+  await page.goto("/admin/hospitals");
+  await expect(page.getByRole("listitem", { name })).toBeVisible();
   const listed = await (await request.get(`${API}/api/hospitals/`)).json();
   expect(listed.map((h: { name: string }) => h.name)).toContain(name);
   await hospital.reload();

@@ -8,7 +8,7 @@ import { ProviderRequests } from "@/components/ProviderPlatform";
 /**
  * Connection Requests (platform admin only): one page for every kind that asks to connect with MediConnect
  * (owner decision 2026-12-17). Buttons Doctors · Hospitals · Pharmacies · Labs, each with a badge of how many are
- * waiting; the chosen kind's requests with the tabs All requests / Waiting / Accepted.
+ * waiting; the chosen kind's waiting requests (accepted ones are on the Connected … pages, owner request 2026-12-18).
  */
 export default function ConnectionRequestsPage() {
   return (
