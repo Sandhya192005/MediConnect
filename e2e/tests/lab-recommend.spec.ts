@@ -58,7 +58,6 @@ test("a doctor adds a prescription and recommends tests; the patient books them 
   await rxForm.getByRole("button", { name: "Add to the patient's records" }).click();
   await expect(rxForm.getByRole("status")).toContainText("as a PDF");
   await expect(rxForm.getByRole("listitem", { name: "Medicine 2" })).toHaveCount(0); // the form is cleared
-  await expect(page.getByRole("listitem", { name: /^Prescription for / }).getByText(writtenTitle)).toBeVisible();
 
   // Uploaded as a file, the earlier way.
   await rxForm.getByRole("button", { name: "Upload a file" }).click();
@@ -69,7 +68,9 @@ test("a doctor adds a prescription and recommends tests; the patient books them 
   await rxForm.getByLabel(/Title/).fill(rxTitle);
   await rxForm.getByRole("button", { name: "Add to the patient's records" }).click();
   await expect(rxForm.getByRole("status")).toContainText("Pharmacies see it when they enter the patient's ID");
-  await expect(page.getByRole("listitem", { name: /^Prescription for / }).getByText(rxTitle)).toBeVisible();
+  // No "Prescriptions you added" / "Tests you recommended" lists on this page (owner request 2026-12-22).
+  await expect(page.getByText("Prescriptions you added")).toHaveCount(0);
+  await expect(page.getByText("Tests you recommended")).toHaveCount(0);
 
   // The tests: back at the hospital; no lab is chosen.
   await place.getByRole("radio", { name: "E2E Partner Hospital" }).check();
@@ -82,8 +83,6 @@ test("a doctor adds a prescription and recommends tests; the patient books them 
   await page.getByLabel(/Note for the patient/).fill(`Fasting ${stamp}`);
   await page.getByRole("form", { name: "Recommend tests" }).getByRole("button", { name: "Add to the patient's records" }).click();
   await expect(page.getByRole("form", { name: "Recommend tests" }).getByRole("status")).toContainText("They book the tests at a lab they choose");
-  const mine = page.getByRole("listitem", { name: /^Recommendation for / }).filter({ hasText: `Fasting ${stamp}` });
-  await expect(mine.getByTestId("recommendation-progress")).toHaveText("Waiting for the patient to book");
 
   // The patient sees it on Lab Tests and books it at the lab they pick: the matching test is ticked for them,
   // and the lab that doesn't list one of the tests says so.
@@ -91,6 +90,7 @@ test("a doctor adds a prescription and recommends tests; the patient books them 
   await login(page, e2e().patient.email);
   await page.goto("/patient/records");
   await expect(page.getByText(rxTitle)).toBeVisible();
+  await expect(page.getByText(writtenTitle)).toBeVisible(); // the written one, as a PDF
   await expect(page.getByText(/^Uploaded by Dr\. /).first()).toBeVisible();
   // …and in My Prescriptions (2026-12-07), from the menu; there's no way for the patient to add one there.
   await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "My Prescriptions" }).click();
@@ -109,12 +109,6 @@ test("a doctor adds a prescription and recommends tests; the patient books them 
   await page.getByRole("button", { name: /^Order 1 test/ }).click();
   await expect(page.getByRole("status")).toContainText(`Ordered at ${lab.name}`);
   await expect(page.getByRole("region", { name: /^Recommended by your doctor/ }).getByText(`Fasting ${stamp}`)).toHaveCount(0);
-
-  // The doctor sees where the patient booked it.
-  await page.getByRole("button", { name: "Log out" }).click();
-  await login(page, e2e().doctor.email);
-  await page.goto("/doctor/lab-tests");
-  await expect(mine.getByTestId("recommendation-progress")).toHaveText(`Booked at ${lab.name} · Ordered`);
 
   // A pharmacy that enters the patient ID finds the doctor's prescription.
   const shop = { email: `e2e.pharmacy.${stamp}@mediconnect.dev`, password: "Shop-E2e-4821!" };

@@ -13,14 +13,12 @@ import {
   type ConnectedLab,
   type LabOrder,
   type LabRecommendation,
-  type MedicalRecord,
   type LabResult,
 } from "@/lib/types";
 import Icon from "./Icons";
 import { HomePicker, type HomeChoice } from "./LabHome";
 import { EmptyState, IconTile, Panel, SkeletonRows } from "./DashboardShell";
 import PageHeader from "./PageHeader";
-import RecordList from "./RecordList";
 import RoleGuard from "./RoleGuard";
 
 /**
@@ -528,14 +526,8 @@ function RecommendationRow({ rec, onBook, onChange }: { rec: LabRecommendation; 
  * The Patient ID is typed once at the top and used by both.
  */
 export function DoctorRecommendTestsPage() {
-  const { recs, error, load } = useRecommendations();
   const [patientId, setPatientId] = useState("");
   const place = usePlace();
-  const [rx, setRx] = useState<(MedicalRecord & { patient: { name: string; patient_id: string | null } })[] | null>(null);
-  const loadRx = useCallback(() => {
-    api<(MedicalRecord & { patient: { name: string; patient_id: string | null } })[]>("/api/records/prescriptions/").then(setRx).catch(() => setRx([]));
-  }, []);
-  useEffect(loadRx, [loadRx]);
   return (
     <RoleGuard role="doctor">
       <PageHeader icon="file" title="Patient Prescription & Tests"
@@ -551,32 +543,8 @@ export function DoctorRecommendTestsPage() {
           <PlaceChoice place={place} />
         </Panel>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <PrescriptionForm patientId={patientId} place={place} onSent={loadRx} />
-          <RecommendForm patientId={patientId} place={place} onSent={load} />
-        </div>
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <Panel title={`Prescriptions you added${rx ? ` (${rx.length})` : ""}`}>
-            {rx === null ? <SkeletonRows rows={2} /> : rx.length === 0 ? (
-              <EmptyState icon="file" title="No prescriptions yet" text="Prescriptions you add show here while the patient keeps them." />
-            ) : (
-              <ul className="space-y-2">
-                {rx.map((r) => (
-                  <li key={r.id} aria-label={`Prescription for ${r.patient.name}`} className="rounded-xl border border-slate-100 p-3">
-                    <p className="text-xs text-slate-500">{r.patient.name} · <span className="font-mono">{r.patient.patient_id}</span></p>
-                    <RecordList records={[r]} viewer="hospital" empty={{ title: "" }} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
-          <Panel title={`Tests you recommended${recs ? ` (${recs.length})` : ""}`}>
-            {error && <p role="alert" className="mb-3 text-sm text-red-600">{error}</p>}
-            {recs === null ? <SkeletonRows rows={3} /> : recs.length === 0 ? (
-              <EmptyState icon="flask" title="No recommendations yet" text="Tests you recommend show here, with the lab the patient chose and the report's progress." />
-            ) : (
-              <ul className="space-y-3">{recs.map((r) => <DoctorRecommendationRow key={r.id} rec={r} onChange={load} />)}</ul>
-            )}
-          </Panel>
+          <PrescriptionForm patientId={patientId} place={place} />
+          <RecommendForm patientId={patientId} place={place} />
         </div>
       </div>
     </RoleGuard>
@@ -644,7 +612,7 @@ const emptyItem = (): RxItem => ({ medicine: "", dose: "", morning: false, after
  * The doctor's prescription into the patient's records (type prescription): written here (owner request
  * 2026-12-22, the server makes the PDF) or uploaded as a PDF / photo.
  */
-function PrescriptionForm({ patientId, place, onSent }: { patientId: string; place: Place; onSent: () => void }) {
+function PrescriptionForm({ patientId, place }: { patientId: string; place: Place }) {
   const { where, clinicName } = place;
   const [mode, setMode] = useState<"write" | "upload">("write");
   const [file, setFile] = useState<File | null>(null);
@@ -697,7 +665,6 @@ function PrescriptionForm({ patientId, place, onSent }: { patientId: string; pla
       setTitle("");
       setNotes("");
       setInputKey((k) => k + 1);
-      onSent();
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -808,7 +775,7 @@ function PrescriptionForm({ patientId, place, onSent }: { patientId: string; pla
   );
 }
 
-function RecommendForm({ patientId, place, onSent }: { patientId: string; place: Place; onSent: () => void }) {
+function RecommendForm({ patientId, place }: { patientId: string; place: Place }) {
   const [tests, setTests] = useState<string[]>([]);
   const [typed, setTyped] = useState("");
   const [names, setNames] = useState<string[]>([]);
@@ -841,7 +808,6 @@ function RecommendForm({ patientId, place, onSent }: { patientId: string; place:
       setTests([]);
       setTyped("");
       setNotes("");
-      onSent();
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -890,46 +856,3 @@ function RecommendForm({ patientId, place, onSent }: { patientId: string; place:
   );
 }
 
-function DoctorRecommendationRow({ rec, onChange }: { rec: LabRecommendation; onChange: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  async function withdraw() {
-    if (!window.confirm("Withdraw this recommendation? The patient won't see it any more.")) return;
-    setBusy(true);
-    setError("");
-    try {
-      await api(`/api/labs/recommendations/${rec.id}/close/`, { method: "POST", body: JSON.stringify({}) });
-      onChange();
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-  const o = rec.order;
-  const progress = rec.status === "open" ? "Waiting for the patient to book"
-    : rec.status === "closed" ? rec.closed_note || "Closed"
-    : o ? `Booked at ${o.lab_name} · ${o.status_label}` : rec.status_label;
-  return (
-    <li aria-label={`Recommendation for ${rec.patient.name}`} className="space-y-2 rounded-xl border border-slate-100 p-4">
-      <div className="flex flex-wrap items-start gap-3">
-        <IconTile icon="flask" tone="rose" size="sm" />
-        <div className="min-w-0 flex-1">
-          <p className="font-[650] text-[#00295c]">{rec.tests.join(", ")}</p>
-          <p className="text-xs text-slate-500">
-            {rec.patient.name} · <span className="font-mono">{rec.patient.patient_id}</span> · {fmtDate(rec.created_at)}
-          </p>
-          <p data-testid="recommendation-progress" className="mt-1 text-sm text-[#00295c]">{progress}</p>
-          {rec.notes && <p className="text-xs text-slate-500">Note: {rec.notes}</p>}
-        </div>
-      </div>
-      {o?.status === "report_ready" && (
-        <p className="text-xs text-slate-500">The report is in the patient&apos;s records: <a href="/doctor/records" className="font-medium text-teal-700 hover:underline">Patient Records</a> → their ID.</p>
-      )}
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      {rec.status === "open" && (
-        <button onClick={withdraw} disabled={busy} className="text-xs font-medium text-red-700 hover:underline">Withdraw</button>
-      )}
-    </li>
-  );
-}
