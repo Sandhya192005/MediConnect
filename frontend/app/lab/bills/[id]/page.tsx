@@ -9,7 +9,7 @@ export default function LabBillPrintPage() {
   const { id } = useParams<{ id: string }>();
   return (
     <RoleGuard role="lab">
-      <SlipPage endpoint={`/api/lab/bills/${id}/`} back={{ href: "/lab/patients", label: "Patients" }} />
+      <SlipPage endpoint={`/api/lab/bills/${id}/`} />
     </RoleGuard>
   );
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { EmptyState, IconTile, Panel, SkeletonRows, StatusPill } from "@/components/DashboardShell";
@@ -67,9 +66,6 @@ export default function HospitalPatientPageView() {
   const p = data?.patient;
   return (
     <RoleGuard role="hospital">
-      <Link href="/admin/patients" className="dash-link mb-3">
-        <Icon name="arrow" className="h-4 w-4 rotate-180" /> Patient Management
-      </Link>
       {flash && <p role="status" className="mb-4 rounded-xl bg-teal-50 px-4 py-2 text-sm text-teal-800">{flash}</p>}
       {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
       {state === "loading" && <SkeletonRows rows={5} />}

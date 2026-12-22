@@ -61,7 +61,6 @@ function Report({ side }: { side: Side }) {
   const [error, setError] = useState("");
   const [show, setShow] = useState<"all" | "completed" | "cancelled">("all");
   const [q, setQ] = useState("");
-  const back = side === "hospital" ? { href: "/admin/connect-pharmacy", label: "Connect Pharmacy" } : { href: "/pharmacy/hospitals", label: "Connected Hospitals" };
 
   const [reloads, setReloads] = useState(0);
   useEffect(() => {
@@ -80,7 +79,6 @@ function Report({ side }: { side: Side }) {
   const t = data?.totals;
   return (
     <div className="space-y-6">
-      <Link href={back.href} className="dash-link text-sm"><Icon name="arrow" className="h-4 w-4 rotate-180" /> {back.label}</Link>
       {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
       {!data || !other || !t ? (!error && <SkeletonRows rows={6} />) : (
         <>
@@ -249,7 +247,6 @@ function LabReportView({ side }: { side: Side }) {
   const [error, setError] = useState("");
   const [show, setShow] = useState<"all" | LabRow["test_status"]>("all");
   const [q, setQ] = useState("");
-  const back = side === "hospital" ? { href: "/admin/connect-labs", label: "Connect Labs" } : { href: "/lab/hospitals", label: "Connected Hospitals" };
 
   const [reloads, setReloads] = useState(0);
   useEffect(() => {
@@ -268,7 +265,6 @@ function LabReportView({ side }: { side: Side }) {
   const t = data?.totals;
   return (
     <div className="space-y-6">
-      <Link href={back.href} className="dash-link text-sm"><Icon name="arrow" className="h-4 w-4 rotate-180" /> {back.label}</Link>
       {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
       {!data || !other || !t ? (!error && <SkeletonRows rows={6} />) : (
         <>
@@ -459,7 +455,6 @@ export function LinkCustomerPage({ kind }: { kind: Kind }) {
   return (
     <RoleGuard role="hospital">
       <div className="space-y-6">
-        <Link href={`${KIND[kind].base}/${id}`} className="dash-link text-sm"><Icon name="arrow" className="h-4 w-4 rotate-180" /> {data?.link.provider.name ?? (kind === "lab" ? "Lab" : "Pharmacy")}</Link>
         {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
         {!data ? (!error && <SkeletonRows rows={5} />) : !c || !p ? (
           <EmptyState icon="users" title="Not one of your customers here" text={`Only customers who came to this ${KIND[kind].noun} with your hospital's prescription are shown.`} />

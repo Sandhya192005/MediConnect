@@ -1,11 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useState } from "react";
 import { IconTile } from "@/components/DashboardShell";
 import DoctorAppointmentsPanel from "@/components/DoctorAppointmentsPanel";
-import Icon from "@/components/Icons";
 import RoleGuard from "@/components/RoleGuard";
 import type { DoctorAppointments } from "@/lib/types";
 
@@ -20,9 +18,6 @@ export default function DoctorAppointmentsPage() {
 
   return (
     <RoleGuard role="hospital">
-      <Link href="/admin/doctors" className="dash-link mb-3">
-        <Icon name="arrow" className="h-4 w-4 rotate-180" /> Doctor Management
-      </Link>
       <div className="space-y-6">
         {d && (
           <section aria-label="Doctor" className="dash-card flex flex-wrap items-center gap-4 p-5">

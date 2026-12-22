@@ -197,6 +197,10 @@ Owner request: **one Connection Requests page** for hospitals, pharmacies, labs 
 - Fixed on the way: the doctor request list reused a shared queryset, so "All requests" kept showing its first answer until the server restarted (`REQ_QS.all()`; regression test `test_the_request_list_is_fresh_on_every_call`).
 - e2e: `platform.spec.ts` checks the Waiting, Accepted and All requests tabs.
 
+#### One back button on every page (2026-12-22)
+
+Owner request: pages opened through a link showed the app's **← Back** button and their own back link. The own links are gone, so only **← Back** remains: bills and payment slips (`SlipPage`), Doctor Management / Patient Management / staff member pages, and the connected pharmacy / lab detail, customer and report pages (`LinkReport.tsx`). The public sign-in pages keep their "Home" link (they have no app frame).
+
 #### Patient sign-up fills My Profile (2026-12-22)
 
 Owner request: a new patient gives their profile details while signing up.

@@ -9,7 +9,7 @@ export default function PharmacySaleBillPage() {
   const { id } = useParams<{ id: string }>();
   return (
     <RoleGuard role="pharmacy">
-      <SlipPage endpoint={`/api/pharmacy/sales/${id}/`} back={{ href: "/pharmacy/customers", label: "Customers" }} />
+      <SlipPage endpoint={`/api/pharmacy/sales/${id}/`} />
     </RoleGuard>
   );
 }

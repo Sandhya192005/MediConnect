@@ -9,7 +9,7 @@ export default function ConnectedPharmacyBillPage() {
   const { id, billId } = useParams<{ id: string; billId: string }>();
   return (
     <RoleGuard role="hospital">
-      <SlipPage endpoint={`/api/hospital-admin/provider-links/${id}/bills/${billId}/`} back={{ href: `/admin/connect-pharmacy/${id}`, label: "Pharmacy details" }} />
+      <SlipPage endpoint={`/api/hospital-admin/provider-links/${id}/bills/${billId}/`} />
     </RoleGuard>
   );
 }

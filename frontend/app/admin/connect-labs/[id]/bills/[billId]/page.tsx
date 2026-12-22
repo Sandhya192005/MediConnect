@@ -9,7 +9,7 @@ export default function ConnectedLabBillPage() {
   const { id, billId } = useParams<{ id: string; billId: string }>();
   return (
     <RoleGuard role="hospital">
-      <SlipPage endpoint={`/api/hospital-admin/provider-links/${id}/bills/${billId}/`} back={{ href: `/admin/connect-labs/${id}`, label: "Lab details" }} />
+      <SlipPage endpoint={`/api/hospital-admin/provider-links/${id}/bills/${billId}/`} />
     </RoleGuard>
   );
 }
