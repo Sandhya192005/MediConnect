@@ -131,6 +131,16 @@ export default function ChatWidget() {
   const [loaded, setLoaded] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
+  // One floating panel at a time (2026-12-22): opening the calculator closes the chat, and the other way round.
+  useEffect(() => {
+    const onOther = (e: Event) => { if ((e as CustomEvent<string>).detail !== "chat") setOpen(false); };
+    window.addEventListener("mc-panel-open", onOther);
+    return () => window.removeEventListener("mc-panel-open", onOther);
+  }, []);
+  useEffect(() => {
+    if (open) window.dispatchEvent(new CustomEvent("mc-panel-open", { detail: "chat" }));
+  }, [open]);
+
   // Load the latest conversation the first time the panel opens.
   useEffect(() => {
     if (!open || loaded || !user) return;

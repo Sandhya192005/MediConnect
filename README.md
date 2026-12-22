@@ -197,6 +197,14 @@ Owner request: **one Connection Requests page** for hospitals, pharmacies, labs 
 - Fixed on the way: the doctor request list reused a shared queryset, so "All requests" kept showing its first answer until the server restarted (`REQ_QS.all()`; regression test `test_the_request_list_is_fresh_on_every_call`).
 - e2e: `platform.spec.ts` checks the Waiting, Accepted and All requests tabs.
 
+#### Calculator for doctors, hospitals, labs and pharmacies (2026-12-22)
+
+Owner request: a calculator button floats at the bottom right, next to the chatbot (`components/CalculatorWidget.tsx`, mounted in `app/layout.tsx`), for doctor, hospital, lab and pharmacy accounts (not patients or the platform admin).
+- Tap or type (Enter = equals, Backspace, Esc closes); `+ − × ÷`, brackets, decimals, `%`. Like a shop calculator, `%` after + or − is a percentage of the left side (`1000 + 18%` = 1,180 for GST, `500 − 10%` = 450); elsewhere it divides by 100. Answers use Indian grouping (1,23,456.5), the last 5 sums are kept (tap one to reuse it) and "Copy result" copies the plain number.
+- The arithmetic is a small parser in `lib/calc.ts`, **never `eval`**, so typed text can only be arithmetic; mistakes get plain words ("Can't divide by zero", "A bracket is not closed"). Nothing is sent to the server.
+- One floating panel at a time: opening the calculator closes the chat and the other way round (a `mc-panel-open` window event).
+- e2e `calculator.spec.ts` (tapping, typing, brackets, the history, divide by zero, chat/calculator switching, hospital has it, patient doesn't).
+
 #### Employees' ID proofs and certificates (2026-12-22)
 
 Owner request: every role that adds employees keeps copies of their **Aadhaar card, PAN card, degree certificates** (or Other, with a name).

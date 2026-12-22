@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Funnel_Display, Funnel_Sans } from "next/font/google";
 import AppChrome from "@/components/AppChrome";
+import CalculatorWidget from "@/components/CalculatorWidget";
 import ChatWidget from "@/components/ChatWidget";
 import NotificationToast from "@/components/NotificationToast";
 import { AuthProvider } from "@/lib/auth";
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <NotificationProvider>
             <AppChrome>{children}</AppChrome>
             <NotificationToast />
+            <CalculatorWidget />{/* doctor, hospital, lab, pharmacy (2026-12-22) */}
             <ChatWidget />
           </NotificationProvider>
         </AuthProvider>
