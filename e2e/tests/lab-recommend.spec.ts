@@ -37,6 +37,10 @@ test("a doctor adds a prescription and recommends tests; the patient books them 
   // Written (2026-12-22): two medicines typed in; MediConnect makes the PDF.
   const writtenTitle = `E2E written prescription ${stamp}`;
   const first = rxForm.getByRole("listitem", { name: "Medicine 1" });
+  // Where it's written (2026-12-22): the doctor's hospital by default, or their own clinic.
+  const place = rxForm.getByRole("group", { name: "Where are you writing this prescription?" });
+  await expect(place.getByRole("radio", { name: "E2E Partner Hospital" })).toBeChecked();
+  await expect(place).toContainText("count towards E2E Partner Hospital's profit share");
   // The button always works; it says what's missing (2026-12-22).
   await rxForm.getByRole("button", { name: "Add to the patient's records" }).click();
   await expect(rxForm.getByRole("alert")).toHaveText("Write at least one medicine's name.");
@@ -57,6 +61,8 @@ test("a doctor adds a prescription and recommends tests; the patient books them 
 
   // Uploaded as a file, the earlier way.
   await rxForm.getByRole("button", { name: "Upload a file" }).click();
+  await place.getByRole("radio", { name: "My own clinic" }).check(); // from the evening clinic: no hospital share
+  await expect(place).toContainText("E2E Partner Hospital gets no profit share from it");
   await rxForm.getByLabel(/Prescription file/).setInputFiles({ name: "rx.pdf", mimeType: "application/pdf", buffer: PDF });
   await rxForm.getByLabel(/Title/).fill(rxTitle);
   await rxForm.getByRole("button", { name: "Add to the patient's records" }).click();

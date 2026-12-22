@@ -13,6 +13,9 @@ files, owner rule). So without anything new:
   POST  /api/records/prescriptions/       multipart: patient_id, file, title?, notes?, record_date?
                                           or written (2026-12-22, JSON or form): patient_id, items (medicine rows),
                                           advice?, title?, notes?: the server makes the PDF (written_prescription.py)
+                                          place? (2026-12-22): "hospital" (default: the doctor's hospital, which gets
+                                          the pharmacy's profit share) or "clinic" (the doctor's own clinic: no
+                                          hospital, no share) + clinic_name? (printed on a written prescription)
 """
 
 from django.utils import timezone
@@ -64,6 +67,12 @@ class DoctorPrescriptionsView(APIView):
 
     def post(self, request):
         patient = patient_by_id(request.data.get("patient_id"))
+        # Where it's written (owner request 2026-12-22: hospital in the morning, own clinic in the evening). Only
+        # the doctor's own hospital or their own clinic, never another hospital, so a share can't go elsewhere.
+        place = str(request.data.get("place") or "hospital")
+        if place not in ("hospital", "clinic"):
+            raise ValidationError({"place": "Choose your hospital or your own clinic."})
+        clinic_name = " ".join(str(request.data.get("clinic_name") or "").split())[:120] if place == "clinic" else ""
         file = request.data.get("file")
         if not file:
             if request.data.get("items") in (None, "", []):
@@ -74,7 +83,8 @@ class DoctorPrescriptionsView(APIView):
             items = parse_items(request.data.get("items"))
             advice = str(request.data.get("advice") or "").strip()[:1000]
             pdf = build_pdf(doctor=request.user, patient=patient, items=items, advice=advice,
-                            note=str(request.data.get("notes") or "")[:1000].strip())
+                            note=str(request.data.get("notes") or "")[:1000].strip(),
+                            clinic=(clinic_name or "Own clinic") if place == "clinic" else None)
             pid = getattr(getattr(patient, "patient_profile", None), "patient_id", "patient")
             file = SimpleUploadedFile(f"prescription-{pid}-{timezone.localdate().isoformat()}.pdf", pdf, content_type="application/pdf")
         title = str(request.data.get("title") or "").strip() or f"Prescription from {doctor_label(request.user)}"
@@ -82,7 +92,7 @@ class DoctorPrescriptionsView(APIView):
             data={"title": title[:150], "record_type": MedicalRecord.Type.PRESCRIPTION,
                   "record_date": request.data.get("record_date") or timezone.localdate().isoformat(),
                   "notes": str(request.data.get("notes", ""))[:1000], "file": file},
-            context={"request": request, "patient": patient})
+            context={"request": request, "patient": patient, "own_clinic": place == "clinic"})
         s.is_valid(raise_exception=True)
         record = s.save()
 

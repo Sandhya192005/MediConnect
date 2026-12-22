@@ -591,6 +591,16 @@ const emptyItem = (): RxItem => ({ medicine: "", dose: "", morning: false, after
  */
 function PrescriptionForm({ patientId, onSent }: { patientId: string; onSent: () => void }) {
   const [mode, setMode] = useState<"write" | "upload">("write");
+  // Where it's written (owner request 2026-12-22): the doctor's hospital (it gets the pharmacy's profit share)
+  // or their own clinic (no share). Only these two, never another hospital.
+  const [hospital, setHospital] = useState<string | null | undefined>(undefined); // undefined = loading
+  const [place, setPlace] = useState<"hospital" | "clinic">("hospital");
+  const [clinicName, setClinicName] = useState("");
+  useEffect(() => {
+    api<{ hospital_name: string | null }>("/api/doctors/me/").then((d) => setHospital(d.hospital_name)).catch(() => setHospital(null));
+    setClinicName(localStorage.getItem("mc-clinic-name") ?? "");
+  }, []);
+  const where = hospital ? place : "clinic";
   const [file, setFile] = useState<File | null>(null);
   const [items, setItems] = useState<RxItem[]>([emptyItem()]);
   const [advice, setAdvice] = useState("");
@@ -622,16 +632,19 @@ function PrescriptionForm({ patientId, onSent }: { patientId: string; onSent: ()
         const form = new FormData();
         form.append("patient_id", patientId);
         form.append("file", file);
+        form.append("place", where);
         if (title.trim()) form.append("title", title.trim());
         if (notes.trim()) form.append("notes", notes.trim());
         body = form;
       } else {
         body = JSON.stringify({
           patient_id: patientId, advice: advice.trim(), title: title.trim(), notes: notes.trim(),
+          place: where, clinic_name: where === "clinic" ? clinicName.trim() : "",
           items: items.filter((i) => i.medicine.trim()).map((i) => ({ ...i, days: i.days.trim() ? Number(i.days) : null })),
         });
       }
       const r = await api<{ patient: { name: string } }>("/api/records/prescriptions/", { method: "POST", body });
+      if (where === "clinic") localStorage.setItem("mc-clinic-name", clinicName.trim());
       setDone(`Added to ${r.patient.name}'s medical records${mode === "write" ? " as a PDF" : ""}. Pharmacies see it when they enter the patient's ID.`);
       setFile(null);
       setItems([emptyItem()]);
@@ -658,6 +671,36 @@ function PrescriptionForm({ patientId, onSent }: { patientId: string; onSent: ()
             </button>
           ))}
         </div>
+
+        <fieldset className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+          <legend className="px-1 text-sm font-medium text-slate-700">Where are you writing this prescription?</legend>
+          {hospital === undefined ? <p className="text-sm text-slate-500">Loading…</p> : (
+            <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-700">
+              {hospital && (
+                <label className="inline-flex items-center gap-2">
+                  <input type="radio" name="rx-place" checked={place === "hospital"} onChange={() => setPlace("hospital")} /> {hospital}
+                </label>
+              )}
+              <label className="inline-flex items-center gap-2">
+                <input type="radio" name="rx-place" checked={where === "clinic"} onChange={() => setPlace("clinic")} /> My own clinic
+              </label>
+            </div>
+          )}
+          {where === "clinic" && mode === "write" && (
+            <label className="mt-3 block text-sm font-medium text-slate-700">
+              Clinic name <span className="font-normal text-slate-400">(optional, printed on the PDF)</span>
+              <input className="input mt-1" maxLength={120} placeholder="e.g. Asha Family Clinic" value={clinicName}
+                     onChange={(e) => setClinicName(e.target.value)} />
+            </label>
+          )}
+          {hospital !== undefined && (
+            <p className="mt-2 text-xs text-slate-500">
+              {where === "hospital" ? `Medicines a pharmacy sells on this prescription count towards ${hospital}'s profit share.`
+                : hospital ? `From your own clinic: ${hospital} gets no profit share from it.`
+                : "No hospital on your profile, so no hospital gets a profit share from it."}
+            </p>
+          )}
+        </fieldset>
 
         {mode === "write" ? (
           <>

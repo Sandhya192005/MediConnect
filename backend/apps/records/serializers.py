@@ -70,9 +70,10 @@ class MedicalRecordSerializer(serializers.ModelSerializer):
         request = self.context["request"]
         # A hospital uploads for a patient (context "patient" + "hospital"); a patient uploads their own.
         patient = self.context.get("patient", request.user)
-        # The hospital it comes from, saved now (2026-12-01): an uploading hospital, or a doctor's hospital today.
+        # The hospital it comes from, saved now (2026-12-01): an uploading hospital, or a doctor's hospital today
+        # (none when the doctor wrote it at their own clinic, 2026-12-22).
         issued = self.context.get("hospital")
-        if issued is None and request.user.role == "doctor":
+        if issued is None and request.user.role == "doctor" and not self.context.get("own_clinic"):
             from .services import staff_hospital
 
             issued = staff_hospital(request.user)

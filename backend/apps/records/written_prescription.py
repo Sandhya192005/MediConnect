@@ -78,7 +78,8 @@ def timing(item: dict) -> str:
     return "-".join("1" if item[t] else "0" for t in TIMES)
 
 
-def build_pdf(*, doctor, patient, items: list[dict], advice: str = "", note: str = "") -> bytes:
+def build_pdf(*, doctor, patient, items: list[dict], advice: str = "", note: str = "", clinic: str | None = None) -> bytes:
+    """clinic = written at the doctor's own clinic (its name is printed instead of the hospital)."""
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
@@ -102,7 +103,9 @@ def build_pdf(*, doctor, patient, items: list[dict], advice: str = "", note: str
     about = " · ".join(x for x in (profile and profile.qualification, profile and profile.specialization) if x)
     if about:
         story.append(p(about, body))
-    if hospital:
+    if clinic:
+        story.append(p(clinic, body))
+    elif hospital:
         story.append(p(", ".join(x for x in (hospital.name, hospital.city) if x), body))
     story.append(Spacer(1, 4 * mm))
 

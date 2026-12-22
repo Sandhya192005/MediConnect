@@ -75,7 +75,8 @@ def world(django_capture_on_commit_callbacks):
         return LabOrder.objects.get(pk=r.json()["id"])
 
     return {"abc": abc, "desk": desk, "hosp": client_for(desk), "shop": shop, "su": su, "pharm": client_for(su), "lab": lab,
-            "lu": lu, "labc": client_for(lu), "shop_link": shop_link, "lab_link": lab_link, "sell": sell, "lab_order": lab_order}
+            "lu": lu, "labc": client_for(lu), "shop_link": shop_link, "lab_link": lab_link, "sell": sell, "lab_order": lab_order,
+            "doctor": doctor, "pid": pid, "azi": azi}
 
 
 H = "/api/hospital-admin/provider-links/"
@@ -220,3 +221,31 @@ def test_the_pharmacy_revenue_page_splits_the_total_between_the_pharmacy_and_eac
     assert D(str(row["share"])) == D("3.50") and D(str(row["percent"])) == D("10")
     assert D(str(d["business"]["share"])) + D(str(row["share"])) == total  # the parts add up to the total
     assert w["hosp"].get("/api/pharmacy/revenue/").status_code == 403
+
+
+@pytest.mark.django_db
+def test_a_prescription_from_the_doctors_own_clinic_gives_the_hospital_no_share(world, django_capture_on_commit_callbacks):
+    """Owner request 2026-12-22: a doctor works at a hospital in the morning and their own clinic in the evening."""
+    w = world
+    agree(w, w["shop_link"].id, "10", django_capture_on_commit_callbacks)
+    doc = client_for(w["doctor"])
+    post = lambda **extra: doc.post("/api/records/prescriptions/", {"patient_id": w["pid"], "items": [{"medicine": "Azithral"}],  # noqa: E731
+                                                                     **extra}, format="json")
+    at_hospital = post()  # the doctor's hospital by default
+    clinic = post(place="clinic", clinic_name="Asha Family Clinic")
+    assert at_hospital.status_code == clinic.status_code == 201
+    assert MedicalRecord.objects.get(pk=at_hospital.json()["id"]).issued_by_hospital == w["abc"]
+    assert MedicalRecord.objects.get(pk=clinic.json()["id"]).issued_by_hospital is None
+    assert clinic.json()["issued_by_hospital_name"] is None
+    # Only the doctor's own hospital or own clinic: anything else is refused.
+    assert post(place="another").status_code == 400
+
+    def sell_on(rx_id):
+        with django_capture_on_commit_callbacks(execute=True):
+            return sales.sell(w["shop"], w["su"], {"method": "cash", "items": [{"medicine": w["azi"].id, "quantity": 2}],
+                                                   "_prescription": MedicalRecord.objects.get(pk=rx_id)})
+
+    from_clinic = sell_on(clinic.json()["id"])
+    assert from_clinic.rx_hospital_id is None and not ShareEntry.objects.filter(sale=from_clinic).exists()
+    from_hospital = sell_on(at_hospital.json()["id"])
+    assert from_hospital.rx_hospital_id == w["abc"].id and ShareEntry.objects.get(sale=from_hospital).hospital_share == D("2.00")
