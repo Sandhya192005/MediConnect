@@ -37,8 +37,9 @@ test("a doctor adds a prescription and recommends tests; the patient books them 
   // Written (2026-12-22): two medicines typed in; MediConnect makes the PDF.
   const writtenTitle = `E2E written prescription ${stamp}`;
   const first = rxForm.getByRole("listitem", { name: "Medicine 1" });
-  // Where it's written (2026-12-22): the doctor's hospital by default, or their own clinic.
-  const place = rxForm.getByRole("group", { name: "Where are you writing this prescription?" });
+  // Where the doctor sees the patient (2026-12-22), for the prescription and the tests: the doctor's hospital
+  // by default, or their own clinic.
+  const place = page.getByRole("group", { name: "Where are you seeing this patient?" });
   await expect(place.getByRole("radio", { name: "E2E Partner Hospital" })).toBeChecked();
   await expect(place).toContainText("count towards E2E Partner Hospital's profit share");
   // The button always works; it says what's missing (2026-12-22).
@@ -62,14 +63,16 @@ test("a doctor adds a prescription and recommends tests; the patient books them 
   // Uploaded as a file, the earlier way.
   await rxForm.getByRole("button", { name: "Upload a file" }).click();
   await place.getByRole("radio", { name: "My own clinic" }).check(); // from the evening clinic: no hospital share
-  await expect(place).toContainText("E2E Partner Hospital gets no profit share from it");
+  await expect(place).toContainText("E2E Partner Hospital gets no profit share from this prescription or these tests");
+  await expect(place.getByLabel(/Clinic name/)).toBeVisible();
   await rxForm.getByLabel(/Prescription file/).setInputFiles({ name: "rx.pdf", mimeType: "application/pdf", buffer: PDF });
   await rxForm.getByLabel(/Title/).fill(rxTitle);
   await rxForm.getByRole("button", { name: "Add to the patient's records" }).click();
   await expect(rxForm.getByRole("status")).toContainText("Pharmacies see it when they enter the patient's ID");
   await expect(page.getByRole("listitem", { name: /^Prescription for / }).getByText(rxTitle)).toBeVisible();
 
-  // The tests: no lab is chosen.
+  // The tests: back at the hospital; no lab is chosen.
+  await place.getByRole("radio", { name: "E2E Partner Hospital" }).check();
   const testBox = page.getByRole("combobox", { name: "Tests" });
   await testBox.fill("Complete blood count");
   await page.getByRole("button", { name: "Add test" }).click();

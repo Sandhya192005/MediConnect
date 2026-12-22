@@ -76,7 +76,7 @@ def world(django_capture_on_commit_callbacks):
 
     return {"abc": abc, "desk": desk, "hosp": client_for(desk), "shop": shop, "su": su, "pharm": client_for(su), "lab": lab,
             "lu": lu, "labc": client_for(lu), "shop_link": shop_link, "lab_link": lab_link, "sell": sell, "lab_order": lab_order,
-            "doctor": doctor, "pid": pid, "azi": azi}
+            "doctor": doctor, "pid": pid, "azi": azi, "patient": patient, "cbc": cbc}
 
 
 H = "/api/hospital-admin/provider-links/"
@@ -249,3 +249,26 @@ def test_a_prescription_from_the_doctors_own_clinic_gives_the_hospital_no_share(
     assert from_clinic.rx_hospital_id is None and not ShareEntry.objects.filter(sale=from_clinic).exists()
     from_hospital = sell_on(at_hospital.json()["id"])
     assert from_hospital.rx_hospital_id == w["abc"].id and ShareEntry.objects.get(sale=from_hospital).hospital_share == D("2.00")
+
+
+@pytest.mark.django_db
+def test_tests_recommended_at_the_doctors_own_clinic_give_the_hospital_no_share(world, django_capture_on_commit_callbacks):
+    """Owner request 2026-12-22: the same hospital / own clinic choice for recommended lab tests."""
+    w = world
+    agree(w, w["lab_link"].id, "15", django_capture_on_commit_callbacks)
+    doc, pat = client_for(w["doctor"]), client_for(w["patient"])
+
+    def booked_bill(**extra):
+        rec = doc.post("/api/labs/recommendations/", {"patient_id": w["pid"], "tests": ["CBC"], **extra}, format="json")
+        assert rec.status_code == 201, rec.json()
+        r = pat.post("/api/labs/orders/", {"lab": w["lab"].id, "tests": [w["cbc"].id], "recommendation": rec.json()["id"]}, format="json")
+        assert r.status_code == 201, r.json()
+        with django_capture_on_commit_callbacks(execute=True):
+            return rec.json(), billing.create(w["lab"], r.json()["id"], w["lu"], {})
+
+    rec, bill = booked_bill(place="clinic")
+    assert rec["hospital_name"] is None and not ShareEntry.objects.filter(lab_bill=bill).exists()
+    rec, bill = booked_bill()  # the doctor's hospital by default
+    assert rec["hospital_name"] == "ABC Hospital" and ShareEntry.objects.get(lab_bill=bill).hospital_share == D("60.00")
+    assert doc.post("/api/labs/recommendations/", {"patient_id": w["pid"], "tests": ["CBC"], "place": "x"},
+                    format="json").status_code == 400

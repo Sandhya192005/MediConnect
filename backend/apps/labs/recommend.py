@@ -5,7 +5,8 @@ In real life the doctor writes "take these tests" and the patient goes to a lab 
 no longer places a lab order: they recommend tests, and the patient books them at any lab (Lab Tests).
 
   GET   /api/labs/recommendations/                 doctor: the ones they wrote; patient: their own
-  POST  /api/labs/recommendations/ {patient_id, tests: [names], notes}      doctor only
+  POST  /api/labs/recommendations/ {patient_id, tests: [names], notes, place?}      doctor only; place (2026-12-22)
+        "hospital" (default: the doctor's hospital, which gets the lab's profit share) or "clinic" (own clinic: none)
   POST  /api/labs/recommendations/<id>/close/ {note?}   doctor withdraws, or the patient had it done elsewhere
   GET   /api/labs/test-names/?q=                   test names labs on MediConnect offer (the doctor's suggestions)
 
@@ -49,15 +50,18 @@ def clean_tests(raw) -> list[str]:
     return names
 
 
-def recommend(*, doctor, patient, tests, notes="") -> LabRecommendation:
+def recommend(*, doctor, patient, tests, notes="", place="hospital") -> LabRecommendation:
     names = clean_tests(tests)
     notes = str(notes or "").strip()
     if len(notes) > 500:
         raise ValidationError({"notes": "Keep the note under 500 characters."})
+    if place not in ("hospital", "clinic"):
+        raise ValidationError({"place": "Choose your hospital or your own clinic."})
     from apps.records.services import staff_hospital
 
+    # Written at the doctor's own clinic (owner request 2026-12-22): no hospital, so no hospital share.
     rec = LabRecommendation.objects.create(doctor=doctor, patient=patient, tests=names, notes=notes,
-                                           hospital=staff_hospital(doctor))
+                                           hospital=staff_hospital(doctor) if place == "hospital" else None)
     _notify([patient], "lab_recommended", "Tests recommended",
             f"{doctor_name(doctor)} recommends: {', '.join(names)}. Book them at any lab on Lab Tests.", f"/patient/lab-tests#lab-rec-{rec.id}")
     return rec
@@ -122,7 +126,8 @@ class LabRecommendationViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         from .views import _patient_by_id
 
         rec = recommend(doctor=request.user, patient=_patient_by_id(request.data.get("patient_id")),
-                        tests=request.data.get("tests"), notes=request.data.get("notes", ""))
+                        tests=request.data.get("tests"), notes=request.data.get("notes", ""),
+                        place=str(request.data.get("place") or "hospital"))
         return Response(self.get_serializer(self.get_queryset().get(pk=rec.pk)).data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["post"])

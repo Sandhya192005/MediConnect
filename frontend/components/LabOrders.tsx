@@ -530,6 +530,7 @@ function RecommendationRow({ rec, onBook, onChange }: { rec: LabRecommendation; 
 export function DoctorRecommendTestsPage() {
   const { recs, error, load } = useRecommendations();
   const [patientId, setPatientId] = useState("");
+  const place = usePlace();
   const [rx, setRx] = useState<(MedicalRecord & { patient: { name: string; patient_id: string | null } })[] | null>(null);
   const loadRx = useCallback(() => {
     api<(MedicalRecord & { patient: { name: string; patient_id: string | null } })[]>("/api/records/prescriptions/").then(setRx).catch(() => setRx([]));
@@ -547,10 +548,11 @@ export function DoctorRecommendTestsPage() {
                    value={patientId} onChange={(e) => setPatientId(e.target.value)} />
           </label>
           <p className="mt-1 text-xs text-slate-400">The patient finds it on My Medical Records. Used by both forms below.</p>
+          <PlaceChoice place={place} />
         </Panel>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <PrescriptionForm patientId={patientId} onSent={loadRx} />
-          <RecommendForm patientId={patientId} onSent={load} />
+          <PrescriptionForm patientId={patientId} place={place} onSent={loadRx} />
+          <RecommendForm patientId={patientId} place={place} onSent={load} />
         </div>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <Panel title={`Prescriptions you added${rx ? ` (${rx.length})` : ""}`}>
@@ -581,6 +583,59 @@ export function DoctorRecommendTestsPage() {
   );
 }
 
+/**
+ * Where the doctor is seeing the patient (owner request 2026-12-22: a hospital in the morning, their own clinic in
+ * the evening). The doctor's hospital gets the pharmacy's and lab's profit share; their own clinic gives none.
+ * Only these two, never another hospital. Used by both the prescription and the recommended tests.
+ */
+type Place = ReturnType<typeof usePlace>;
+function usePlace() {
+  const [hospital, setHospital] = useState<string | null | undefined>(undefined); // undefined = loading
+  const [place, setPlace] = useState<"hospital" | "clinic">("hospital");
+  const [clinicName, setName] = useState("");
+  useEffect(() => {
+    api<{ hospital_name: string | null }>("/api/doctors/me/").then((d) => setHospital(d.hospital_name)).catch(() => setHospital(null));
+    setName(localStorage.getItem("mc-clinic-name") ?? "");
+  }, []);
+  const setClinicName = (v: string) => { setName(v); localStorage.setItem("mc-clinic-name", v.trim()); };
+  const where: "hospital" | "clinic" = hospital ? place : "clinic";
+  return { hospital, place, setPlace, where, clinicName, setClinicName };
+}
+
+function PlaceChoice({ place }: { place: Place }) {
+  return (
+    <fieldset className="mt-4 max-w-xl rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+      <legend className="px-1 text-sm font-medium text-slate-700">Where are you seeing this patient?</legend>
+      {place.hospital === undefined ? <p className="text-sm text-slate-500">Loading…</p> : (
+        <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-700">
+          {place.hospital && (
+            <label className="inline-flex items-center gap-2">
+              <input type="radio" name="rx-place" checked={place.place === "hospital"} onChange={() => place.setPlace("hospital")} /> {place.hospital}
+            </label>
+          )}
+          <label className="inline-flex items-center gap-2">
+            <input type="radio" name="rx-place" checked={place.where === "clinic"} onChange={() => place.setPlace("clinic")} /> My own clinic
+          </label>
+        </div>
+      )}
+      {place.where === "clinic" && (
+        <label className="mt-3 block text-sm font-medium text-slate-700">
+          Clinic name <span className="font-normal text-slate-400">(optional, printed on a written prescription)</span>
+          <input className="input mt-1" maxLength={120} placeholder="e.g. Asha Family Clinic" value={place.clinicName}
+                 onChange={(e) => place.setClinicName(e.target.value)} />
+        </label>
+      )}
+      {place.hospital !== undefined && (
+        <p className="mt-2 text-xs text-slate-500">
+          {place.where === "hospital" ? `The prescription and tests count towards ${place.hospital}'s profit share with pharmacies and labs.`
+            : place.hospital ? `From your own clinic: ${place.hospital} gets no profit share from this prescription or these tests.`
+            : "No hospital on your profile, so no hospital gets a profit share."}
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
 /** One medicine row of a written prescription (2026-12-22). */
 type RxItem = { medicine: string; dose: string; morning: boolean; afternoon: boolean; night: boolean; food: "" | "before" | "after"; days: string; instructions: string };
 const emptyItem = (): RxItem => ({ medicine: "", dose: "", morning: false, afternoon: false, night: false, food: "", days: "", instructions: "" });
@@ -589,18 +644,9 @@ const emptyItem = (): RxItem => ({ medicine: "", dose: "", morning: false, after
  * The doctor's prescription into the patient's records (type prescription): written here (owner request
  * 2026-12-22, the server makes the PDF) or uploaded as a PDF / photo.
  */
-function PrescriptionForm({ patientId, onSent }: { patientId: string; onSent: () => void }) {
+function PrescriptionForm({ patientId, place, onSent }: { patientId: string; place: Place; onSent: () => void }) {
+  const { where, clinicName } = place;
   const [mode, setMode] = useState<"write" | "upload">("write");
-  // Where it's written (owner request 2026-12-22): the doctor's hospital (it gets the pharmacy's profit share)
-  // or their own clinic (no share). Only these two, never another hospital.
-  const [hospital, setHospital] = useState<string | null | undefined>(undefined); // undefined = loading
-  const [place, setPlace] = useState<"hospital" | "clinic">("hospital");
-  const [clinicName, setClinicName] = useState("");
-  useEffect(() => {
-    api<{ hospital_name: string | null }>("/api/doctors/me/").then((d) => setHospital(d.hospital_name)).catch(() => setHospital(null));
-    setClinicName(localStorage.getItem("mc-clinic-name") ?? "");
-  }, []);
-  const where = hospital ? place : "clinic";
   const [file, setFile] = useState<File | null>(null);
   const [items, setItems] = useState<RxItem[]>([emptyItem()]);
   const [advice, setAdvice] = useState("");
@@ -644,7 +690,6 @@ function PrescriptionForm({ patientId, onSent }: { patientId: string; onSent: ()
         });
       }
       const r = await api<{ patient: { name: string } }>("/api/records/prescriptions/", { method: "POST", body });
-      if (where === "clinic") localStorage.setItem("mc-clinic-name", clinicName.trim());
       setDone(`Added to ${r.patient.name}'s medical records${mode === "write" ? " as a PDF" : ""}. Pharmacies see it when they enter the patient's ID.`);
       setFile(null);
       setItems([emptyItem()]);
@@ -671,36 +716,6 @@ function PrescriptionForm({ patientId, onSent }: { patientId: string; onSent: ()
             </button>
           ))}
         </div>
-
-        <fieldset className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
-          <legend className="px-1 text-sm font-medium text-slate-700">Where are you writing this prescription?</legend>
-          {hospital === undefined ? <p className="text-sm text-slate-500">Loading…</p> : (
-            <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-700">
-              {hospital && (
-                <label className="inline-flex items-center gap-2">
-                  <input type="radio" name="rx-place" checked={place === "hospital"} onChange={() => setPlace("hospital")} /> {hospital}
-                </label>
-              )}
-              <label className="inline-flex items-center gap-2">
-                <input type="radio" name="rx-place" checked={where === "clinic"} onChange={() => setPlace("clinic")} /> My own clinic
-              </label>
-            </div>
-          )}
-          {where === "clinic" && mode === "write" && (
-            <label className="mt-3 block text-sm font-medium text-slate-700">
-              Clinic name <span className="font-normal text-slate-400">(optional, printed on the PDF)</span>
-              <input className="input mt-1" maxLength={120} placeholder="e.g. Asha Family Clinic" value={clinicName}
-                     onChange={(e) => setClinicName(e.target.value)} />
-            </label>
-          )}
-          {hospital !== undefined && (
-            <p className="mt-2 text-xs text-slate-500">
-              {where === "hospital" ? `Medicines a pharmacy sells on this prescription count towards ${hospital}'s profit share.`
-                : hospital ? `From your own clinic: ${hospital} gets no profit share from it.`
-                : "No hospital on your profile, so no hospital gets a profit share from it."}
-            </p>
-          )}
-        </fieldset>
 
         {mode === "write" ? (
           <>
@@ -793,7 +808,7 @@ function PrescriptionForm({ patientId, onSent }: { patientId: string; onSent: ()
   );
 }
 
-function RecommendForm({ patientId, onSent }: { patientId: string; onSent: () => void }) {
+function RecommendForm({ patientId, place, onSent }: { patientId: string; place: Place; onSent: () => void }) {
   const [tests, setTests] = useState<string[]>([]);
   const [typed, setTyped] = useState("");
   const [names, setNames] = useState<string[]>([]);
@@ -820,7 +835,7 @@ function RecommendForm({ patientId, onSent }: { patientId: string; onSent: () =>
     setDone("");
     try {
       const r = await api<LabRecommendation>("/api/labs/recommendations/", {
-        method: "POST", body: JSON.stringify({ patient_id: patientId, tests: all, notes }),
+        method: "POST", body: JSON.stringify({ patient_id: patientId, tests: all, notes, place: place.where }),
       });
       setDone(`Added to ${r.patient.name}'s records. They book the tests at a lab they choose; you can follow it here.`);
       setTests([]);
