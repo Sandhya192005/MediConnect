@@ -601,7 +601,6 @@ function PrescriptionForm({ patientId, onSent }: { patientId: string; onSent: ()
   const [done, setDone] = useState("");
   const [inputKey, setInputKey] = useState(0);
   const written = items.some((i) => i.medicine.trim());
-  const ready = mode === "write" ? written : !!file;
 
   function change(n: number, patch: Partial<RxItem>) {
     setItems((list) => list.map((item, i) => (i === n ? { ...item, ...patch } : item)));
@@ -609,10 +608,14 @@ function PrescriptionForm({ patientId, onSent }: { patientId: string; onSent: ()
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
-    if (!ready) return;
-    setBusy(true);
-    setError("");
     setDone("");
+    // Say what's missing instead of a greyed-out button (owner report 2026-12-22: "I can't click it").
+    const missing = !patientId.trim() ? "Enter the patient's ID at the top of the page first."
+      : mode === "write" && !written ? "Write at least one medicine's name."
+      : mode === "upload" && !file ? "Choose the prescription file (PDF, JPG or PNG)." : "";
+    setError(missing);
+    if (missing) return;
+    setBusy(true);
     try {
       let body: FormData | string;
       if (mode === "upload" && file) {
@@ -739,7 +742,7 @@ function PrescriptionForm({ patientId, onSent }: { patientId: string; onSent: ()
         {mode === "write" && <p className="text-xs text-slate-500">MediConnect turns this into a PDF with your name, the patient&apos;s details and today&apos;s date.</p>}
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         {done && <p role="status" className="text-sm text-teal-700">{done}</p>}
-        <button className="btn-solid rounded-xl px-5 py-2.5" disabled={busy || !ready || !patientId.trim()}>
+        <button className="btn-solid rounded-xl px-5 py-2.5" disabled={busy}>
           {busy ? "Adding…" : "Add to the patient's records"}
         </button>
       </form>

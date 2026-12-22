@@ -37,6 +37,9 @@ test("a doctor adds a prescription and recommends tests; the patient books them 
   // Written (2026-12-22): two medicines typed in; MediConnect makes the PDF.
   const writtenTitle = `E2E written prescription ${stamp}`;
   const first = rxForm.getByRole("listitem", { name: "Medicine 1" });
+  // The button always works; it says what's missing (2026-12-22).
+  await rxForm.getByRole("button", { name: "Add to the patient's records" }).click();
+  await expect(rxForm.getByRole("alert")).toHaveText("Write at least one medicine's name.");
   await first.getByLabel("Medicine").fill("Paracetamol 650");
   await first.getByLabel("Dose").fill("1 tablet");
   await first.getByLabel("Days").fill("5");
