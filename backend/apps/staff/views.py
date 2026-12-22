@@ -22,6 +22,7 @@ from apps.doctors.models import DoctorProfile
 from apps.records.models import MedicalRecord
 from apps.records.services import RELATED_STATUSES
 
+from .employee_docs import EmployeeDocumentsMixin
 from .models import HospitalPatient, StaffMember
 from .serializers import StaffMemberSerializer
 
@@ -31,7 +32,7 @@ CHART_MONTHS = 6
 OTHER_STAFF_KINDS = [k for k in StaffMember.Kind.values if k not in (StaffMember.Kind.DOCTOR, StaffMember.Kind.NURSE)]
 
 
-class StaffViewSet(viewsets.ModelViewSet):
+class StaffViewSet(EmployeeDocumentsMixin, viewsets.ModelViewSet):
     """
     /api/hospital-admin/staff/ — the hospital's doctors and nurses.
     Doctors, nurses and other staff. Filters: ?kind=doctor (or several: ?kind=pharmacist,receptionist, or

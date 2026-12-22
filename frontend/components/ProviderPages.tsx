@@ -26,6 +26,7 @@ import { PharmacyDashboardBlocks } from "./Pharmacy";
 import PageHeader from "./PageHeader";
 import RoleGuard from "./RoleGuard";
 import ProfilePhotoCard from "./ProfilePhotoCard";
+import EmployeeDocuments from "./EmployeeDocuments";
 
 /**
  * Lab and pharmacy accounts (owner request 2026-11-30, Step 1): dashboard, connection with MediConnect,
@@ -581,6 +582,10 @@ export function ProviderStaffPage({ kind }: { kind: ProviderKind }) {
             }}
           />
         )}
+        {editing && editing !== "new" && (
+          // Aadhaar, PAN and degree certificate copies (owner request 2026-12-22)
+          <EmployeeDocuments key={editing.id} base={`/api/provider/staff/${editing.id}/documents/`} name={editing.full_name} />
+        )}
         <Panel title={`Employees${items ? ` (${items.length})` : ""}`}>
           <div className="mb-4 flex flex-col gap-2 sm:flex-row">
             <input className="input rounded-xl py-2" placeholder="Search by name" aria-label="Search employees" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -730,6 +735,7 @@ function EmployeeForm({ member, kinds, onClose, onSaved }: { member: ProviderSta
       <div className="flex flex-wrap gap-2 sm:col-span-2">
         <button className="btn-solid rounded-xl px-5 py-2.5" disabled={busy}>{busy ? "Saving…" : member ? "Save changes" : "Add employee"}</button>
         <button type="button" onClick={onClose} className="btn-ghost px-4 py-2.5">Cancel</button>
+        {!member && <p className="self-center text-xs text-slate-500">Add their Aadhaar, PAN and certificates with Edit, once they&apos;re saved.</p>}
         {member && (
           <button type="button" onClick={remove} disabled={busy}
                   className="btn ml-auto border border-red-200 bg-white px-4 py-2.5 text-red-700 hover:bg-red-50">

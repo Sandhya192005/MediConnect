@@ -197,6 +197,14 @@ Owner request: **one Connection Requests page** for hospitals, pharmacies, labs 
 - Fixed on the way: the doctor request list reused a shared queryset, so "All requests" kept showing its first answer until the server restarted (`REQ_QS.all()`; regression test `test_the_request_list_is_fresh_on_every_call`).
 - e2e: `platform.spec.ts` checks the Waiting, Accepted and All requests tabs.
 
+#### Employees' ID proofs and certificates (2026-12-22)
+
+Owner request: every role that adds employees keeps copies of their **Aadhaar card, PAN card, degree certificates** (or Other, with a name).
+- Hospital: on a doctor's, nurse's or staff member's page (Doctor / Nurse / Staff Management → Open) → **ID proofs and certificates**. Lab and pharmacy: Employees → **Edit** → the same box under the form.
+- Pick the document, optionally say which one (e.g. B.Sc Nursing), choose a PDF, JPG or PNG → **Add document**; **Open** shows it in the page, **Remove** deletes it.
+- Backend: `staff.EmployeeDocument` (table `employee_document`, migration `staff/0009`, belongs to one `StaffMember` or one `ProviderStaff`, DB check). `staff/employee_docs.py` adds `documents/`, `documents/<id>/` (DELETE) and `documents/<id>/file/` to both employee APIs (`/api/hospital-admin/staff/<id>/`, `/api/provider/staff/<id>/`). Files are checked like medical records (real PDF/JPG/PNG, size limit), kept in private storage and served only to that business's own account (another business gets 404). At most 20 per employee. Deleting a document, the employee or the business deletes the files.
+- Tests: `staff/test_employee_docs.py`; e2e `staff-pages.spec.ts` (a nurse's degree certificate: add, open, a fake PDF refused, remove) and `lab.spec.ts` (an employee's Aadhaar under Edit).
+
 #### One back button on every page (2026-12-22)
 
 Owner request: pages opened through a link showed the app's **← Back** button and their own back link. The own links are gone, so only **← Back** remains: bills and payment slips (`SlipPage`), Doctor Management / Patient Management / staff member pages, and the connected pharmacy / lab detail, customer and report pages (`LinkReport.tsx`). The public sign-in pages keep their "Home" link (they have no app frame).

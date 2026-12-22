@@ -33,6 +33,15 @@ test("a lab uploads a report into a patient's records", async ({ page, request }
   await form.getByLabel("Monthly salary (₹)").fill("22000");
   await form.getByRole("button", { name: "Add employee" }).click();
   await expect(page.getByRole("listitem", { name: "Priya S" }).getByTestId("staff-role")).toHaveText("Lab technician");
+  // Her Aadhaar copy, under Edit (owner request 2026-12-22).
+  await page.getByRole("button", { name: "Edit Priya S" }).click();
+  const docs = page.getByRole("region", { name: "ID proofs and certificates" });
+  await docs.getByLabel(/^File/).setInputFiles({ name: "aadhaar.png", mimeType: "image/png",
+    buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") });
+  await docs.getByRole("button", { name: "Add document" }).click();
+  await expect(docs.getByRole("listitem", { name: "Aadhaar card" })).toContainText("aadhaar.png");
+  await page.getByRole("form", { name: "Edit Priya S" }).getByRole("button", { name: "Cancel" }).click();
+  await expect(docs).toHaveCount(0);
 
   // A report for the E2E patient, by patient ID (an unconnected lab may upload: owner decision)
   const { patient_id } = e2e().patient;

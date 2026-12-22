@@ -47,6 +47,27 @@ test("a nurse's page: details, edit and delete", async ({ page }) => {
   await expect(page.getByRole("status")).toHaveText("Saved.");
   await expect(pay).toContainText("₹38,000 / month");
 
+  // ID proofs and certificates (owner request 2026-12-22): add, open, remove.
+  const docs = page.getByRole("region", { name: "ID proofs and certificates" });
+  await expect(docs).toContainText("No documents yet.");
+  await docs.getByRole("combobox", { name: /^Document/ }).selectOption("degree");
+  await docs.getByLabel(/Which one/).fill("B.Sc Nursing");
+  await docs.getByLabel(/^File/).setInputFiles({ name: "degree.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% degree\n") });
+  await docs.getByRole("button", { name: "Add document" }).click();
+  await expect(docs.getByRole("status")).toHaveText("Degree certificate · B.Sc Nursing added.");
+  await expect(docs.getByRole("listitem", { name: "Degree certificate · B.Sc Nursing" })).toContainText("degree.pdf");
+  await docs.getByRole("button", { name: "Open Degree certificate · B.Sc Nursing" }).click();
+  const viewer = page.getByRole("dialog", { name: "Degree certificate · B.Sc Nursing" });
+  await expect(viewer.locator("iframe[src^='blob:']")).toBeAttached();
+  await viewer.getByRole("button", { name: "Close" }).click();
+  // Not a real PDF: refused in plain words.
+  await docs.getByLabel(/^File/).setInputFiles({ name: "fake.pdf", mimeType: "application/pdf", buffer: Buffer.from("hello") });
+  await docs.getByRole("button", { name: "Add document" }).click();
+  await expect(docs.getByRole("alert")).toBeVisible();
+  page.once("dialog", (d) => d.accept());
+  await docs.getByRole("button", { name: "Remove Degree certificate · B.Sc Nursing" }).click();
+  await expect(docs).toContainText("No documents yet.");
+
   // Delete goes back to the list.
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Delete" }).click();

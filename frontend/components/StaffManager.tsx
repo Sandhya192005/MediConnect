@@ -278,6 +278,7 @@ export function StaffForm({ kind, member, onClose, onSaved }: { kind: StaffPage;
         <div className="flex gap-2 sm:col-span-2 lg:col-span-3">
           <button className="btn-solid rounded-xl px-5 py-2.5" disabled={busy}>{busy ? "Saving…" : member ? "Save changes" : `Add ${w.one}`}</button>
           <button type="button" onClick={onClose} className="btn-ghost px-4 py-2.5">Cancel</button>
+          {!member && <p className="self-center text-xs text-slate-500">Add their Aadhaar, PAN and certificates on their page (Open), once they&apos;re saved.</p>}
         </div>
       </form>
     </section>

@@ -23,6 +23,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsProvider
+from apps.staff.employee_docs import EmployeeDocumentsMixin
 
 from .models import STAFF_KINDS_FOR, Provider, ProviderConnectionRequest, ProviderStaff
 from .serializers import ProviderConnectionRequestSerializer, ProviderSerializer, ProviderStaffSerializer
@@ -207,11 +208,12 @@ class ProviderConnectionLeaveView(APIView):
         return Response(ProviderConnectionRequestSerializer(req).data)
 
 
-class ProviderStaffViewSet(viewsets.ModelViewSet):
+class ProviderStaffViewSet(EmployeeDocumentsMixin, viewsets.ModelViewSet):
     """The business's employees. Only its own: another lab's employee is a 404."""
 
     serializer_class = ProviderStaffSerializer
     permission_classes = [IsProvider]
+    owner_field = "provider_staff"  # documents/ (2026-12-22)
 
     def get_queryset(self):
         qs = self.request.provider.staff.all()

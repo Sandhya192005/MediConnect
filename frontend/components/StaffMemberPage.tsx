@@ -6,6 +6,7 @@ import { api, ApiError, errorMessage } from "@/lib/api";
 import { fmtDate, fmtRupees, type StaffMember } from "@/lib/types";
 import { EmptyState, IconTile, SkeletonRows } from "./DashboardShell";
 import DoctorAppointmentsPanel from "./DoctorAppointmentsPanel";
+import EmployeeDocuments from "./EmployeeDocuments";
 import Icon from "./Icons";
 import RoleGuard from "./RoleGuard";
 import { roleLine, StaffForm, WORDS, type StaffPage } from "./StaffManager";
@@ -112,6 +113,8 @@ export default function StaffMemberPage({ page }: { page: StaffPage }) {
               </Details>
             </div>
           )}
+
+          {!editing && <EmployeeDocuments base={`/api/hospital-admin/staff/${s.id}/documents/`} name={s.full_name} />}
 
           {s.doctor_profile && !editing && (
             <>

@@ -3,6 +3,8 @@ from django.db import models
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.records.storage import private_storage
+
 
 class HospitalPatient(models.Model):
     """
@@ -121,3 +123,51 @@ class StaffMember(models.Model):
     def is_active(self) -> bool:
         today = timezone.localdate()
         return self.join_date <= today and (self.left_on is None or self.left_on > today)
+
+
+def employee_document_upload_to(instance, filename):
+    import os
+    import uuid
+
+    ext = os.path.splitext(filename)[1].lower()
+    owner = f"s{instance.staff_member_id}" if instance.staff_member_id else f"p{instance.provider_staff_id}"
+    return f"employee-docs/{owner}/{uuid.uuid4().hex}{ext}"
+
+
+class EmployeeDocument(models.Model):
+    """
+    An employee's ID proof or certificate copy (owner request 2026-12-22): Aadhaar, PAN, degree certificates.
+    For a hospital's staff member or a lab's / pharmacy's employee. Private like medical records: only that
+    business's own account opens it, through the API (staff/employee_docs.py); never patients or other businesses.
+    """
+
+    class Type(models.TextChoices):
+        AADHAAR = "aadhaar", "Aadhaar card"
+        PAN = "pan", "PAN card"
+        DEGREE = "degree", "Degree certificate"
+        OTHER = "other", "Other"
+
+    staff_member = models.ForeignKey(StaffMember, on_delete=models.CASCADE, null=True, blank=True, related_name="documents")
+    provider_staff = models.ForeignKey("providers.ProviderStaff", on_delete=models.CASCADE, null=True, blank=True,
+                                       related_name="documents")
+    doc_type = models.CharField(max_length=10, choices=Type.choices)
+    label = models.CharField(max_length=100, blank=True, help_text="Which one, e.g. B.Pharm; needed for Other")
+    file = models.FileField(upload_to=employee_document_upload_to, storage=private_storage, max_length=255)
+    original_name = models.CharField(max_length=255)
+    content_type = models.CharField(max_length=50)
+    size = models.PositiveIntegerField()
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "employee_document"
+        ordering = ["doc_type", "uploaded_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(Q(staff_member__isnull=False, provider_staff__isnull=True)
+                           | Q(staff_member__isnull=True, provider_staff__isnull=False)),
+                name="employee_document_one_owner"),
+        ]
+
+    def __str__(self):
+        return f"{self.get_doc_type_display()} ({self.staff_member or self.provider_staff})"
