@@ -58,3 +58,34 @@ test("without a photo, initials are shown", async ({ page, request }) => {
   await expect(page.getByTestId("topbar-photo")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Account menu for/ })).toContainText("ET");
 });
+
+test("every role adds, changes and removes its photo on Settings", async ({ page, request }) => {
+  // Owner request 2026-12-22: the photo card is back, on Settings for every role.
+  const d = e2e();
+  await removePhoto(request, d.doctor.email);
+  await login(page, d.doctor.email);
+  await page.goto("/settings");
+  const card = page.getByRole("region", { name: "Your photo" });
+  await expect(card.getByTestId("avatar-photo")).toHaveCount(0);
+
+  // Not a picture: refused with a plain message.
+  await card.getByLabel("Upload photo").setInputFiles({ name: "notes.png", mimeType: "image/png", buffer: Buffer.from("just text") });
+  await expect(card.getByRole("alert")).toContainText("real photo");
+
+  await card.getByLabel("Upload photo").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: PNG });
+  await expect(card.getByRole("status")).toHaveText("Your photo was saved.");
+  await expect(card.getByTestId("avatar-photo")).toBeVisible();
+  await expect(page.getByTestId("topbar-photo")).toBeVisible(); // the top bar shows it at once
+  await expect(card.getByLabel("Change photo")).toBeAttached();
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await card.getByRole("button", { name: "Remove" }).click();
+  await expect(card.getByRole("status")).toHaveText("Your photo was removed.");
+  await expect(page.getByTestId("topbar-photo")).toHaveCount(0);
+
+  // A hospital account gets the same card for its logo.
+  await page.getByRole("button", { name: "Log out" }).click();
+  await login(page, d.admin.email);
+  await page.goto("/settings");
+  await expect(page.getByRole("region", { name: "Your logo" }).getByLabel("Upload logo")).toBeAttached();
+});
