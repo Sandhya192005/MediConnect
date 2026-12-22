@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { e2e, login } from "./helpers";
 
 /** A floating calculator next to the chatbot for doctors, hospitals, labs and pharmacies (owner request 2026-12-22). */
-test("doctors and hospitals have a calculator; patients don't", async ({ page }) => {
+test("a doctor uses the calculator", async ({ page }) => {
   test.setTimeout(90_000);
   const d = e2e();
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -34,15 +34,14 @@ test("doctors and hospitals have a calculator; patients don't", async ({ page })
   await expect(page.getByRole("region", { name: "MediConnect assistant" })).toBeVisible();
   await page.getByRole("button", { name: "Open calculator" }).click();
   await expect(page.getByRole("region", { name: "MediConnect assistant" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Log out" }).click();
-  await expect(page).toHaveURL(/\/login$/);
-
-  await login(page, d.admin.email); // the hospital account
-  await expect(page.getByRole("button", { name: "Open calculator" })).toBeVisible();
-  await page.getByRole("button", { name: "Log out" }).click();
-  await expect(page).toHaveURL(/\/login$/);
-
-  await login(page, d.patient.email);
-  await expect(page.getByRole("button", { name: "Open assistant" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Open calculator" })).toHaveCount(0);
 });
+
+// Every role except patients has it (platform admin added 2026-12-22). One fresh browser per account.
+for (const who of ["admin", "platform", "patient"] as const) {
+  test(`calculator button for the ${who === "admin" ? "hospital" : who === "platform" ? "platform admin" : "patient"}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await login(page, e2e()[who].email);
+    await expect(page.getByRole("button", { name: "Open assistant" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open calculator" })).toHaveCount(who === "patient" ? 0 : 1);
+  });
+}

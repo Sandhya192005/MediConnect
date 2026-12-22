@@ -5,11 +5,11 @@ import { useAuth } from "@/lib/auth";
 import { evaluate, formatNumber } from "@/lib/calc";
 
 /**
- * A floating calculator for doctors, hospitals, labs and pharmacies (owner request 2026-12-22), next to the chatbot
+ * A floating calculator for doctors, hospitals, labs, pharmacies and the platform admin (owner requests 2026-12-22), next to the chatbot
  * button: bills, fees, salaries, GST and discounts. Buttons or the keyboard; "%" after + or - is a percentage of
  * the left side (1000 + 18% = 1,180). The arithmetic is lib/calc.ts (never eval). Nothing is sent to the server.
  */
-const ROLES = new Set(["doctor", "hospital", "lab", "pharmacy"]);
+const ROLES = new Set(["doctor", "hospital", "lab", "pharmacy", "admin"]); // every role except patients
 
 const KEYS: { k: string; label?: string; aria: string; kind?: "op" | "fn" | "eq" }[] = [
   { k: "C", aria: "Clear", kind: "fn" }, { k: "(", aria: "Open bracket", kind: "fn" }, { k: ")", aria: "Close bracket", kind: "fn" }, { k: "÷", aria: "Divide", kind: "op" },
