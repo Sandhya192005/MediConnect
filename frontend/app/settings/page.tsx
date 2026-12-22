@@ -58,7 +58,7 @@ function AccountSettings() {
           How you sign in to MediConnect.{link && ` Your details are on ${link.profile}.`}
         </p>
       </div>
-      <ProfilePhotoCard />{/* every role (owner request 2026-12-22) */}
+      {!link && <ProfilePhotoCard />}{/* the platform admin has no profile page; everyone else changes it on Edit profile (2026-12-22) */}
 
       <section aria-label="Account" className="dash-card flex flex-wrap items-center gap-4 p-5">
         <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#00295c] text-white">

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { IconTile } from "@/components/DashboardShell";
 import Icon from "@/components/Icons";
 import RoleGuard from "@/components/RoleGuard";
+import ProfilePhotoCard from "@/components/ProfilePhotoCard";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { Department, Doctor, Hospital } from "@/lib/types";
@@ -40,6 +41,9 @@ export default function DoctorProfilePage() {
       {!doctor ? (
         !error && <div className="dash-card h-64 animate-pulse bg-slate-100/60" />
       ) : editing ? (
+        <>
+        {/* The photo / logo is changed while editing the profile (owner request 2026-12-22). */}
+        <div className="mb-4 max-w-4xl"><ProfilePhotoCard /></div>
         <EditProfile
           doctor={doctor}
           onCancel={() => setEditing(false)}
@@ -50,6 +54,7 @@ export default function DoctorProfilePage() {
             setTimeout(() => setFlash(""), 4000);
           }}
         />
+        </>
       ) : (
         <ProfileView doctor={doctor} flash={flash} onEdit={() => { setFlash(""); setEditing(true); }} />
       )}

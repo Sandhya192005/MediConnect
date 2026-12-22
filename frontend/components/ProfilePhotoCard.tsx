@@ -18,8 +18,8 @@ const WHO_SEES: Record<string, string> = {
 };
 
 /**
- * Upload, change or remove your profile photo (or your business's logo), on Settings for every role (owner
- * request 2026-12-22; it had been on each profile page until 2026-12-07). The server checks it, crops the middle square, makes it 400×400
+ * Upload, change or remove your profile photo (or your business's logo), at the top of each role's Edit profile
+ * (owner request 2026-12-22); the platform admin, who has no profile page, has it on Settings. The server checks it, crops the middle square, makes it 400×400
  * and removes hidden data such as the place where a phone photo was taken.
  */
 export default function ProfilePhotoCard() {

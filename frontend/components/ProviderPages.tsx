@@ -25,6 +25,7 @@ import { LabDashboardBlocks } from "./LabBills";
 import { PharmacyDashboardBlocks } from "./Pharmacy";
 import PageHeader from "./PageHeader";
 import RoleGuard from "./RoleGuard";
+import ProfilePhotoCard from "./ProfilePhotoCard";
 
 /**
  * Lab and pharmacy accounts (owner request 2026-11-30, Step 1): dashboard, connection with MediConnect,
@@ -271,8 +272,12 @@ export function ProviderProfilePage({ kind }: { kind: ProviderKind }) {
       {!p ? (
         error ? <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p> : <SkeletonRows rows={6} />
       ) : editing ? (
-        <ProfileEditor kind={kind} initial={p} onCancel={() => setEditing(false)}
-                       onSaved={(x) => { setP(x); setEditing(false); setFlash(x.is_approved ? "Saved. Patients see the new details now." : "Saved."); }} />
+        <>
+          {/* The photo / logo is changed while editing the profile (owner request 2026-12-22). */}
+          <div className="mb-4"><ProfilePhotoCard /></div>
+          <ProfileEditor kind={kind} initial={p} onCancel={() => setEditing(false)}
+                         onSaved={(x) => { setP(x); setEditing(false); setFlash(x.is_approved ? "Saved. Patients see the new details now." : "Saved."); }} />
+        </>
       ) : (
         <ProfileView kind={kind} p={p} flash={flash} onEdit={() => { setFlash(""); setEditing(true); }} />
       )}

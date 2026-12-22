@@ -7,6 +7,7 @@ import { bloodGroupLabel, bmiBand, CONDITIONS, fmtDate, type PatientDetails } fr
 import HealthDetailsForm from "./HealthDetailsForm";
 import Icon from "./Icons";
 import RoleGuard from "./RoleGuard";
+import ProfilePhotoCard from "./ProfilePhotoCard";
 
 const label = "block text-sm font-medium text-slate-700";
 
@@ -50,7 +51,10 @@ export default function PatientProfilePage() {
         {mode === "view" ? (
           <ProfileView details={details} flash={flash} onEdit={() => { setFlash(""); setMode("edit"); }} />
         ) : (
-          <EditPatientProfile
+          <>
+            {/* The photo is changed while editing the profile (owner request 2026-12-22). */}
+            <div className="mb-4"><ProfilePhotoCard /></div>
+            <EditPatientProfile
             details={details}
             onCancel={() => backToView()}
             onDone={async (d) => {
@@ -59,6 +63,7 @@ export default function PatientProfilePage() {
               backToView("Profile saved.");
             }}
           />
+          </>
         )}
       </div>
     </RoleGuard>

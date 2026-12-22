@@ -11,6 +11,7 @@ import { useAuth } from "@/lib/auth";
 import { matchDepartments } from "@/lib/departmentMatch";
 import { directionsUrl } from "@/lib/directions";
 import type { Department, HospitalProfile } from "@/lib/types";
+import ProfilePhotoCard from "@/components/ProfilePhotoCard";
 
 const HospitalMap = dynamic(() => import("@/components/HospitalMap"), {
   ssr: false,
@@ -62,8 +63,12 @@ function HospitalProfileScreen() {
   if (!h) return <>{error ? <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p> : <SkeletonRows rows={6} />}</>;
   if (editing) {
     return (
-      <ProfileEditor initial={h} onCancel={() => { setEditing(false); load(); /* a department may have been deleted */ }}
-                     onSaved={(x) => { setH(x); setEditing(false); setFlash(x.connected ? "Saved. Patients see the new details now." : "Saved."); }} />
+      <>
+        {/* The photo / logo is changed while editing the profile (owner request 2026-12-22). */}
+        <div className="mb-4"><ProfilePhotoCard /></div>
+        <ProfileEditor initial={h} onCancel={() => { setEditing(false); load(); /* a department may have been deleted */ }}
+                       onSaved={(x) => { setH(x); setEditing(false); setFlash(x.connected ? "Saved. Patients see the new details now." : "Saved."); }} />
+      </>
     );
   }
   return <ProfileView h={h} flash={flash} onEdit={() => { setFlash(""); setEditing(true); }} />;

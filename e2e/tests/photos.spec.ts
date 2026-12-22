@@ -59,12 +59,15 @@ test("without a photo, initials are shown", async ({ page, request }) => {
   await expect(page.getByRole("button", { name: /Account menu for/ })).toContainText("ET");
 });
 
-test("every role adds, changes and removes its photo on Settings", async ({ page, request }) => {
-  // Owner request 2026-12-22: the photo card is back, on Settings for every role.
+test("every role adds, changes and removes its photo on Edit profile", async ({ page, request }) => {
+  // Owner request 2026-12-22: the photo card is back, at the top of Edit profile (platform admin: Settings).
   const d = e2e();
   await removePhoto(request, d.doctor.email);
   await login(page, d.doctor.email);
   await page.goto("/settings");
+  await expect(page.getByRole("region", { name: "Your photo" })).toHaveCount(0); // not on Settings
+  await page.goto("/doctor/profile");
+  await page.getByRole("button", { name: "Edit profile" }).click();
   const card = page.getByRole("region", { name: "Your photo" });
   await expect(card.getByTestId("avatar-photo")).toHaveCount(0);
 
@@ -86,6 +89,7 @@ test("every role adds, changes and removes its photo on Settings", async ({ page
   // A hospital account gets the same card for its logo.
   await page.getByRole("button", { name: "Log out" }).click();
   await login(page, d.admin.email);
-  await page.goto("/settings");
+  await page.goto("/admin/hospital");
+  await page.getByRole("button", { name: "Edit profile" }).click();
   await expect(page.getByRole("region", { name: "Your logo" }).getByLabel("Upload logo")).toBeAttached();
 });
