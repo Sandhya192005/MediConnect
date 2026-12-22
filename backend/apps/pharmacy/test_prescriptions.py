@@ -313,3 +313,35 @@ def test_the_address_on_the_patients_profile_fills_in_at_the_counter(world):
     w["c"].post("/api/pharmacy/sales/", {"items": [{"medicine": w["azi"].id, "quantity": 1}], "method": "cash",
                                          "patient_id": w["pid"], "rx_note": "Seen", "customer_address": "7, Lake Road"}, format="json")
     assert w["c"].get(url).json()["patient"]["address"] == "7, Lake Road"
+
+
+@pytest.mark.django_db
+def test_a_written_prescription_becomes_a_pdf_the_patient_and_pharmacy_see(world, django_capture_on_commit_callbacks):
+    """Owner request 2026-12-22: the doctor types the medicines; the server makes the PDF, saved like an upload."""
+    w = world
+    doctor = User.objects.create_user("ravi@x.com", "pw", role="doctor", first_name="Ravi", last_name="M")
+    doc = client_for(doctor)
+    items = [{"medicine": "Paracetamol 650", "dose": "1 tablet", "morning": True, "afternoon": False, "night": True,
+              "food": "after", "days": 5, "instructions": "Only if fever"},
+             {"medicine": "", "dose": ""}]  # an empty row is skipped
+    with django_capture_on_commit_callbacks(execute=True):
+        r = doc.post("/api/records/prescriptions/", {"patient_id": w["pid"], "items": items, "advice": "Drink water",
+                                                      "notes": "Review after 5 days"}, format="json")
+    assert r.status_code == 201, r.json()
+    rx = r.json()
+    assert rx["record_type"] == "prescription" and rx["title"] == "Prescription from Dr. Ravi M"
+    data = b"".join(client_for(w["patient"]).get(f"/api/records/{rx['id']}/file/").streaming_content)
+    assert data.startswith(b"%PDF") and len(data) > 1500  # a real page, not an empty file
+    titles = [x["title"] for x in w["c"].get(f"/api/pharmacy/patients/{w['pid']}/prescriptions/").json()["prescriptions"]]
+    assert "Prescription from Dr. Ravi M" in titles
+
+    # A form post (items as JSON text) works too; bad rows are refused with a clear message.
+    assert doc.post("/api/records/prescriptions/", {"patient_id": w["pid"], "items": '[{"medicine": "Cetirizine"}]'},
+                    format="multipart").status_code == 201
+    bad = lambda rows: doc.post("/api/records/prescriptions/", {"patient_id": w["pid"], "items": rows}, format="json")  # noqa: E731
+    assert "at least one medicine" in bad([{"medicine": " "}]).json()["items"]
+    assert "write the medicine's name" in bad([{"medicine": "", "dose": "5 ml"}]).json()["items"]
+    assert "between 1 and 365" in bad([{"medicine": "X", "days": 0}]).json()["items"]
+    assert "before or after" in bad([{"medicine": "X", "food": "with"}]).json()["items"]
+    assert "At most 20" in bad([{"medicine": f"M{i}"} for i in range(21)]).json()["items"]
+    assert bad("not json").status_code == 400

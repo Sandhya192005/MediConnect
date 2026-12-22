@@ -21,6 +21,8 @@ elasticsearch==8.15.1
 openai==1.58.1
 playwright==1.49.1
 Pillow==11.0.0  # profile photos (2026-12-07): check, square-crop, resize, strip location data
+reportlab==4.4.10  # written prescriptions turned into a PDF (2026-12-22)
+charset-normalizer==3.5.3  # needed by reportlab
 pytest==8.3.4
 pytest-django==4.9.0
 pytest-asyncio==0.24.0

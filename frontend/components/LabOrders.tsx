@@ -581,31 +581,58 @@ export function DoctorRecommendTestsPage() {
   );
 }
 
-/** The doctor's prescription file into the patient's records (type prescription). */
+/** One medicine row of a written prescription (2026-12-22). */
+type RxItem = { medicine: string; dose: string; morning: boolean; afternoon: boolean; night: boolean; food: "" | "before" | "after"; days: string; instructions: string };
+const emptyItem = (): RxItem => ({ medicine: "", dose: "", morning: false, afternoon: false, night: false, food: "", days: "", instructions: "" });
+
+/**
+ * The doctor's prescription into the patient's records (type prescription): written here (owner request
+ * 2026-12-22, the server makes the PDF) or uploaded as a PDF / photo.
+ */
 function PrescriptionForm({ patientId, onSent }: { patientId: string; onSent: () => void }) {
+  const [mode, setMode] = useState<"write" | "upload">("write");
   const [file, setFile] = useState<File | null>(null);
+  const [items, setItems] = useState<RxItem[]>([emptyItem()]);
+  const [advice, setAdvice] = useState("");
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
   const [inputKey, setInputKey] = useState(0);
+  const written = items.some((i) => i.medicine.trim());
+  const ready = mode === "write" ? written : !!file;
+
+  function change(n: number, patch: Partial<RxItem>) {
+    setItems((list) => list.map((item, i) => (i === n ? { ...item, ...patch } : item)));
+  }
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
-    if (!file) return;
+    if (!ready) return;
     setBusy(true);
     setError("");
     setDone("");
     try {
-      const body = new FormData();
-      body.append("patient_id", patientId);
-      body.append("file", file);
-      if (title.trim()) body.append("title", title.trim());
-      if (notes.trim()) body.append("notes", notes.trim());
+      let body: FormData | string;
+      if (mode === "upload" && file) {
+        const form = new FormData();
+        form.append("patient_id", patientId);
+        form.append("file", file);
+        if (title.trim()) form.append("title", title.trim());
+        if (notes.trim()) form.append("notes", notes.trim());
+        body = form;
+      } else {
+        body = JSON.stringify({
+          patient_id: patientId, advice: advice.trim(), title: title.trim(), notes: notes.trim(),
+          items: items.filter((i) => i.medicine.trim()).map((i) => ({ ...i, days: i.days.trim() ? Number(i.days) : null })),
+        });
+      }
       const r = await api<{ patient: { name: string } }>("/api/records/prescriptions/", { method: "POST", body });
-      setDone(`Added to ${r.patient.name}'s medical records. Pharmacies see it when they enter the patient's ID.`);
+      setDone(`Added to ${r.patient.name}'s medical records${mode === "write" ? " as a PDF" : ""}. Pharmacies see it when they enter the patient's ID.`);
       setFile(null);
+      setItems([emptyItem()]);
+      setAdvice("");
       setTitle("");
       setNotes("");
       setInputKey((k) => k + 1);
@@ -620,11 +647,87 @@ function PrescriptionForm({ patientId, onSent }: { patientId: string; onSent: ()
   return (
     <Panel title="Add a prescription">
       <form onSubmit={send} className="space-y-4" aria-label="Add a prescription">
-        <label className="block text-sm font-medium text-slate-700">
-          Prescription file <span className="font-normal text-slate-400">(PDF, JPG or PNG)</span>
-          <input key={inputKey} type="file" accept="application/pdf,image/jpeg,image/png" className="input mt-1"
-                 onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-        </label>
+        <div role="group" aria-label="How" className="inline-flex rounded-xl bg-slate-100 p-1">
+          {([["write", "Write it"], ["upload", "Upload a file"]] as const).map(([v, label]) => (
+            <button key={v} type="button" onClick={() => setMode(v)} aria-pressed={mode === v}
+                    className={`rounded-lg px-3 py-1.5 text-sm ${mode === v ? "bg-white font-[650] text-[#00295c] shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {mode === "write" ? (
+          <>
+            <ul className="space-y-3">
+              {items.map((item, n) => (
+                <li key={n} aria-label={`Medicine ${n + 1}`} className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+                  <div className="grid gap-3 sm:grid-cols-[1fr_8rem_5rem]">
+                    <label className="block text-sm font-medium text-slate-700">
+                      Medicine
+                      <input className="input mt-1" maxLength={120} placeholder="e.g. Paracetamol 650" value={item.medicine}
+                             onChange={(e) => change(n, { medicine: e.target.value })} />
+                    </label>
+                    <label className="block text-sm font-medium text-slate-700">
+                      Dose
+                      <input className="input mt-1" maxLength={60} placeholder="1 tablet" value={item.dose}
+                             onChange={(e) => change(n, { dose: e.target.value })} />
+                    </label>
+                    <label className="block text-sm font-medium text-slate-700">
+                      Days
+                      <input className="input mt-1" type="number" min={1} max={365} value={item.days}
+                             onChange={(e) => change(n, { days: e.target.value })} />
+                    </label>
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-700">
+                    {(["morning", "afternoon", "night"] as const).map((t) => (
+                      <label key={t} className="inline-flex items-center gap-1.5 capitalize">
+                        <input type="checkbox" checked={item[t]} onChange={(e) => change(n, { [t]: e.target.checked })} /> {t}
+                      </label>
+                    ))}
+                    <label className="inline-flex items-center gap-2">
+                      Food
+                      <select className="input w-auto py-1.5" value={item.food} onChange={(e) => change(n, { food: e.target.value as RxItem["food"] })}>
+                        <option value="">-</option>
+                        <option value="before">Before food</option>
+                        <option value="after">After food</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div className="mt-3 flex items-end gap-2">
+                    <label className="block flex-1 text-sm font-medium text-slate-700">
+                      Instructions <span className="font-normal text-slate-400">(optional)</span>
+                      <input className="input mt-1" maxLength={200} placeholder="e.g. Only if fever" value={item.instructions}
+                             onChange={(e) => change(n, { instructions: e.target.value })} />
+                    </label>
+                    {items.length > 1 && (
+                      <button type="button" className="btn-ghost px-3 py-2 text-sm text-red-600"
+                              onClick={() => setItems((list) => list.filter((_, i) => i !== n))}>
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {items.length < 20 && (
+              <button type="button" className="btn-outline px-4 py-2 text-sm" onClick={() => setItems((list) => [...list, emptyItem()])}>
+                + Add medicine
+              </button>
+            )}
+            <label className="block text-sm font-medium text-slate-700">
+              Advice <span className="font-normal text-slate-400">(optional)</span>
+              <textarea className="input mt-1" rows={2} maxLength={1000} placeholder="e.g. Drink plenty of water, rest for 2 days"
+                        value={advice} onChange={(e) => setAdvice(e.target.value)} />
+            </label>
+          </>
+        ) : (
+          <label className="block text-sm font-medium text-slate-700">
+            Prescription file <span className="font-normal text-slate-400">(PDF, JPG or PNG)</span>
+            <input key={inputKey} type="file" accept="application/pdf,image/jpeg,image/png" className="input mt-1"
+                   onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          </label>
+        )}
+
         <label className="block text-sm font-medium text-slate-700">
           Title <span className="font-normal text-slate-400">(optional)</span>
           <input className="input mt-1" maxLength={150} placeholder="Prescription from you, by default" value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -633,9 +736,10 @@ function PrescriptionForm({ patientId, onSent }: { patientId: string; onSent: ()
           Note <span className="font-normal text-slate-400">(optional)</span>
           <input className="input mt-1" maxLength={1000} placeholder="e.g. Review after 5 days" value={notes} onChange={(e) => setNotes(e.target.value)} />
         </label>
+        {mode === "write" && <p className="text-xs text-slate-500">MediConnect turns this into a PDF with your name, the patient&apos;s details and today&apos;s date.</p>}
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         {done && <p role="status" className="text-sm text-teal-700">{done}</p>}
-        <button className="btn-solid rounded-xl px-5 py-2.5" disabled={busy || !file || !patientId.trim()}>
+        <button className="btn-solid rounded-xl px-5 py-2.5" disabled={busy || !ready || !patientId.trim()}>
           {busy ? "Adding…" : "Add to the patient's records"}
         </button>
       </form>

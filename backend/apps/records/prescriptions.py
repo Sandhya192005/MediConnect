@@ -11,12 +11,15 @@ files, owner rule). So without anything new:
   GET   /api/records/my-prescriptions/    the patient's Prescriptions page (2026-12-07): the prescriptions doctors
                                           added that the patient keeps, exactly what a pharmacy sees by patient ID
   POST  /api/records/prescriptions/       multipart: patient_id, file, title?, notes?, record_date?
+                                          or written (2026-12-22, JSON or form): patient_id, items (medicine rows),
+                                          advice?, title?, notes?: the server makes the PDF (written_prescription.py)
 """
 
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
-from rest_framework.parsers import FormParser, MultiPartParser
+from django.core.files.uploadedfile import SimpleUploadedFile
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -51,7 +54,7 @@ def row(r: MedicalRecord, request) -> dict:
 
 class DoctorPrescriptionsView(APIView):
     permission_classes = [IsDoctor]
-    parser_classes = [MultiPartParser, FormParser]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get(self, request):
         qs = (MedicalRecord.objects.filter(uploaded_by=request.user, record_type=MedicalRecord.Type.PRESCRIPTION,
@@ -61,13 +64,24 @@ class DoctorPrescriptionsView(APIView):
 
     def post(self, request):
         patient = patient_by_id(request.data.get("patient_id"))
-        if not request.data.get("file"):
-            raise ValidationError({"file": "Add the prescription (PDF, JPG or PNG)."})
+        file = request.data.get("file")
+        if not file:
+            if request.data.get("items") in (None, "", []):
+                raise ValidationError({"file": "Write the prescription, or add it as a PDF, JPG or PNG."})
+            # Written by the doctor (2026-12-22): the server makes the PDF; from here on it's like an uploaded file.
+            from .written_prescription import build_pdf, parse_items
+
+            items = parse_items(request.data.get("items"))
+            advice = str(request.data.get("advice") or "").strip()[:1000]
+            pdf = build_pdf(doctor=request.user, patient=patient, items=items, advice=advice,
+                            note=str(request.data.get("notes") or "")[:1000].strip())
+            pid = getattr(getattr(patient, "patient_profile", None), "patient_id", "patient")
+            file = SimpleUploadedFile(f"prescription-{pid}-{timezone.localdate().isoformat()}.pdf", pdf, content_type="application/pdf")
         title = str(request.data.get("title") or "").strip() or f"Prescription from {doctor_label(request.user)}"
         s = MedicalRecordSerializer(
             data={"title": title[:150], "record_type": MedicalRecord.Type.PRESCRIPTION,
                   "record_date": request.data.get("record_date") or timezone.localdate().isoformat(),
-                  "notes": str(request.data.get("notes", ""))[:1000], "file": request.data["file"]},
+                  "notes": str(request.data.get("notes", ""))[:1000], "file": file},
             context={"request": request, "patient": patient})
         s.is_valid(raise_exception=True)
         record = s.save()

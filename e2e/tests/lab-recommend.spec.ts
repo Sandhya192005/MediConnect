@@ -34,6 +34,26 @@ test("a doctor adds a prescription and recommends tests; the patient books them 
   // The prescription: into the patient's records.
   const rxTitle = `E2E prescription ${stamp}`;
   const rxForm = page.getByRole("form", { name: "Add a prescription" });
+  // Written (2026-12-22): two medicines typed in; MediConnect makes the PDF.
+  const writtenTitle = `E2E written prescription ${stamp}`;
+  const first = rxForm.getByRole("listitem", { name: "Medicine 1" });
+  await first.getByLabel("Medicine").fill("Paracetamol 650");
+  await first.getByLabel("Dose").fill("1 tablet");
+  await first.getByLabel("Days").fill("5");
+  await first.getByLabel("morning").check();
+  await first.getByLabel("night").check();
+  await first.getByLabel("Food").selectOption("after");
+  await rxForm.getByRole("button", { name: "+ Add medicine" }).click();
+  await rxForm.getByRole("listitem", { name: "Medicine 2" }).getByLabel("Medicine").fill("Cetirizine 10");
+  await rxForm.getByLabel(/Advice/).fill("Drink plenty of water");
+  await rxForm.getByLabel(/Title/).fill(writtenTitle);
+  await rxForm.getByRole("button", { name: "Add to the patient's records" }).click();
+  await expect(rxForm.getByRole("status")).toContainText("as a PDF");
+  await expect(rxForm.getByRole("listitem", { name: "Medicine 2" })).toHaveCount(0); // the form is cleared
+  await expect(page.getByRole("listitem", { name: /^Prescription for / }).getByText(writtenTitle)).toBeVisible();
+
+  // Uploaded as a file, the earlier way.
+  await rxForm.getByRole("button", { name: "Upload a file" }).click();
   await rxForm.getByLabel(/Prescription file/).setInputFiles({ name: "rx.pdf", mimeType: "application/pdf", buffer: PDF });
   await rxForm.getByLabel(/Title/).fill(rxTitle);
   await rxForm.getByRole("button", { name: "Add to the patient's records" }).click();

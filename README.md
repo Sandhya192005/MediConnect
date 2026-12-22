@@ -197,6 +197,14 @@ Owner request: **one Connection Requests page** for hospitals, pharmacies, labs 
 - Fixed on the way: the doctor request list reused a shared queryset, so "All requests" kept showing its first answer until the server restarted (`REQ_QS.all()`; regression test `test_the_request_list_is_fresh_on_every_call`).
 - e2e: `platform.spec.ts` checks the Waiting, Accepted and All requests tabs.
 
+#### Doctors write a prescription; MediConnect makes the PDF (2026-12-22)
+
+Owner request: doctors can't always upload a PDF or photo of a prescription, so **Add a prescription** (Patient Prescription & Tests) now has **Write it** (the default) and **Upload a file**.
+- Write it: one row per medicine (name, dose, morning / afternoon / night, before or after food, days, instructions; up to 20), plus advice, title and note.
+- The server makes an A4 PDF (`records/written_prescription.py`, **reportlab 4.4.10** + charset-normalizer 3.5.3): the doctor's name, qualification and hospital, the patient's name, ID, age and gender, the date, a medicine table (1-0-1 style), advice and note. It is saved exactly like an uploaded prescription, so the patient (My Prescriptions, My Medical Records) and pharmacies (by patient ID) see it with nothing new.
+- `POST /api/records/prescriptions/` takes `items` (JSON or a JSON string in a form) when there's no `file`; rows are checked (a name, days 1-365, food before/after).
+- Tests: `test_a_written_prescription_becomes_a_pdf_the_patient_and_pharmacy_see`; e2e `lab-recommend.spec.ts` writes one and uploads one.
+
 #### No top-bar search; the brand line for every role (2026-12-18)
 
 Owner request: the top-bar quick search is gone for every role (patients and the platform admin had it). Every page's top bar now shows "**MediConnect** is your Better Partner", as doctors, hospitals, labs and pharmacies already had, followed by the role: "(Patient)", "(Doctor)", "(Hospital)", "(Lab)", "(Pharmacy)" or "(Admin)". Patients search hospitals and doctors on Book an Appointment. e2e: `no-show.spec.ts` checks the patient dashboard.
