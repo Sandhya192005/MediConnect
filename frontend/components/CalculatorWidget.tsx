@@ -1,15 +1,19 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { evaluate, formatNumber } from "@/lib/calc";
 
 /**
- * A floating calculator for doctors, hospitals, labs, pharmacies and the platform admin (owner requests 2026-12-22), next to the chatbot
+ * A floating calculator for doctors, hospitals, labs, pharmacies and the platform admin, and for patients on their bill
+ * pages only (owner requests 2026-12-22), next to the chatbot
  * button: bills, fees, salaries, GST and discounts. Buttons or the keyboard; "%" after + or - is a percentage of
  * the left side (1000 + 18% = 1,180). The arithmetic is lib/calc.ts (never eval). Nothing is sent to the server.
  */
-const ROLES = new Set(["doctor", "hospital", "lab", "pharmacy", "admin"]); // every role except patients
+const ROLES = new Set(["doctor", "hospital", "lab", "pharmacy", "admin"]); // everywhere for these roles
+// Patients get it only on their bills: My Payments and each hospital, lab or pharmacy bill (owner request 2026-12-22).
+const PATIENT_BILL_PAGES = /^\/patient\/payments(\/|$)/;
 
 const KEYS: { k: string; label?: string; aria: string; kind?: "op" | "fn" | "eq" }[] = [
   { k: "C", aria: "Clear", kind: "fn" }, { k: "(", aria: "Open bracket", kind: "fn" }, { k: ")", aria: "Close bracket", kind: "fn" }, { k: "÷", aria: "Divide", kind: "op" },
@@ -21,6 +25,7 @@ const KEYS: { k: string; label?: string; aria: string; kind?: "op" | "fn" | "eq"
 
 export default function CalculatorWidget() {
   const { user } = useAuth();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [expr, setExpr] = useState("");
   const [result, setResult] = useState<string>("");
@@ -41,7 +46,10 @@ export default function CalculatorWidget() {
     panelRef.current?.focus();
   }, [open]);
 
-  if (!user || !ROLES.has(user.role)) return null;
+  const allowed = !!user && (ROLES.has(user.role) || (user.role === "patient" && PATIENT_BILL_PAGES.test(pathname ?? "")));
+  // A patient leaving the bill pages: the panel closes, so it doesn't reappear open on the next visit.
+  useEffect(() => { if (!allowed) setOpen(false); }, [allowed]);
+  if (!allowed) return null;
 
   function press(k: string) {
     setError("");

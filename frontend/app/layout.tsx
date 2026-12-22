@@ -26,7 +26,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <NotificationProvider>
             <AppChrome>{children}</AppChrome>
             <NotificationToast />
-            <CalculatorWidget />{/* every role except patients (2026-12-22) */}
+            <CalculatorWidget />{/* every role; patients only on their bills (2026-12-22) */}
             <ChatWidget />
           </NotificationProvider>
         </AuthProvider>

@@ -43,5 +43,16 @@ for (const who of ["admin", "platform", "patient"] as const) {
     await login(page, e2e()[who].email);
     await expect(page.getByRole("button", { name: "Open assistant" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Open calculator" })).toHaveCount(who === "patient" ? 0 : 1);
+    if (who === "patient") {
+      // Patients: only on their bills (My Payments and each bill), owner request 2026-12-22.
+      await page.getByRole("link", { name: "My Payments", exact: true }).click();
+      await page.getByRole("button", { name: "Open calculator" }).click();
+      await page.keyboard.type("1200-10%");
+      await page.keyboard.press("Enter");
+      await expect(page.getByTestId("calc-result")).toHaveText("1,080");
+      await page.getByRole("link", { name: "Dashboard", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Open calculator" })).toHaveCount(0);
+      await expect(page.getByRole("region", { name: "Calculator" })).toHaveCount(0);
+    }
   });
 }
