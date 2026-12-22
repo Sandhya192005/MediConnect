@@ -7,7 +7,7 @@ const START = "Start-pass-71!";
 /** A fresh patient for password tests, so the shared E2E accounts keep their password. Deleted by the next e2e_setup. */
 async function newPatient(request: APIRequestContext) {
   const email = `e2e.new.settings.${Date.now()}@mediconnect.dev`;
-  const r = await request.post(`${API}/api/auth/register/`, { data: { email, password: START, first_name: "Nila", last_name: "Tester" } });
+  const r = await request.post(`${API}/api/auth/register/`, { data: { email, password: START, first_name: "Nila", last_name: "Tester", phone: "9876543210", patient: { date_of_birth: "1995-05-01", gender: "female" } } });
   expect(r.status()).toBe(201);
   return email;
 }
@@ -37,7 +37,7 @@ test("profile view, edit and change password", async ({ page, request }) => {
   const personal = page.getByRole("region", { name: "Personal information" });
   await expect(personal).toContainText("Nila Tester");
   await expect(personal).not.toContainText(email); // the login email lives on Settings only
-  await expect(personal).toContainText(/Date of birth\s*Not added/);
+  await expect(personal).toContainText(/Date of birth\s*1 May 1995/); // given at sign-up (2026-12-22)
 
   // Edit → change name and date of birth → Save → back to the profile with the new values.
   const edit = await openEdit(page);
@@ -90,7 +90,7 @@ test("a patient fills in health details and a doctor sees them, allergies first"
   await loginByForm(page, email, START);
   await expect(page).toHaveURL(/\/patient$/);
   await page.goto("/patient/profile");
-  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
+  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "22"); // date of birth + gender from sign-up (2026-12-22)
 
   // The patient ID is shown but locked (2026-11-21): on the profile and in the edit form.
   const shownId = (await page.getByTestId("profile-patient-id").textContent())!.trim();
@@ -121,7 +121,7 @@ test("a patient fills in health details and a doctor sees them, allergies first"
 
   // Back on the clean profile, in order.
   await expect(page.getByRole("status")).toHaveText("Profile saved.");
-  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "89"); // 8 of 9 answered (no gender)
+  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100"); // all 9 (gender from sign-up)
   await expect(page.getByRole("region", { name: "Body" })).toContainText("25 · overweight");
   const medical = page.getByRole("region", { name: "Medical" });
   await expect(medical).toContainText(/Allergies\s*Penicillin/);

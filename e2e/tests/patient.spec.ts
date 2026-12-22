@@ -7,7 +7,7 @@ const PASSWORD = "Start-pass-71!";
 test("patient dashboard: Book Appointment menu, report download and the nearest hospital", async ({ browser, request }) => {
   // A fresh patient with one report (deleted by the next e2e_setup).
   const email = `e2e.new.dash.${Date.now()}@mediconnect.dev`;
-  expect((await request.post(`${API}/api/auth/register/`, { data: { email, password: PASSWORD, first_name: "Dash", last_name: "Tester" } })).status()).toBe(201);
+  expect((await request.post(`${API}/api/auth/register/`, { data: { email, password: PASSWORD, first_name: "Dash", last_name: "Tester", phone: "9876543210", patient: { date_of_birth: "1995-05-01", gender: "female" } } })).status()).toBe(201);
   const token = (await (await request.post(`${API}/api/auth/login/`, { data: { email, password: PASSWORD } })).json()).access;
   const up = await request.post(`${API}/api/records/`, {
     headers: { Authorization: `Bearer ${token}` },

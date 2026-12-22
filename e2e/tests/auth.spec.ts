@@ -12,12 +12,30 @@ test("a new patient can sign up and lands on their dashboard", async ({ page }) 
   await page.getByRole("button", { name: "Show password" }).click();
   await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute("type", "text");
   await page.getByLabel("I am a").selectOption("patient");
+  // Their My Profile details (2026-12-22): phone, date of birth and gender are required, the rest optional.
+  await page.getByRole("button", { name: "Sign up" }).click();
+  await expect(page).toHaveURL(/\/register$/); // nothing sent yet: the browser asks for the required ones
+  await page.getByLabel("Phone", { exact: true }).first().fill("98765 43210"); // the emergency contact has one too
+  await page.getByLabel("Date of birth").fill("1995-05-01");
+  await page.getByLabel("Gender").selectOption("female");
+  await page.getByLabel(/^Address/).fill("Lake Road, Anna Nagar, Chennai");
+  await page.getByText("Health details").click();
+  await page.getByLabel("Blood group").selectOption("O+");
+  await page.getByRole("radiogroup", { name: "Do you have any allergies?" }).getByLabel("Yes").check();
+  await page.getByRole("button", { name: "Sign up" }).click();
+  await expect(page.locator("form").getByRole("alert")).toHaveText("Please write what you're allergic to, or choose No.");
+  await page.getByRole("radiogroup", { name: "Do you have any allergies?" }).getByLabel("No").check();
   await page.getByRole("button", { name: "Sign up" }).click();
 
   await expect(page).toHaveURL(/\/patient$/);
   await expect(page.getByRole("heading", { name: "Patient Dashboard" })).toBeVisible();
   await expect(page.getByText(email)).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "My Appointments" })).toBeVisible();
+  // The details are in My Profile.
+  const me = await (await page.request.get(`${API}/api/auth/me/patient/`, {
+    headers: { Authorization: `Bearer ${await page.evaluate(() => localStorage.getItem("mc_access") ?? sessionStorage.getItem("mc_access"))}` },
+  })).json();
+  expect([me.date_of_birth, me.gender, me.blood_group, me.no_known_allergies, me.address]).toEqual(["1995-05-01", "female", "O+", true, "Lake Road, Anna Nagar, Chennai"]);
 
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/login$/);

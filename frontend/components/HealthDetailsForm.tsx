@@ -13,7 +13,7 @@ const legend = "mb-2 text-sm font-[650] text-[#00295c]";
 const check = "flex items-center gap-2 text-sm text-slate-700";
 
 /** "" = not answered yet, which is different from "no" (the patient said they have none). */
-type Answer = "" | "yes" | "no";
+export type Answer = "" | "yes" | "no";
 
 /** The form keeps numbers as text while typing; they're converted when saving. */
 type Form = Omit<PatientDetails, "height_cm" | "weight_kg"> & {
@@ -275,7 +275,7 @@ export default function HealthDetailsForm({ personal, beforeSave, onDone, onCanc
  * A Yes / No question. The details (children) only appear after "Yes", so "No" is one click and a patient
  * with nothing to report never has to look for a hidden "none" checkbox.
  */
-function YesNo({ question, name, value, onChange, children }: {
+export function YesNo({ question, name, value, onChange, children }: {
   question: string;
   name: string;
   value: Answer;

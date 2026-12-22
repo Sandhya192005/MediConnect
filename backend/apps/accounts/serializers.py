@@ -74,23 +74,68 @@ class UserSerializer(serializers.ModelSerializer):
         return PatientProfile.for_user(user).patient_id
 
 
+def check_phone(value: str) -> str:
+    """A phone number of 7 to 15 digits (spaces, +, -, brackets allowed)."""
+    value = value.strip()
+    digits = sum(c.isdigit() for c in value)
+    if value and (not all(c.isdigit() or c in "+- ()" for c in value) or not 7 <= digits <= 15):
+        raise serializers.ValidationError("Enter a phone number of 7 to 15 digits.")
+    return value
+
+
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True)
     # Admins are created with `createsuperuser`, never through public sign-up.
     role = serializers.ChoiceField(
         choices=[User.Role.PATIENT, User.Role.DOCTOR], default=User.Role.PATIENT
     )
+    # A patient's My Profile details, asked at sign-up (owner request 2026-12-22): date of birth and gender are
+    # required (and the phone), the rest optional; the same fields and checks as My Profile.
+    patient = serializers.DictField(required=False, write_only=True)
 
     class Meta:
         model = User
-        fields = ["id", "email", "password", "first_name", "last_name", "phone", "role"]
+        fields = ["id", "email", "password", "first_name", "last_name", "phone", "role", "patient"]
 
     def validate_password(self, value):
         validate_password(value)
         return value
 
+    def validate(self, attrs):
+        details = attrs.pop("patient", None) or {}
+        errors = {}
+        try:  # checked here (not validate_phone) so every problem is reported at once
+            attrs["phone"] = check_phone(attrs.get("phone", ""))
+        except serializers.ValidationError as e:
+            errors["phone"] = e.detail
+        if attrs.get("role", User.Role.PATIENT) != User.Role.PATIENT:
+            if errors:
+                raise serializers.ValidationError(errors)
+            return attrs
+        if not attrs.get("phone") and "phone" not in errors:
+            errors["phone"] = ["Enter your phone number."]
+        profile = PatientDetailsSerializer(data=details, partial=True)
+        if not profile.is_valid():
+            errors.update(profile.errors)
+        else:
+            if not profile.validated_data.get("date_of_birth"):
+                errors["date_of_birth"] = ["Enter your date of birth."]
+            if not profile.validated_data.get("gender"):
+                errors["gender"] = ["Choose your gender."]
+        if errors:
+            raise serializers.ValidationError(errors)
+        attrs["_details"] = profile.validated_data
+        return attrs
+
     def create(self, validated_data):
-        return User.objects.create_user(**validated_data)
+        from django.db import transaction
+
+        details = validated_data.pop("_details", None)
+        with transaction.atomic():  # the account and its profile together, or neither
+            user = User.objects.create_user(**validated_data)
+            if details is not None:
+                PatientDetailsSerializer().update(PatientProfile.for_user(user), dict(details))
+        return user
 
 
 class HospitalRegisterSerializer(serializers.Serializer):
@@ -192,11 +237,7 @@ class PatientDetailsSerializer(serializers.ModelSerializer):
         return " ".join(value.split())
 
     def validate_emergency_contact_phone(self, value):
-        value = value.strip()
-        digits = sum(c.isdigit() for c in value)
-        if value and (not all(c.isdigit() or c in "+- ()" for c in value) or not 7 <= digits <= 15):
-            raise serializers.ValidationError("Enter a phone number of 7 to 15 digits.")
-        return value
+        return check_phone(value)
 
     def validate(self, attrs):
         # Ticking "none" clears the list, so the two answers can't contradict each other.

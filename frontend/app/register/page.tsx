@@ -5,7 +5,8 @@ import AuthLayout from "@/components/AuthLayout";
 import Icon from "@/components/Icons";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { errorMessage } from "@/lib/api";
+import { ApiError, errorMessage } from "@/lib/api";
+import SignupDetailsFields, { emptySignupDetails, signupDetailsPayload, signupDetailsProblem } from "@/components/SignupDetails";
 import { dashboardFor, useAuth } from "@/lib/auth";
 
 type Kind = "patient" | "doctor" | "hospital" | "lab" | "pharmacy";
@@ -42,6 +43,7 @@ export default function RegisterPage() {
     hospital_city: "",
     hospital_phone: "",
   });
+  const [details, setDetails] = useState(emptySignupDetails);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -57,8 +59,12 @@ export default function RegisterPage() {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
     setError("");
+    if (kind === "patient") {
+      const problem = !form.phone.trim() ? "Please enter your phone number." : signupDetailsProblem(details);
+      if (problem) return setError(problem);
+    }
+    setBusy(true);
     try {
       const user =
         kind === "hospital"
@@ -68,10 +74,11 @@ export default function RegisterPage() {
           ? await registerProvider({ kind, email: form.email, password: form.password, name: form.hospital_name,
                                      city: form.hospital_city, phone: form.hospital_phone })
           : await register({ first_name: form.first_name, last_name: form.last_name, email: form.email, phone: form.phone,
-                             password: form.password, role: kind });
+                             password: form.password, role: kind,
+                             ...(kind === "patient" ? { patient: signupDetailsPayload(details) } : {}) });
       router.push(dashboardFor(user.role));
     } catch (err) {
-      setError(errorMessage(err));
+      setError(signupError(err));
     } finally {
       setBusy(false);
     }
@@ -143,9 +150,11 @@ export default function RegisterPage() {
         {!isBusiness(kind) && (
           <label className={label}>
             Phone
-            <input className="input mt-1" type="tel" value={form.phone} onChange={set("phone")} />
+            <input className="input mt-1" type="tel" required={kind === "patient"} maxLength={20} autoComplete="tel"
+                   value={form.phone} onChange={set("phone")} />
           </label>
         )}
+        {kind === "patient" && <SignupDetailsFields value={details} onChange={setDetails} />}
         <div>
           <label htmlFor="register-password" className={label}>Password</label>
           <div className="relative mt-1">
@@ -185,4 +194,13 @@ export default function RegisterPage() {
       </p>
     </AuthLayout>
   );
+}
+
+/** The server's answers in plain words, without field names like "date_of_birth:" (2026-12-22). */
+function signupError(err: unknown): string {
+  if (err instanceof ApiError && err.data && typeof err.data === "object") {
+    const words = Object.values(err.data as Record<string, unknown>).flat().filter((v) => typeof v === "string");
+    if (words.length) return words.join(" ");
+  }
+  return errorMessage(err);
 }

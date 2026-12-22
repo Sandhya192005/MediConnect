@@ -197,6 +197,13 @@ Owner request: **one Connection Requests page** for hospitals, pharmacies, labs 
 - Fixed on the way: the doctor request list reused a shared queryset, so "All requests" kept showing its first answer until the server restarted (`REQ_QS.all()`; regression test `test_the_request_list_is_fresh_on_every_call`).
 - e2e: `platform.spec.ts` checks the Waiting, Accepted and All requests tabs.
 
+#### Patient sign-up fills My Profile (2026-12-22)
+
+Owner request: a new patient gives their profile details while signing up.
+- **Required:** phone, date of birth, gender. **Optional:** address, and under a folded "Health details": blood group, height, weight, allergies / long-term conditions / regular medicines (Yes / No, like My Profile) and an emergency contact (`components/SignupDetails.tsx`).
+- `POST /api/auth/register/` takes `patient: {...}` with the same fields and checks as My Profile (`PatientDetailsSerializer`); the account and its profile are saved together or not at all. Every problem is reported at once; the sign-up page shows them in plain words. Doctors' sign-up is unchanged (phone, if given, must be 7-15 digits).
+- Tests: `test_a_patient_gives_their_profile_details_at_sign_up`; e2e `auth.spec.ts` signs up with the details and checks My Profile.
+
 #### Doctors write a prescription; MediConnect makes the PDF (2026-12-22)
 
 Owner request: doctors can't always upload a PDF or photo of a prescription, so **Add a prescription** (Patient Prescription & Tests) now has **Write it** (the default) and **Upload a file**.

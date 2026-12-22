@@ -10,6 +10,8 @@ type RegisterInput = {
   last_name: string;
   phone?: string;
   role: "patient" | "doctor";
+  /** A patient's My Profile details (2026-12-22): date of birth and gender required, the rest optional. */
+  patient?: Record<string, unknown>;
 };
 
 /** A hospital signing up: the hospital is the account (its own email and password); a private workspace until connected. */

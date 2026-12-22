@@ -10,7 +10,7 @@ const PDF = Buffer.from("%PDF-1.4\n% MediConnect e2e test report\n");
 async function newPatientId(request: APIRequestContext) {
   const email = `e2e.new.records.${Date.now()}@mediconnect.dev`;
   const reg = await request.post(`${API}/api/auth/register/`, {
-    data: { email, password: "Strong@pass1", first_name: "Never", last_name: "Booked" },
+    data: { email, password: "Strong@pass1", first_name: "Never", last_name: "Booked", phone: "9876543210", patient: { date_of_birth: "1995-05-01", gender: "female" } },
   });
   expect(reg.status()).toBe(201);
   const auth = await (await request.post(`${API}/api/auth/login/`, { data: { email, password: "Strong@pass1" } })).json();

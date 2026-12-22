@@ -74,7 +74,8 @@ def world():
 @pytest.mark.django_db
 def test_new_patients_get_a_patient_id_and_see_it_in_me():
     r = client_for().post("/api/auth/register/", {"email": "new@example.com", "password": "Strong@pass1",
-                                                  "first_name": "New", "last_name": "Patient"}, format="json")
+                                                  "first_name": "New", "last_name": "Patient", "phone": "9876543210",
+                                                  "patient": {"date_of_birth": "1995-05-01", "gender": "male"}}, format="json")
     assert r.status_code == 201
     user = User.objects.get(email="new@example.com")
     code = PatientProfile.objects.get(user=user).patient_id
