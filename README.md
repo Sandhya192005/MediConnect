@@ -200,10 +200,11 @@ Owner request: **one Connection Requests page** for hospitals, pharmacies, labs 
 #### Employees' ID proofs and certificates (2026-12-22)
 
 Owner request: every role that adds employees keeps copies of their **Aadhaar card, PAN card, degree certificates** (or Other, with a name).
-- Hospital: on a doctor's, nurse's or staff member's page (Doctor / Nurse / Staff Management → Open) → **ID proofs and certificates**. Lab and pharmacy: Employees → **Edit** → the same box under the form.
+- Hospital: on a doctor's, nurse's or staff member's page (Doctor / Nurse / Staff Management → Open) → **ID proofs and certificates**. Lab and pharmacy: Employees → **Open** the person → the same box.
 - Pick the document, optionally say which one (e.g. B.Sc Nursing), choose a PDF, JPG or PNG → **Add document**; **Open** shows it in the page, **Remove** deletes it.
 - Backend: `staff.EmployeeDocument` (table `employee_document`, migration `staff/0009`, belongs to one `StaffMember` or one `ProviderStaff`, DB check). `staff/employee_docs.py` adds `documents/`, `documents/<id>/` (DELETE) and `documents/<id>/file/` to both employee APIs (`/api/hospital-admin/staff/<id>/`, `/api/provider/staff/<id>/`). Files are checked like medical records (real PDF/JPG/PNG, size limit), kept in private storage and served only to that business's own account (another business gets 404). At most 20 per employee. Deleting a document, the employee or the business deletes the files.
-- Tests: `staff/test_employee_docs.py`; e2e `staff-pages.spec.ts` (a nurse's degree certificate: add, open, a fake PDF refused, remove) and `lab.spec.ts` (an employee's Aadhaar under Edit).
+- Tests: `staff/test_employee_docs.py`; e2e `staff-pages.spec.ts` (a nurse's degree certificate: add, open, a fake PDF refused, remove) and `lab.spec.ts` (an employee's page: details, Edit, Aadhaar).
+- Lab and pharmacy **Employees work like a hospital's staff** (owner request, same day): the list shows name, role, join date and status with **Open**; the employee's page (`/lab/staff/<id>`, `/pharmacy/staff/<id>`, `ProviderEmployeePage.tsx`) has a header with Edit and Delete, **Work** and **Contact and salary** sections (time here, yearly salary) and the documents. Employees gained an optional **Address** like hospital staff (`ProviderStaff.address`, migration `providers/0009`).
 
 #### One back button on every page (2026-12-22)
 

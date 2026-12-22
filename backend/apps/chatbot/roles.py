@@ -106,8 +106,8 @@ GUIDE = {
 - Delete removes only the lab's copy; the patient keeps theirs. Each patient's page (Patients → Open) lists the reports the lab uploaded for them.
 - Patients can't find the lab until it is connected: Dashboard → Connect with MediConnect (address and phone needed); the platform admin approves or declines with a note.
 - Name, phone, address, city and the hospital the lab belongs to: Lab Profile.
-- Add, edit or mark as left: Employees → Add employee (lab technicians, phlebotomists, pathologists, receptionists, delivery, other).
-- An employee's Aadhaar, PAN or degree certificate copies: Employees → Edit → ID proofs and certificates → pick the document, choose a PDF, JPG or PNG → Add document (Open, Remove). Only your lab sees them.""",
+- Employees: Add employee (lab technicians, phlebotomists, pathologists, receptionists, delivery, other). The list shows name, role, join date and status; Open a person for all their details, Edit (e.g. Left on when they leave) or Delete.
+- An employee's Aadhaar, PAN or degree certificate copies: Employees → Open the person → ID proofs and certificates → pick the document, choose a PDF, JPG or PNG → Add document (Open, Remove). Only your lab sees them.""",
     PHARMACY: """Sidebar: Dashboard · Notifications · Medicines · Shelves · Revenue · Customers · Connected Hospitals · Employees · Pharmacy Profile · Settings.
 - Every notification: Notifications (filters All / Recent = last 7 days / Past, and a Date; open one to go to it; Mark all read, Clear all). The bell at the top shows the latest ones.
 - Profile photo (a business: its logo): Pharmacy Profile → Edit profile → Upload photo (JPG, PNG or WEBP, up to 5 MB; cropped to a square), Change photo or Remove at the top. It shows in the top bar at once.
@@ -126,8 +126,8 @@ GUIDE = {
 - Dashboard: medicines stocked, low stock, units expiring in 30 days, expired stock.
 - Patients can't find the pharmacy until it is connected: Dashboard → Connect with MediConnect (address and phone needed); the platform admin approves or declines with a note.
 - Name, phone, address, city and the hospital the pharmacy belongs to: Pharmacy Profile.
-- Add, edit or mark as left: Employees → Add employee (pharmacists, assistants, cashiers, receptionists, delivery, other).
-- An employee's Aadhaar, PAN or degree certificate copies: Employees → Edit → ID proofs and certificates → pick the document, choose a PDF, JPG or PNG → Add document (Open, Remove). Only your pharmacy sees them.""",
+- Employees: Add employee (pharmacists, assistants, cashiers, receptionists, delivery, other). The list shows name, role, join date and status; Open a person for all their details, Edit (e.g. Left on when they leave) or Delete.
+- An employee's Aadhaar, PAN or degree certificate copies: Employees → Open the person → ID proofs and certificates → pick the document, choose a PDF, JPG or PNG → Add document (Open, Remove). Only your pharmacy sees them.""",
     PLATFORM: """Sidebar: Dashboard · Notifications · Reports & Analytics · Connection Requests · Connected Doctors · Connected Hospitals · Connected Pharmacies · Connected Labs · Support Inbox · Django Admin.
 - Every notification: Notifications (filters All / Recent = last 7 days / Past, and a Date; open one to go to it; Mark all read, Clear all). The bell at the top shows the latest ones.
 - Profile photo (a business: its logo): Settings → Upload photo (JPG, PNG or WEBP, up to 5 MB; cropped to a square), Change photo or Remove at the top. It shows in the top bar at once.

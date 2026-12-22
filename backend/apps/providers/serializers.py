@@ -175,7 +175,7 @@ class ProviderStaffSerializer(serializers.ModelSerializer):
     class Meta:
         model = ProviderStaff
         fields = ["id", "kind", "kind_label", "full_name", "designation", "qualification", "registration_no", "phone",
-                  "email", "join_date", "left_on", "monthly_salary", "is_active", "created_at"]
+                  "email", "address", "join_date", "left_on", "monthly_salary", "is_active", "created_at"]
         read_only_fields = ["created_at"]
 
     def validate_full_name(self, value):
@@ -183,6 +183,9 @@ class ProviderStaffSerializer(serializers.ModelSerializer):
         if not value:
             raise serializers.ValidationError("Enter the employee's name.")
         return value
+
+    def validate_address(self, value):
+        return " ".join(value.split())
 
     def validate_monthly_salary(self, value):
         if value < 0:

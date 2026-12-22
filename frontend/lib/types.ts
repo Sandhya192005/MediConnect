@@ -788,6 +788,7 @@ export type ProviderStaffMember = {
   registration_no: string;
   phone: string;
   email: string;
+  address: string;
   join_date: string;
   left_on: string | null;
   monthly_salary: string;

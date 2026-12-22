@@ -14,7 +14,7 @@ import { roleLine, StaffForm, WORDS, type StaffPage } from "./StaffManager";
 const LIST: Record<StaffPage, string> = { doctor: "/admin/doctors", nurse: "/admin/nurses", other_staff: "/admin/staff" };
 
 /** "2 years 3 months" between two dates (a person's time at the hospital). */
-function tenure(from: string, to: Date) {
+export function tenure(from: string, to: Date) {
   const a = new Date(from);
   let months = (to.getFullYear() - a.getFullYear()) * 12 + (to.getMonth() - a.getMonth());
   if (to.getDate() < a.getDate()) months -= 1;
@@ -138,7 +138,7 @@ export default function StaffMemberPage({ page }: { page: StaffPage }) {
   );
 }
 
-function Details({ title, children }: { title: string; children: React.ReactNode }) {
+export function Details({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section aria-label={title} className="dash-card px-5 py-4">
       <h2 className="mb-2 text-xs font-[650] uppercase tracking-wider text-slate-500">{title}</h2>
@@ -147,7 +147,7 @@ function Details({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function Row({ k, v }: { k: string; v: string }) {
+export function Row({ k, v }: { k: string; v: string }) {
   return (
     <div className="grid grid-cols-[9rem_1fr] gap-4 py-2.5 text-sm">
       <dt className="text-slate-500">{k}</dt>

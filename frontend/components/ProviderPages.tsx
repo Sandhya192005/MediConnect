@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { PinPoint } from "./PinPicker";
 import { api, errorMessage } from "@/lib/api";
@@ -26,7 +27,6 @@ import { PharmacyDashboardBlocks } from "./Pharmacy";
 import PageHeader from "./PageHeader";
 import RoleGuard from "./RoleGuard";
 import ProfilePhotoCard from "./ProfilePhotoCard";
-import EmployeeDocuments from "./EmployeeDocuments";
 
 /**
  * Lab and pharmacy accounts (owner request 2026-11-30, Step 1): dashboard, connection with MediConnect,
@@ -544,7 +544,7 @@ export function ProviderStaffPage({ kind }: { kind: ProviderKind }) {
   const [status, setStatus] = useState<Status>("active");
   const [q, setQ] = useState("");
   const [items, setItems] = useState<ProviderStaffMember[] | null>(null);
-  const [editing, setEditing] = useState<ProviderStaffMember | "new" | null>(null);
+  const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -565,26 +565,22 @@ export function ProviderStaffPage({ kind }: { kind: ProviderKind }) {
     <RoleGuard role={kind}>
       <PageHeader icon="users" title="Employees"
                   subtitle={`Your ${w.one}'s employees: role, join date and salary. Only your ${w.one} can see this.`}>
-        <button onClick={() => setEditing("new")} className="btn-solid rounded-xl px-4 py-2.5">
+        <button onClick={() => setAdding(true)} className="btn-solid rounded-xl px-4 py-2.5">
           <Icon name="user" className="h-4 w-4" /> Add employee
         </button>
       </PageHeader>
       <div className="mt-6 space-y-6">
         {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
-        {editing && (
+        {adding && (
           <EmployeeForm
-            member={editing === "new" ? null : editing}
+            member={null}
             kinds={kinds}
-            onClose={() => setEditing(null)}
+            onClose={() => setAdding(false)}
             onSaved={() => {
-              setEditing(null);
+              setAdding(false);
               load();
             }}
           />
-        )}
-        {editing && editing !== "new" && (
-          // Aadhaar, PAN and degree certificate copies (owner request 2026-12-22)
-          <EmployeeDocuments key={editing.id} base={`/api/provider/staff/${editing.id}/documents/`} name={editing.full_name} />
         )}
         <Panel title={`Employees${items ? ` (${items.length})` : ""}`}>
           <div className="mb-4 flex flex-col gap-2 sm:flex-row">
@@ -618,16 +614,17 @@ export function ProviderStaffPage({ kind }: { kind: ProviderKind }) {
                   <dl className="grid grid-cols-3 gap-4 text-xs md:w-[30rem]">
                     <div><dt className="text-slate-400">Role</dt>
                       <dd className="font-[650] text-[#00295c]" data-testid="staff-role">{s.kind === "other" && s.designation ? s.designation : s.kind_label}</dd></div>
-                    <div><dt className="text-slate-400">Salary</dt>
-                      <dd className="text-[#00295c]">{fmtRupees(s.monthly_salary)} / month</dd></div>
+                    <div><dt className="text-slate-400">Joined</dt>
+                      <dd className="text-[#00295c]">{fmtDate(s.join_date)}</dd></div>
                     <div><dt className="text-slate-400">Status</dt>
                       <dd><span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-[650] ring-1 ${s.is_active ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-slate-100 text-slate-500 ring-slate-200"}`}>
                         {s.is_active ? "Working here" : s.left_on ? `Left ${fmtDate(s.left_on)}` : "Not started yet"}
                       </span></dd></div>
                   </dl>
-                  <button onClick={() => setEditing(s)} className="btn-outline shrink-0 self-start px-3 py-1.5 text-xs md:self-auto" aria-label={`Edit ${s.full_name}`}>
-                    Edit
-                  </button>
+                  {/* Like a hospital's staff (2026-12-22): everything else, Edit, Delete and documents are inside Open. */}
+                  <Link href={`/${kind}/staff/${s.id}`} className="btn-outline shrink-0 self-start px-3 py-1.5 text-xs md:self-auto" aria-label={`Open ${s.full_name}`}>
+                    Open
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -638,7 +635,7 @@ export function ProviderStaffPage({ kind }: { kind: ProviderKind }) {
   );
 }
 
-function EmployeeForm({ member, kinds, onClose, onSaved }: { member: ProviderStaffMember | null; kinds: Kinds; onClose: () => void; onSaved: () => void }) {
+export function EmployeeForm({ member, kinds, onClose, onSaved }: { member: ProviderStaffMember | null; kinds: Kinds; onClose: () => void; onSaved: () => void }) {
   const [f, setF] = useState({
     kind: member?.kind ?? "",
     full_name: member?.full_name ?? "",
@@ -650,6 +647,7 @@ function EmployeeForm({ member, kinds, onClose, onSaved }: { member: ProviderSta
     join_date: member?.join_date ?? isoDate(new Date()),
     left_on: member?.left_on ?? "",
     monthly_salary: member ? String(Number(member.monthly_salary)) : "",
+    address: member?.address ?? "",
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -668,18 +666,6 @@ function EmployeeForm({ member, kinds, onClose, onSaved }: { member: ProviderSta
     } catch (err) {
       setError(errorMessage(err));
     } finally {
-      setBusy(false);
-    }
-  }
-
-  async function remove() {
-    if (!member || !window.confirm(`Delete ${member.full_name}'s record? To keep it, set a leaving date instead.`)) return;
-    setBusy(true);
-    try {
-      await api(`/api/provider/staff/${member.id}/`, { method: "DELETE" });
-      onSaved();
-    } catch (err) {
-      setError(errorMessage(err));
       setBusy(false);
     }
   }
@@ -731,17 +717,15 @@ function EmployeeForm({ member, kinds, onClose, onSaved }: { member: ProviderSta
         Left on <span className="font-normal text-slate-400">(if they have left)</span>
         <input className="input mt-1" type="date" min={f.join_date} value={f.left_on} onChange={set("left_on")} />
       </label>
+      <label className={`${label} sm:col-span-2`}>
+        Address <span className="font-normal text-slate-400">(optional)</span>
+        <input className="input mt-1" maxLength={300} placeholder="House no., street, area, city" value={f.address} onChange={set("address")} />
+      </label>
       {error && <p role="alert" className="text-sm text-red-600 sm:col-span-2">{error}</p>}
       <div className="flex flex-wrap gap-2 sm:col-span-2">
         <button className="btn-solid rounded-xl px-5 py-2.5" disabled={busy}>{busy ? "Saving…" : member ? "Save changes" : "Add employee"}</button>
         <button type="button" onClick={onClose} className="btn-ghost px-4 py-2.5">Cancel</button>
-        {!member && <p className="self-center text-xs text-slate-500">Add their Aadhaar, PAN and certificates with Edit, once they&apos;re saved.</p>}
-        {member && (
-          <button type="button" onClick={remove} disabled={busy}
-                  className="btn ml-auto border border-red-200 bg-white px-4 py-2.5 text-red-700 hover:bg-red-50">
-            Delete
-          </button>
-        )}
+        {!member && <p className="self-center text-xs text-slate-500">Add their Aadhaar, PAN and certificates on their page (Open), once they&apos;re saved.</p>}
       </div>
     </form>
   );

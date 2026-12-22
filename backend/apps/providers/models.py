@@ -143,6 +143,7 @@ class ProviderStaff(models.Model):
                                        help_text="Professional registration, e.g. a pharmacist's council number")
     phone = models.CharField(max_length=20, blank=True)
     email = models.EmailField(blank=True)
+    address = models.CharField(max_length=300, blank=True)  # like a hospital's staff record (2026-12-22)
     join_date = models.DateField()
     left_on = models.DateField(null=True, blank=True)
     monthly_salary = models.DecimalField(max_digits=10, decimal_places=2, help_text="In rupees")
