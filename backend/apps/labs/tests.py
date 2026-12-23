@@ -360,3 +360,21 @@ def test_trends_show_the_patients_own_finished_values(world, monkeypatch):
     other = User.objects.create_user("x@x.com", "pw")
     assert client_for(other).get("/api/labs/trends/").json() == []
     assert client_for(w["doctor"]).get("/api/labs/trends/").status_code == 403
+
+
+@pytest.mark.django_db
+def test_a_connected_labs_public_profile(world):
+    """The lab's profile on Lab Tests (2026-12-23): real details only, and no private ones (email, staff, bills)."""
+    from datetime import time
+
+    from apps.labs.models import LabCollectionHours
+
+    w = world
+    LabCollectionHours.objects.create(lab=w["lab"], weekday=0, start_time=time(6, 30), end_time=time(10, 30))
+    lab = client_for(w["patient"]).get("/api/labs/").json()[0]
+    assert lab["home_collection"] is True
+    assert lab["collection_hours"] == [{"weekday": 0, "start": "06:30", "end": "10:30"}]
+    assert lab["logo_url"] is None  # no logo uploaded
+    assert lab["connected_since"] is not None
+    assert {"latitude", "longitude", "location_verified"} <= set(lab)
+    assert not {"email", "staff", "bills", "monthly_salary"} & set(lab)

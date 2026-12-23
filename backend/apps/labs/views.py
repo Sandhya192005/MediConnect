@@ -241,17 +241,31 @@ class ConnectedLabsView(APIView):
 
     def get(self, request):
         labs = (Provider.objects.filter(kind=Provider.Kind.LAB, is_approved=True).select_related("hospital")
-                .prefetch_related(Prefetch("lab_tests", queryset=LabTest.objects.filter(is_active=True)))
+                .prefetch_related(Prefetch("lab_tests", queryset=LabTest.objects.filter(is_active=True)), "collection_hours")
                 .order_by("name"))
         if q := request.query_params.get("q", "").strip():
             labs = labs.filter(Q(name__icontains=q) | Q(city__icontains=q) | Q(lab_tests__name__icontains=q)).distinct()
-        return Response([
-            {"id": lab.id, "name": lab.name, "city": lab.city, "address": lab.address, "phone": lab.phone,
-             "hospital_name": lab.hospital.name if lab.hospital else None,
-             "home_collection": lab.collection_hours.exists(),  # Step 4: it has home-collection hours
-             "tests": PublicLabTestSerializer(lab.lab_tests.all(), many=True).data}
-            for lab in labs[:50]
-        ])
+        return Response([_public_lab(lab) for lab in labs[:50]])
+
+
+def _public_lab(lab) -> dict:
+    """What a patient sees of a connected lab: the list card and its profile (2026-12-23: logo, since, pin, hours)."""
+    from apps.accounts.photos import provider_logo_url
+
+    hours = list(lab.collection_hours.all())
+    return {
+        "id": lab.id, "name": lab.name, "city": lab.city, "address": lab.address, "phone": lab.phone,
+        "hospital_name": lab.hospital.name if lab.hospital else None,
+        "home_collection": bool(hours),  # Step 4: it has home-collection hours
+        "collection_hours": [{"weekday": h.weekday, "start": h.start_time.strftime("%H:%M"), "end": h.end_time.strftime("%H:%M")}
+                             for h in hours],
+        "logo_url": provider_logo_url(lab),
+        "connected_since": lab.approved_at,
+        "latitude": lab.location.y if lab.location else None,
+        "longitude": lab.location.x if lab.location else None,
+        "location_verified": lab.location_verified,
+        "tests": PublicLabTestSerializer(lab.lab_tests.all(), many=True).data,
+    }
 
 
 IsPatientOrDoctor = role_required("patient", "doctor")

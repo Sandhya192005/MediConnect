@@ -142,15 +142,20 @@ test("a patient books a lab test and sees the flagged result and trend", async (
   await page.getByLabel("Find a lab").fill(lab.name);
   // Open shows the lab's own view (address, phone, tests); Close goes back to the results (2026-12-23).
   await page.getByRole("button", { name: `Open ${lab.name}` }).click();
-  await expect(page.getByRole("region", { name: `Lab: ${lab.name}` })).toContainText("Chennai");
+  await expect(page.getByRole("region", { name: "Lab profile" })).toContainText("Chennai");
   await page.getByRole("button", { name: "Close lab" }).click();
-  await expect(page.getByRole("region", { name: `Lab: ${lab.name}` })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Lab profile" })).toHaveCount(0);
   await expect(page.getByLabel("Find a lab")).toHaveValue(lab.name); // the search is kept
   await page.getByRole("button", { name: `Open ${lab.name}` }).click();
+  // The lab's profile (2026-12-23): its details, then "Tests Available in …" and Your booking.
+  await expect(page.getByRole("region", { name: "Lab profile" })).toContainText("On MediConnect");
+  await expect(page.getByRole("heading", { name: `Tests Available in ${lab.name}` })).toBeVisible();
   await page.getByRole("checkbox").first().check();
+  await expect(page.getByTestId("lab-booking-total")).toHaveText("₹150");
   await page.getByRole("button", { name: /Order 1 test · ₹150/ }).click();
   await expect(page.getByRole("status")).toContainText(`Ordered at ${lab.name}`);
-  const myOrder = page.getByRole("listitem").filter({ hasText: lab.name }).first();
+  await page.getByRole("button", { name: "Close lab" }).click(); // back to the list and My lab orders
+  const myOrder = page.getByRole("listitem").filter({ hasText: lab.name }).filter({ has: page.getByTestId("lab-status") }).first();
   await expect(myOrder.getByTestId("lab-status")).toHaveText("Ordered");
   await page.getByRole("button", { name: "Log out" }).click();
 
@@ -174,7 +179,7 @@ test("a patient books a lab test and sees the flagged result and trend", async (
   // The patient: the timeline ends at "Completed", no values or chart on Lab Tests, the report in My Medical Records.
   await login(page, e2e().patient.email);
   await page.goto("/patient/lab-tests");
-  const done = page.getByRole("listitem").filter({ hasText: lab.name }).first();
+  const done = page.getByRole("listitem").filter({ hasText: lab.name }).filter({ has: page.getByTestId("lab-status") }).first();
   await expect(done.getByTestId("lab-status")).toHaveText("Completed");
   await expect(done.getByRole("list", { name: "Progress" }).locator("[aria-current=step]")).toContainText("Completed");
   await expect(done.getByText("126 mg/dL")).toHaveCount(0);

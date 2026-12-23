@@ -108,6 +108,7 @@ test("a doctor adds a prescription and recommends tests; the patient books them 
   await expect(page.getByRole("checkbox", { name: /Complete blood count/ })).toBeChecked();
   await page.getByRole("button", { name: /^Order 1 test/ }).click();
   await expect(page.getByRole("status")).toContainText(`Ordered at ${lab.name}`);
+  await page.getByRole("button", { name: "Close lab" }).click(); // back to the recommendations
   await expect(page.getByRole("region", { name: /^Recommended by your doctor/ }).getByText(`Fasting ${stamp}`)).toHaveCount(0);
 
   // A pharmacy that enters the patient ID finds the doctor's prescription.

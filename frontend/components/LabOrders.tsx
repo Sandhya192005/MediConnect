@@ -4,6 +4,8 @@ import { useHighlight } from "@/lib/highlight";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
+import { directionsUrl } from "@/lib/directions";
+import { matchesSearch } from "@/lib/search";
 import {
   fmtDate,
   fmtDateTime,
@@ -18,7 +20,7 @@ import {
 import Icon from "./Icons";
 import { HomePicker, type HomeChoice } from "./LabHome";
 import { EmptyState, IconTile, Panel, SkeletonRows } from "./DashboardShell";
-import PageHeader from "./PageHeader";
+import PageHeader, { Logo } from "./PageHeader";
 import RoleGuard from "./RoleGuard";
 
 /**
@@ -275,12 +277,23 @@ function placeLine(l: { address: string; city: string }) {
   return l.city && !l.address.toLowerCase().includes(l.city.toLowerCase()) ? `${l.address}, ${l.city}` : l.address;
 }
 
-function OrderForm({ onPlaced, rec, onClearRec }: { onPlaced: () => void; rec?: LabRecommendation | null; onClearRec?: () => void }) {
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+/** "6:30 am": a lab's collection time for patients. */
+function clock(hhmm: string) {
+  const [h, m] = hhmm.split(":").map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+}
+
+function OrderForm({ onPlaced, rec, onClearRec, onOpenChange }: {
+  onPlaced: () => void; rec?: LabRecommendation | null; onClearRec?: () => void; onOpenChange?: (open: boolean) => void;
+}) {
   const viewer = "patient" as const;
   const [labs, setLabs] = useState<ConnectedLab[] | null>(null);
   const [q, setQ] = useState("");
   const [labId, setLabId] = useState<number | null>(null);
   const [picked, setPicked] = useState<number[]>([]);
+  const [testQ, setTestQ] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -296,17 +309,30 @@ function OrderForm({ onPlaced, rec, onClearRec }: { onPlaced: () => void; rec?: 
   }, [q]);
 
   const lab = labs?.find((l) => l.id === labId) ?? null;
+  const isOpen = lab !== null;
+  useEffect(() => { onOpenChange?.(isOpen); }, [isOpen, onOpenChange]);
   // A recommendation: tick the lab's tests that match its names, and say which ones this lab doesn't offer.
   const missing = rec && lab ? rec.tests.filter((n) => !lab.tests.some((t) => sameTest(t.name, n))) : [];
   function chooseLab(id: number) {
     setLabId(id);
+    setTestQ("");
+    setDone("");
+    setError("");
     const l = labs?.find((x) => x.id === id);
     setPicked(rec && l ? l.tests.filter((t) => rec.tests.some((n) => sameTest(t.name, n))).map((t) => t.id) : []);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
-  const total = useMemo(() => (lab?.tests ?? []).filter((t) => picked.includes(t.id)).reduce((s, t) => s + Number(t.price), 0), [lab, picked]);
+  function closeLab() {
+    setLabId(null);
+    setPicked([]);
+    setAtHome(false);
+    setDone("");
+    setError("");
+  }
+  const chosen = (lab?.tests ?? []).filter((t) => picked.includes(t.id));
+  const total = useMemo(() => chosen.reduce((s, t) => s + Number(t.price), 0), [chosen]);
   // Step 4: home collection is possible when the lab has hours and every picked test allows it.
-  const homeOk = viewer === "patient" && !!lab?.home_collection && picked.length > 0 &&
-    (lab?.tests ?? []).filter((t) => picked.includes(t.id)).every((t) => t.home_collection);
+  const homeOk = viewer === "patient" && !!lab?.home_collection && picked.length > 0 && chosen.every((t) => t.home_collection);
   const pickHome = useCallback((c: HomeChoice | null) => setHome(c), []);
 
   async function place(e: React.FormEvent) {
@@ -321,7 +347,7 @@ function OrderForm({ onPlaced, rec, onClearRec }: { onPlaced: () => void; rec?: 
         body: JSON.stringify({ lab: lab.id, tests: picked, notes, ...(rec && { recommendation: rec.id }),
                                ...(homeOk && atHome && home && { home }) }),
       });
-      setDone(`Ordered at ${lab.name}. ${homeOk && atHome ? "A collector will come at the time you picked." : "Go to the lab with your patient ID; they'll take it from there."}`);
+      setDone(`Ordered at ${lab.name}. ${homeOk && atHome ? "A collector will come at the time you picked." : "Go to the lab with your patient ID; they'll take it from there."} It's in My lab orders.`);
       onClearRec?.();
       setAtHome(false);
       setPicked([]);
@@ -334,126 +360,220 @@ function OrderForm({ onPlaced, rec, onClearRec }: { onPlaced: () => void; rec?: 
     }
   }
 
-  return (
-    <Panel title={rec ? "Book the recommended tests" : "Book a lab test"}>
-      <form onSubmit={place} className="space-y-4" id="book-lab-test">
-        {rec && (
-          <div className="flex flex-wrap items-start justify-between gap-2 rounded-xl bg-teal-50 px-3.5 py-3 text-sm text-[#00295c]">
-            <span><span className="font-[650]">{rec.doctor_name} recommends:</span> {rec.tests.join(", ")}. Choose any lab below.</span>
-            <button type="button" onClick={onClearRec} className="text-xs font-medium text-teal-700 hover:underline">Book other tests instead</button>
-          </div>
-        )}
-        {/* Search, then Open a lab to see its page and book; Close goes back to the results (owner request 2026-12-23). */}
-        {!lab && (
-          <>
-            <label className="block text-sm font-medium text-slate-700">
-              Find a lab
-              <input className="input mt-1" placeholder="Lab name, city or test (e.g. thyroid)" value={q} onChange={(e) => setQ(e.target.value)} />
-            </label>
-            {labs === null ? (
-              <SkeletonRows rows={2} />
-            ) : labs.length === 0 ? (
-              <EmptyState icon="flask" title="No labs found" text="Only labs connected with MediConnect are listed." />
-            ) : (
-              <ul aria-label="Labs" className="space-y-2">
-                {labs.map((l) => (
-                  <li key={l.id} aria-label={l.name} className="flex items-center gap-3 rounded-xl border border-slate-200 p-3">
-                    <IconTile icon="flask" size="sm" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-[650] text-[#00295c]">{l.name}</p>
-                      <p className="truncate text-xs text-slate-500">
-                        {placeLine(l)} · {l.tests.length} test{l.tests.length === 1 ? "" : "s"}
-                        {l.home_collection && " · Home collection"}
-                      </p>
-                    </div>
-                    <button type="button" onClick={() => chooseLab(l.id)} aria-label={`Open ${l.name}`}
-                            className="btn-outline shrink-0 px-3 py-1.5 text-xs">Open</button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
-        {lab && (
-          <section aria-label={`Lab: ${lab.name}`} className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
-            <div className="flex items-start gap-3">
-              <IconTile icon="flask" />
-              <div className="min-w-0 flex-1">
-                <h3 className="text-base font-[650] text-[#00295c]">{lab.name}</h3>
-                <p className="text-sm text-slate-600">{placeLine(lab)}</p>
-                <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500">
-                  {lab.phone && <span>Phone {lab.phone}</span>}
-                  <span>{lab.tests.length} test{lab.tests.length === 1 ? "" : "s"}</span>
-                  {lab.home_collection && <span className="font-medium text-teal-700">Home collection available</span>}
-                  {lab.hospital_name && <span>Part of {lab.hospital_name}</span>}
-                </p>
-              </div>
-              <button type="button" onClick={() => { setLabId(null); setPicked([]); setAtHome(false); setDone(""); setError(""); }}
-                      aria-label="Close lab" className="btn-outline shrink-0 px-3 py-1.5 text-xs">
-                <Icon name="close" className="h-3.5 w-3.5" /> Close
-              </button>
+  // ---- The search: every connected lab, each with Open ----
+  if (!lab) {
+    return (
+      <Panel title={rec ? "Book the recommended tests" : "Book a lab test"}>
+        <div className="space-y-4" id="book-lab-test">
+          {rec && (
+            <div className="flex flex-wrap items-start justify-between gap-2 rounded-xl bg-teal-50 px-3.5 py-3 text-sm text-[#00295c]">
+              <span><span className="font-[650]">{rec.doctor_name} recommends:</span> {rec.tests.join(", ")}. Open any lab below.</span>
+              <button type="button" onClick={onClearRec} className="text-xs font-medium text-teal-700 hover:underline">Book other tests instead</button>
             </div>
-          </section>
-        )}
-        {lab && missing.length > 0 && (
-          <p role="note" className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">
-            {lab.name} doesn&apos;t list {missing.join(", ")}. Tick the matching test yourself, or choose another lab.
+          )}
+          <label className="block text-sm font-medium text-slate-700">
+            Find a lab
+            <input className="input mt-1" placeholder="Lab name, city or test (e.g. thyroid)" value={q} onChange={(e) => setQ(e.target.value)} />
+          </label>
+          {labs === null ? (
+            <SkeletonRows rows={2} />
+          ) : labs.length === 0 ? (
+            <EmptyState icon="flask" title="No labs found" text="Only labs connected with MediConnect are listed." />
+          ) : (
+            <ul aria-label="Labs" className="space-y-2">
+              {labs.map((l) => (
+                <li key={l.id} aria-label={l.name} className="flex items-center gap-3 rounded-xl border border-slate-200 p-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-blue-50 text-[#1f4f9e]">
+                    {l.logo_url ? <Logo src={l.logo_url} /> : <Icon name="flask" className="h-5 w-5" />}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-[650] text-[#00295c]">{l.name}</p>
+                    <p className="truncate text-xs text-slate-500">
+                      {placeLine(l)} · {l.tests.length} test{l.tests.length === 1 ? "" : "s"}
+                      {l.home_collection && " · Home collection"}
+                    </p>
+                  </div>
+                  <button type="button" onClick={() => chooseLab(l.id)} aria-label={`Open ${l.name}`}
+                          className="btn-outline shrink-0 px-3 py-1.5 text-xs">Open</button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+        </div>
+      </Panel>
+    );
+  }
+
+  // ---- The lab's profile: who they are, their tests, and the booking (owner request 2026-12-23) ----
+  const cheapest = lab.tests.length ? Math.min(...lab.tests.map((t) => Number(t.price))) : null;
+  const fastest = lab.tests.length ? Math.min(...lab.tests.map((t) => t.turnaround_hours)) : null;
+  const shownTests = lab.tests.filter((t) => matchesSearch(testQ, [t.name, t.code, t.sample_type_label, t.preparation]));
+  const hoursByDay = DAYS.map((d, i) => [d, lab.collection_hours.filter((h) => h.weekday === i)] as const).filter(([, hs]) => hs.length > 0);
+  const directions = directionsUrl(lab.name, { address: lab.address, city: lab.city, latitude: lab.latitude, longitude: lab.longitude, location_verified: lab.location_verified });
+
+  return (
+    <form onSubmit={place} id="book-lab-test" aria-label={`Lab: ${lab.name}`} className="space-y-6">
+      {/* Profile header */}
+      <section aria-label="Lab profile" className="dash-card overflow-hidden p-0">
+        <div className="h-20 bg-gradient-to-r from-[#00295c] via-[#1f4f9e] to-[#3b74c9]" />
+        <div className="px-6 pb-6">
+          <div className="-mt-10 flex flex-wrap items-end justify-between gap-4">
+            <span className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl bg-white text-[#1f4f9e] shadow-md ring-4 ring-white">
+              {lab.logo_url ? <Logo src={lab.logo_url} /> : <Icon name="flask" className="h-9 w-9" />}
+            </span>
+            <button type="button" onClick={closeLab} aria-label="Close lab" className="btn-outline bg-white px-4 py-2 text-sm">
+              <Icon name="close" className="h-4 w-4" /> Close
+            </button>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <h2 className="text-2xl font-[650] text-[#00295c]">{lab.name}</h2>
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-[650] text-emerald-700 ring-1 ring-emerald-200">
+              <Icon name="shield" className="h-3.5 w-3.5" /> On MediConnect
+            </span>
+          </div>
+          <p className="mt-1 text-sm text-slate-600">
+            Diagnostic laboratory{lab.hospital_name && <> · Part of <span className="font-medium text-[#00295c]">{lab.hospital_name}</span></>}
+            {lab.connected_since && <> · On MediConnect since {new Date(lab.connected_since).toLocaleDateString("en-IN", { month: "long", year: "numeric" })}</>}
           </p>
-        )}
-        {lab && (
-          <fieldset>
-            <legend className="text-sm font-medium text-slate-700">Tests at {lab.name}</legend>
-            {lab.tests.length === 0 ? (
-              <p className="mt-1 text-sm text-slate-500">This lab hasn&apos;t listed its tests yet. Call them: {lab.phone || "no phone listed"}.</p>
-            ) : (
-              <ul className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-100">
-                {lab.tests.map((t) => (
-                  <li key={t.id}>
-                    <label className="flex cursor-pointer items-start gap-3 px-3 py-2.5">
-                      <input type="checkbox" className="mt-1 h-4 w-4 accent-teal-600" checked={picked.includes(t.id)}
+          <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-700">
+            <span className="inline-flex items-center gap-1.5"><Icon name="pin" className="h-4 w-4 text-slate-400" /> {placeLine(lab)}</span>
+            {lab.phone && (
+              <a href={`tel:${lab.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1.5 hover:text-[#1f4f9e]">
+                <Icon name="phone" className="h-4 w-4 text-slate-400" /> {lab.phone}
+              </a>
+            )}
+            <a href={directions} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-medium text-[#1f4f9e] hover:underline">
+              <Icon name="map" className="h-4 w-4" /> Directions
+            </a>
+          </div>
+          <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[
+              ["Tests available", String(lab.tests.length)],
+              ["Prices from", cheapest === null ? "—" : fmtRupees(cheapest)],
+              ["Fastest result", fastest === null ? "—" : `${fastest} hours`],
+              ["Home collection", lab.home_collection ? "Available" : "Not offered"],
+            ].map(([k, v]) => (
+              <div key={k} className="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-slate-100">
+                <dt className="text-xs text-slate-500">{k}</dt>
+                <dd className="mt-0.5 text-base font-[650] text-[#00295c]">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      {rec && (
+        <div className="rounded-xl bg-teal-50 px-4 py-3 text-sm text-[#00295c]">
+          <span className="font-[650]">{rec.doctor_name} recommends:</span> {rec.tests.join(", ")}. The matching tests are ticked.
+        </div>
+      )}
+      {missing.length > 0 && (
+        <p role="note" className="rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+          {lab.name} doesn&apos;t list {missing.join(", ")}. Tick the matching test yourself, or close and open another lab.
+        </p>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        {/* Tests */}
+        <section aria-label={`Tests Available in ${lab.name}`} className="dash-card p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-base font-[650] text-[#00295c]">Tests Available in {lab.name}</h3>
+            {lab.tests.length > 5 && (
+              <input type="search" className="input w-full py-2 sm:w-60" placeholder="Search tests" aria-label="Search tests"
+                     value={testQ} onChange={(e) => setTestQ(e.target.value)} />
+            )}
+          </div>
+          {lab.tests.length === 0 ? (
+            <p className="text-sm text-slate-500">This lab hasn&apos;t listed its tests yet. Call them: {lab.phone || "no phone listed"}.</p>
+          ) : shownTests.length === 0 ? (
+            <p className="text-sm text-slate-500">No test matches &quot;{testQ}&quot;.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-100">
+              {shownTests.map((t) => {
+                const on = picked.includes(t.id);
+                return (
+                  <li key={t.id} className={on ? "bg-teal-50/60" : ""}>
+                    <label className="flex cursor-pointer items-start gap-3 px-4 py-3">
+                      <input type="checkbox" className="mt-1 h-4 w-4 accent-teal-600" checked={on}
                              onChange={(e) => setPicked(e.target.checked ? [...picked, t.id] : picked.filter((x) => x !== t.id))} />
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-[650] text-[#00295c]">{t.name}</span>
-                        <span className="block text-xs text-slate-500">
-                          {t.sample_type_label} · result in about {t.turnaround_hours} h{t.preparation && ` · ${t.preparation}`}
+                        <span className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500">
+                          <span>Sample: {t.sample_type_label}</span>
+                          <span>Result in about {t.turnaround_hours} h</span>
+                          {t.home_collection && lab.home_collection && <span className="font-medium text-teal-700">Home collection</span>}
                         </span>
+                        {t.preparation && <span className="mt-1 block text-xs text-amber-800">Before the test: {t.preparation}</span>}
                       </span>
-                      <span className="text-right">
-                        <span className="block text-sm font-[650] text-[#00295c]">{fmtRupees(t.price)}</span>
-                        {t.home_collection && lab.home_collection && <span className="block text-[10px] text-teal-700">Home Collection</span>}
-                      </span>
+                      <span className="text-sm font-[650] tabular-nums text-[#00295c]">{fmtRupees(t.price)}</span>
                     </label>
                   </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        {/* Booking + hours */}
+        <div className="space-y-6 lg:sticky lg:top-24 lg:self-start">
+          <section aria-label="Your booking" className="dash-card p-5">
+            <h3 className="mb-3 text-base font-[650] text-[#00295c]">Your booking</h3>
+            {chosen.length === 0 ? (
+              <p className="text-sm text-slate-500">Tick the tests you need.</p>
+            ) : (
+              <ul className="space-y-1.5 text-sm">
+                {chosen.map((t) => (
+                  <li key={t.id} className="flex justify-between gap-3">
+                    <span className="min-w-0 truncate text-slate-700">{t.name}</span>
+                    <span className="tabular-nums text-slate-700">{fmtRupees(t.price)}</span>
+                  </li>
                 ))}
+                <li className="flex justify-between gap-3 border-t border-slate-100 pt-2 font-[650] text-[#00295c]">
+                  <span>Total</span><span className="tabular-nums" data-testid="lab-booking-total">{fmtRupees(total)}</span>
+                </li>
               </ul>
             )}
-          </fieldset>
-        )}
-        {homeOk && (
-          <div className="space-y-3">
-            <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
-              <input type="checkbox" className="h-4 w-4 accent-teal-600" checked={atHome} onChange={(e) => setAtHome(e.target.checked)} />
-              Collect the sample at my home
+            {homeOk && (
+              <div className="mt-4 space-y-3">
+                <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+                  <input type="checkbox" className="h-4 w-4 accent-teal-600" checked={atHome} onChange={(e) => setAtHome(e.target.checked)} />
+                  Collect the sample at my home
+                </label>
+                {atHome && <HomePicker labId={lab.id} onChange={pickHome} />}
+              </div>
+            )}
+            <label className="mt-4 block text-sm font-medium text-slate-700">
+              Note to the lab <span className="font-normal text-slate-400">(optional)</span>
+              <input className="input mt-1" maxLength={500} placeholder="e.g. I can come in the morning"
+                     value={notes} onChange={(e) => setNotes(e.target.value)} />
             </label>
-            {atHome && <HomePicker labId={lab!.id} onChange={pickHome} />}
-          </div>
-        )}
-        {lab && (
-          <label className="block text-sm font-medium text-slate-700">
-            Note to the lab <span className="font-normal text-slate-400">(optional)</span>
-            <input className="input mt-1" maxLength={500} placeholder="e.g. I can come in the morning"
-                   value={notes} onChange={(e) => setNotes(e.target.value)} />
-          </label>
-        )}
-        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-        {done && <p role="status" className="text-sm text-teal-700">{done}</p>}
-        {lab && (
-          <button className="btn-solid rounded-xl px-5 py-2.5" disabled={busy || picked.length === 0 || (homeOk && atHome && !home)}>
-            {busy ? "Ordering…" : `Order ${picked.length || ""} test${picked.length === 1 ? "" : "s"}${picked.length ? ` · ${fmtRupees(total)}` : ""}`}
-          </button>
-        )}
-      </form>
-    </Panel>
+            {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
+            {done && <p role="status" className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{done}</p>}
+            <button className="btn-solid mt-4 w-full rounded-xl px-5 py-2.5" disabled={busy || picked.length === 0 || (homeOk && atHome && !home)}>
+              {busy ? "Ordering…" : `Order ${picked.length || ""} test${picked.length === 1 ? "" : "s"}${picked.length ? ` · ${fmtRupees(total)}` : ""}`}
+            </button>
+            <p className="mt-2 text-xs text-slate-500">The lab sends you the bill (My Payments); your report goes to My Medical Records.</p>
+          </section>
+
+          {hoursByDay.length > 0 && (
+            <section aria-label="Home collection hours" className="dash-card p-5">
+              <h3 className="mb-3 flex items-center gap-2 text-base font-[650] text-[#00295c]">
+                <Icon name="clock" className="h-4 w-4 text-slate-400" /> Home collection hours
+              </h3>
+              <dl className="space-y-1.5 text-sm">
+                {hoursByDay.map(([day, hs]) => (
+                  <div key={day} className="flex justify-between gap-3">
+                    <dt className="text-slate-500">{day}</dt>
+                    <dd className="text-right text-[#00295c]">{hs.map((h) => `${clock(h.start)} – ${clock(h.end)}`).join(", ")}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+        </div>
+      </div>
+    </form>
   );
 }
 
@@ -484,6 +604,7 @@ export function PatientLabTestsPage() {
   const { recs, load: loadRecs } = useRecommendations();
   const [booking, setBooking] = useState<LabRecommendation | null>(null);
   const [bookKey, setBookKey] = useState(0); // a fresh form for each recommendation picked (not when one is done)
+  const [labOpen, setLabOpen] = useState(false); // a lab's profile fills the page (2026-12-23)
   const open = (recs ?? []).filter((r) => r.status === "open");
   useHighlight(orders); // a notification may open one order (#lab-order-<id>)
   useHighlight(recs === null ? null : open); // … or one recommendation (#lab-rec-<id>)
@@ -491,7 +612,7 @@ export function PatientLabTestsPage() {
     <RoleGuard role="patient">
       <PageHeader icon="flask" title="Lab Tests" subtitle="Book tests at a lab on MediConnect and follow each one until it's completed. Reports go to My Medical Records." />
       <div className="mt-6 space-y-6">
-        {open.length > 0 && (
+        {open.length > 0 && !labOpen && (
           <Panel title={`Recommended by your doctor (${open.length})`}>
             <ul className="space-y-3">
               {open.map((r) => (
@@ -504,10 +625,10 @@ export function PatientLabTestsPage() {
             </ul>
           </Panel>
         )}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <OrderForm key={bookKey} rec={booking} onClearRec={() => setBooking(null)}
+        <div className={labOpen ? "" : "grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"}>
+          <OrderForm key={bookKey} rec={booking} onClearRec={() => setBooking(null)} onOpenChange={setLabOpen}
                      onPlaced={() => { load(); loadRecs(); }} />
-          <Panel title={`My lab orders${orders ? ` (${orders.length})` : ""}`}>
+          <Panel title={`My lab orders${orders ? ` (${orders.length})` : ""}`} className={labOpen ? "hidden" : undefined}>
             {error && <p role="alert" className="mb-3 text-sm text-red-600">{error}</p>}
             {orders === null ? <SkeletonRows rows={3} /> : orders.length === 0 ? (
               <EmptyState icon="flask" title="No lab orders yet" text="Tests a lab adds for you at its counter appear here too." />
