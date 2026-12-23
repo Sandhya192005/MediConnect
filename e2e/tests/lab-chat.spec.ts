@@ -63,6 +63,14 @@ test("a patient and a lab chat about an order", async ({ page, request }) => {
   await expect(chat.getByTestId("chat-message").last()).toContainText("No fasting needed.");
   await expect(chat.getByTestId("chat-message").first()).toContainText("Seen");
 
+  // Delete chat (2026-12-23): gone from the patient's view only; the lab keeps its copy.
+  page.once("dialog", (d) => d.accept());
+  await chat.getByRole("button", { name: "Delete chat" }).click();
+  await expect(chat.getByTestId("chat-message")).toHaveCount(0);
+  await expect(chat).toContainText("Ask the lab about these tests");
+  const L2 = await (await request.get(`${API}/api/lab/orders/${order.id}/messages/`, { headers: L })).json();
+  expect(L2.messages).toHaveLength(2);
+
   // Leave the shared patient without an open order.
   expect((await request.post(`${API}/api/labs/orders/${order.id}/cancel/`, { headers: P })).status()).toBe(200);
 });

@@ -130,7 +130,7 @@ class LabOrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets
             # A walk-in order with chat messages is listed too (2026-12-23): otherwise the lab could never see the
             # patient's messages on it.
             with_chat = LabOrder.objects.filter(lab=self.request.provider, source=LabOrder.Source.LAB,
-                                                messages__isnull=False).values("id")
+                                                messages__hidden_for_lab=False).values("id")
             qs = qs.filter(Q(source__in=[LabOrder.Source.PATIENT, LabOrder.Source.DOCTOR])
                            | Q(source=LabOrder.Source.LAB, status__in=[LabOrder.Status.ORDERED, LabOrder.Status.SAMPLE_COLLECTED,
                                                                         LabOrder.Status.PROCESSING])

@@ -376,7 +376,8 @@ class LabOrderMessage(models.Model):
     """
     The chat between a patient and the lab about one order's tests (owner request 2026-12-23). Only the order's
     patient and the lab's own account write and read it; doctors, hospitals and the platform admin never see it.
-    `read_at` = when the other side opened the chat.
+    `read_at` = when the other side opened the chat. "Delete chat" hides the messages for that side only (like
+    records: each side deletes only its own copy); a message both sides deleted is removed.
     """
 
     order = models.ForeignKey(LabOrder, on_delete=models.CASCADE, related_name="messages")
@@ -385,6 +386,8 @@ class LabOrderMessage(models.Model):
     body = models.CharField(max_length=1000)
     created_at = models.DateTimeField(auto_now_add=True)
     read_at = models.DateTimeField(null=True, blank=True)
+    hidden_for_patient = models.BooleanField(default=False)
+    hidden_for_lab = models.BooleanField(default=False)
 
     class Meta:
         db_table = "lab_order_message"

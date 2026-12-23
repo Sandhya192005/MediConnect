@@ -1,7 +1,7 @@
 """Chat between a patient and a lab about one order (owner request 2026-12-23)."""
 import pytest
 
-from apps.labs.models import LabOrder, LabOrderItem
+from apps.labs.models import LabOrder, LabOrderItem, LabOrderMessage
 from apps.labs.tests import client_for, make_lab, world  # noqa: F401  (fixture)
 from apps.notifications.models import Notification
 
@@ -93,3 +93,31 @@ def test_a_walk_in_order_with_messages_is_on_test_orders(world):
     client_for(w["patient"]).post(f"/api/labs/orders/{o.id}/messages/", {"body": "Is my report final?"}, format="json")
     assert ids().count(o.id) == 1  # listed once, with its chat
     assert o.id in [x["id"] for x in lab.get("/api/lab/orders/?online=1&status=report_ready").json()]
+
+
+@pytest.mark.django_db
+def test_delete_chat_hides_it_for_that_side_only(world):
+    """Owner request 2026-12-23: Delete chat. Each side deletes only its own copy (like records)."""
+    w = world
+    o = order_for(w)
+    patient, lab = client_for(w["patient"]), client_for(w["lab_user"])
+    patient.post(f"/api/labs/orders/{o.id}/messages/", {"body": "Question"}, format="json")
+    lab.post(f"/api/lab/orders/{o.id}/messages/", {"body": "Answer"}, format="json")
+    assert patient.get("/api/labs/chat-unread/").json() == {str(o.id): 1}
+
+    # The patient deletes: gone for them (and no unread left), still there for the lab.
+    assert patient.delete(f"/api/labs/orders/{o.id}/messages/").status_code == 204
+    assert patient.get(f"/api/labs/orders/{o.id}/messages/").json()["messages"] == []
+    assert patient.get("/api/labs/chat-unread/").json() == {}
+    assert [m["body"] for m in lab.get(f"/api/lab/orders/{o.id}/messages/").json()["messages"]] == ["Question", "Answer"]
+    # A new message after the delete shows for both.
+    patient.post(f"/api/labs/orders/{o.id}/messages/", {"body": "One more"}, format="json")
+    assert [m["body"] for m in patient.get(f"/api/labs/orders/{o.id}/messages/").json()["messages"]] == ["One more"]
+
+    # The lab deletes too: messages both sides deleted leave the database; "One more" stays for the patient.
+    assert lab.delete(f"/api/lab/orders/{o.id}/messages/").status_code == 204
+    assert lab.get(f"/api/lab/orders/{o.id}/messages/").json()["messages"] == []
+    assert [m.body for m in LabOrderMessage.objects.filter(order=o)] == ["One more"]
+    # Nobody else can delete it.
+    other_lab, other_user = make_lab("Other Labs")
+    assert client_for(other_user).delete(f"/api/lab/orders/{o.id}/messages/").status_code == 404

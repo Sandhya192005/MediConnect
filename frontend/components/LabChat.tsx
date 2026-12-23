@@ -36,6 +36,21 @@ export function LabChat({ orderId, side, other, tests, onRead }: {
   }, [load]);
   useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [count]);
 
+  // Delete chat (2026-12-23): only from this side's view; the other side keeps its copy.
+  async function remove() {
+    if (!window.confirm(`Delete this chat? It goes from your view only; ${other} keeps their copy.`)) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api(base, { method: "DELETE" });
+      load();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function send(e: React.FormEvent) {
     e.preventDefault();
     if (!text.trim()) return;
@@ -58,10 +73,16 @@ export function LabChat({ orderId, side, other, tests, onRead }: {
     <section aria-label={`Chat with ${other}`} className="overflow-hidden rounded-xl ring-1 ring-slate-200">
       <div className="flex items-center gap-2 bg-[#00295c] px-4 py-2.5 text-white">
         <Icon name="chat" className="h-4 w-4" />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-[650]">Chat with {other}</p>
           <p className="truncate text-[11px] text-blue-100">About: {tests}</p>
         </div>
+        {count > 0 && (
+          <button type="button" onClick={remove} disabled={busy}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium text-blue-100 ring-1 ring-white/30 hover:bg-white/10 hover:text-white">
+            <Icon name="close" className="h-3 w-3" /> Delete chat
+          </button>
+        )}
       </div>
       <div role="log" aria-label="Conversation" className="max-h-80 min-h-32 space-y-2 overflow-y-auto bg-[#f3f6fb] px-3 py-3">
         {thread === null ? (

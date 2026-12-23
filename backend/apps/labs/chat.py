@@ -5,6 +5,7 @@ Chat between a patient and a lab about one lab order (owner request 2026-12-23).
   POST /api/labs/orders/<id>/messages/   {"body": "..."}
   GET  /api/lab/orders/<id>/messages/    the lab: its own orders only
   POST /api/lab/orders/<id>/messages/
+  DELETE /api/labs/orders/<id>/messages/  or  /api/lab/orders/<id>/messages/   "Delete chat": for the asker only
   GET  /api/labs/chat-unread/  and  /api/lab/chat-unread/   {order_id: unread count} for the asker
 
 Opening the chat (GET) marks the other side's messages read. A cancelled order's chat stays readable but takes no
@@ -36,10 +37,15 @@ class MessageSerializer(serializers.ModelSerializer):
         return m.order.lab.name if m.from_lab else m.order.patient.get_full_name() or "Patient"
 
 
+def _hidden(from_lab: bool) -> str:
+    return "hidden_for_lab" if from_lab else "hidden_for_patient"
+
+
 def _thread(order, from_lab: bool):
     # Opening the chat reads what the other side wrote.
-    order.messages.filter(from_lab=not from_lab, read_at__isnull=True).update(read_at=timezone.now())
-    msgs = order.messages.select_related("order__lab", "order__patient")
+    visible = order.messages.filter(**{_hidden(from_lab): False})
+    visible.filter(from_lab=not from_lab, read_at__isnull=True).update(read_at=timezone.now())
+    msgs = visible.select_related("order__lab", "order__patient")
     return {"order": order.id, "can_write": order.status != LabOrder.Status.CANCELLED,
             "messages": MessageSerializer(msgs, many=True).data}
 
@@ -55,6 +61,13 @@ def _post(request, order, from_lab: bool):
     m = LabOrderMessage.objects.create(order=order, sender=request.user, from_lab=from_lab, body=body)
     _notify_other_side(order, from_lab, body)
     return Response(MessageSerializer(m).data, status=201)
+
+
+def _delete(order, from_lab: bool):
+    """Delete chat: hide every message so far for this side; the other side keeps its copy (owner request 2026-12-23)."""
+    order.messages.filter(**{_hidden(from_lab): False}).update(**{_hidden(from_lab): True})
+    order.messages.filter(hidden_for_patient=True, hidden_for_lab=True).delete()  # nobody sees these any more
+    return Response(status=204)
 
 
 def _notify_other_side(order, from_lab: bool, body: str):
@@ -80,7 +93,8 @@ class _Unread(APIView):
         raise NotImplementedError
 
     def get(self, request):
-        rows = (LabOrderMessage.objects.filter(order__in=self.orders(request), from_lab=not self.from_lab, read_at__isnull=True)
+        rows = (LabOrderMessage.objects.filter(order__in=self.orders(request), from_lab=not self.from_lab, read_at__isnull=True,
+                                               **{_hidden(self.from_lab): False})
                 .values("order").annotate(n=Count("id")))
         return Response({str(r["order"]): r["n"] for r in rows})
 
@@ -97,6 +111,9 @@ class PatientOrderChatView(APIView):
     def post(self, request, pk):
         return _post(request, self.order(request, pk), from_lab=False)
 
+    def delete(self, request, pk):
+        return _delete(self.order(request, pk), from_lab=False)
+
 
 class LabOrderChatView(APIView):
     permission_classes = [IsLab]
@@ -109,6 +126,9 @@ class LabOrderChatView(APIView):
 
     def post(self, request, pk):
         return _post(request, self.order(request, pk), from_lab=True)
+
+    def delete(self, request, pk):
+        return _delete(self.order(request, pk), from_lab=True)
 
 
 class PatientChatUnreadView(_Unread):
