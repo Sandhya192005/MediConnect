@@ -1,4 +1,4 @@
-import { fmtDate, type MedicalRecord } from "./types";
+import { fmtDate, type LabOrder, type MedicalRecord } from "./types";
 
 /**
  * Search on a page's own list (owner request 2026-12-22: the patient's records, prescriptions and payments).
@@ -29,3 +29,9 @@ export function billSearchParts(b: Bill) {
 
 /** " (3)" normally; " (1 of 3)" while searching. */
 export const countLabel = (q: string, shown: number, all: number) => (q.trim() ? ` (${shown} of ${all})` : ` (${all})`);
+
+/** What a lab order can be found by (My Lab Orders, 2026-12-23): tests, lab, status, sample ID, bill, date, amount. */
+export function labOrderSearchParts(o: LabOrder) {
+  return [...o.items.map((i) => i.name), o.lab.name, o.lab.city, o.status_label, o.status === "report_ready" ? "completed" : "",
+    o.sample_id, o.source_label, o.ordered_by_name, o.bill?.number, o.created_at.slice(0, 10), fmtDate(o.created_at), String(Number(o.total))];
+}

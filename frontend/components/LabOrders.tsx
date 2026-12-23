@@ -4,7 +4,8 @@ import { useHighlight } from "@/lib/highlight";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
-import { matchesSearch } from "@/lib/search";
+import { countLabel, labOrderSearchParts, matchesSearch } from "@/lib/search";
+import ListSearch from "./ListSearch";
 import {
   fmtDate,
   fmtDateTime,
@@ -130,9 +131,17 @@ export function ResultsTable({ order }: { order: LabOrder }) {
 }
 
 /** One order, as patients and doctors see it. */
+/**
+ * One order on My Lab Orders. Closed it shows what, where and the status; Open shows the tracking (the timeline,
+ * home visit, report, bill) and Close hides it again (owner request 2026-12-23). A notification link
+ * (#lab-order-<id>) opens its order.
+ */
 function OrderCard({ order, viewer, onChange }: { order: LabOrder; viewer: "patient" | "doctor"; onChange: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [open, setOpen] = useState(false);
+  useEffect(() => { if (window.location.hash === `#lab-order-${order.id}`) setOpen(true); }, [order.id]);
+  const what = order.items.map((i) => i.name).join(", ");
 
   async function cancel() {
     if (!window.confirm("Cancel this lab order?")) return;
@@ -153,7 +162,7 @@ function OrderCard({ order, viewer, onChange }: { order: LabOrder; viewer: "pati
       <div className="flex flex-wrap items-start gap-3">
         <IconTile icon="flask" tone="rose" size="sm" />
         <div className="min-w-0 flex-1">
-          <p className="font-[650] text-[#00295c]">{order.items.map((i) => i.name).join(", ")}</p>
+          <p className="font-[650] text-[#00295c]">{what}</p>
           <p className="text-xs text-slate-500">
             {viewer === "doctor" && <>{order.patient.name} · <span className="font-mono">{order.patient.patient_id}</span> · </>}
             {order.lab.name}, {order.lab.city}
@@ -165,8 +174,16 @@ function OrderCard({ order, viewer, onChange }: { order: LabOrder; viewer: "pati
             {order.referred_by_hospital_name && ` · prescription from ${order.referred_by_hospital_name} (shared with them)`}
           </p>
         </div>
-        <LabStatusPill order={order} patient={viewer === "patient"} />
+        <div className="flex flex-col items-end gap-2">
+          <LabStatusPill order={order} patient={viewer === "patient"} />
+          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={`lab-order-${order.id}-track`}
+                  aria-label={`${open ? "Close" : "Open"} tracking: ${what}`} className="btn-outline px-3 py-1 text-xs">
+            {open ? "Close" : "Open"}
+          </button>
+        </div>
       </div>
+      {open && (
+      <div id={`lab-order-${order.id}-track`} className="space-y-3">
       <LabSteps order={order} patient={viewer === "patient"} />
       <HomeVisitLine order={order} />
       {viewer === "patient" && <HomeVisitActions order={order} onChange={onChange} />}
@@ -198,6 +215,8 @@ function OrderCard({ order, viewer, onChange }: { order: LabOrder; viewer: "pati
         <button onClick={cancel} disabled={busy} className="btn border border-red-200 bg-white px-3 py-1.5 text-xs text-red-700 hover:bg-red-50">
           Cancel order
         </button>
+      )}
+      </div>
       )}
     </li>
   );
@@ -517,6 +536,8 @@ export function PatientLabTestsPage() {
   const { orders, error, load } = useOrders();
   const { recs, load: loadRecs } = useRecommendations();
   const open = (recs ?? []).filter((r) => r.status === "open");
+  const [q, setQ] = useState("");
+  const shown = (orders ?? []).filter((o) => matchesSearch(q, labOrderSearchParts(o)));
   useHighlight(orders); // a notification may open one order (#lab-order-<id>)
   useHighlight(recs === null ? null : open); // … or one recommendation (#lab-rec-<id>)
   // My Lab Orders (owner request 2026-12-23): only what the patient ordered (and what a doctor recommends).
@@ -534,13 +555,21 @@ export function PatientLabTestsPage() {
             </ul>
           </Panel>
         )}
-        <Panel title={`Your orders${orders ? ` (${orders.length})` : ""}`}>
+        <Panel title={`Your orders${orders ? countLabel(q, shown.length, orders.length) : ""}`}>
           {error && <p role="alert" className="mb-3 text-sm text-red-600">{error}</p>}
           {orders === null ? <SkeletonRows rows={3} /> : orders.length === 0 ? (
             <EmptyState icon="flask" title="No lab orders yet"
                         text="Find a lab in Pharmacies & Labs, open it and book. Tests a lab adds for you at its counter appear here too." />
           ) : (
-            <ul className="space-y-3">{orders.map((o) => <OrderCard key={o.id} order={o} viewer="patient" onChange={load} />)}</ul>
+            <div className="space-y-4">
+              <ListSearch value={q} onChange={setQ} label="Search my lab orders"
+                          placeholder="Search by test, lab, status, sample ID or bill number" />
+              {shown.length === 0 ? (
+                <EmptyState icon="search" title="No orders match" text={`Nothing matches "${q.trim()}". Try another word, or clear the search.`} />
+              ) : (
+                <ul className="space-y-3">{shown.map((o) => <OrderCard key={o.id} order={o} viewer="patient" onChange={load} />)}</ul>
+              )}
+            </div>
           )}
         </Panel>
       </div>

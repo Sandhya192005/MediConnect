@@ -197,6 +197,10 @@ Owner request: **one Connection Requests page** for hospitals, pharmacies, labs 
 - Fixed on the way: the doctor request list reused a shared queryset, so "All requests" kept showing its first answer until the server restarted (`REQ_QS.all()`; regression test `test_the_request_list_is_fresh_on_every_call`).
 - e2e: `platform.spec.ts` checks the Waiting, Accepted and All requests tabs.
 
+#### My Lab Orders: search, and Open/Close for each order's tracking (2026-12-23)
+
+Owner request: a **search box** on Your orders (`ListSearch`, `labOrderSearchParts` in `lib/search.ts`: tests, lab, city, status, "completed", sample ID, who ordered, bill number, date, amount; every word must match; the count shows "(1 of 4)"). Each order now shows only its summary (tests, lab, amount, date, status); **Open** (`Open tracking: <tests>`, `aria-expanded`) shows the tracking (timeline, home visit, report link, bill, note, Cancel order) and **Close** hides it. A notification link to `#lab-order-<id>` opens that order. e2e `lab.spec.ts` checks the search and Open/Close; `lab-home.spec.ts` opens the order before checking the home visit.
+
 #### Book a lab test from the lab's page; "My Lab Orders" (2026-12-23)
 
 Owner request: patients find a lab in **Pharmacies & Labs**, open its page and book there; the old Book Lab Test page becomes **My Lab Orders** and lists only what they ordered.

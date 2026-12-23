@@ -181,6 +181,18 @@ test("a patient books a lab test and sees the flagged result and trend", async (
   await page.goto("/patient/lab-tests");
   const done = page.getByRole("listitem").filter({ hasText: lab.name }).filter({ has: page.getByTestId("lab-status") }).first();
   await expect(done.getByTestId("lab-status")).toHaveText("Completed");
+  // The search finds it by lab name, and a word that isn't there shows none (2026-12-23).
+  await page.getByLabel("Search my lab orders").fill("nothing-like-this");
+  await expect(page.getByText("No orders match")).toBeVisible();
+  await page.getByLabel("Search my lab orders").fill(lab.name);
+  await expect(done).toBeVisible();
+  // Closed, only the summary shows; Open shows the tracking, Close hides it again.
+  await expect(done.getByRole("list", { name: "Progress" })).toHaveCount(0);
+  await done.getByRole("button", { name: /^Open tracking:/ }).click();
+  await expect(done.getByRole("list", { name: "Progress" })).toBeVisible();
+  await done.getByRole("button", { name: /^Close tracking:/ }).click();
+  await expect(done.getByRole("list", { name: "Progress" })).toHaveCount(0);
+  await done.getByRole("button", { name: /^Open tracking:/ }).click();
   await expect(done.getByRole("list", { name: "Progress" }).locator("[aria-current=step]")).toContainText("Completed");
   await expect(done.getByText("126 mg/dL")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "My results over time" })).toHaveCount(0);

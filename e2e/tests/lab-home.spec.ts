@@ -45,6 +45,7 @@ test("a patient books a home visit and the lab collects the sample", async ({ pa
   await expect(page.getByRole("status")).toContainText("A collector will come");
   await page.getByRole("link", { name: "See it in My Lab Orders" }).click();
   const mine = page.getByRole("listitem").filter({ hasText: lab.name }).filter({ has: page.getByTestId("lab-status") }).first();
+  await mine.getByRole("button", { name: /^Open tracking:/ }).click(); // tracking opens on Open (2026-12-23)
   await expect(mine.getByTestId("home-visit")).toContainText("Priya Home");
   await page.getByRole("button", { name: "Log out" }).click();
 
