@@ -127,9 +127,14 @@ class LabOrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets
         if p.get("online"):
             # Test Orders (2026-12-14): orders from patients and doctors, plus older walk-in orders still in
             # progress. Walk-in reports are finished at once and live in Patient Reports and Bills.
+            # A walk-in order with chat messages is listed too (2026-12-23): otherwise the lab could never see the
+            # patient's messages on it.
+            with_chat = LabOrder.objects.filter(lab=self.request.provider, source=LabOrder.Source.LAB,
+                                                messages__isnull=False).values("id")
             qs = qs.filter(Q(source__in=[LabOrder.Source.PATIENT, LabOrder.Source.DOCTOR])
                            | Q(source=LabOrder.Source.LAB, status__in=[LabOrder.Status.ORDERED, LabOrder.Status.SAMPLE_COLLECTED,
-                                                                        LabOrder.Status.PROCESSING]))
+                                                                        LabOrder.Status.PROCESSING])
+                           | Q(id__in=with_chat))
         if q := p.get("q", "").strip():
             qs = qs.filter(Q(sample_id__iexact=q) | Q(patient__patient_profile__patient_id__iexact=q)
                            | Q(patient__first_name__icontains=q) | Q(patient__last_name__icontains=q))

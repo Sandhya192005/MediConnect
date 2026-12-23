@@ -79,3 +79,17 @@ def test_empty_long_and_cancelled(world):
     assert r.status_code == 400 and "cancelled" in r.json()["detail"]
     thread = c.get(f"/api/labs/orders/{o.id}/messages/").json()
     assert thread["can_write"] is False and len(thread["messages"]) == 1  # still readable
+
+
+@pytest.mark.django_db
+def test_a_walk_in_order_with_messages_is_on_test_orders(world):
+    """Owner report 2026-12-23: the lab never saw a patient's message on an order it added at its counter."""
+    w = world
+    o = LabOrder.objects.create(lab=w["lab"], patient=w["patient"], source="lab", status="report_ready")
+    LabOrderItem.objects.create(order=o, test=w["cbc"], name="Complete blood count", price=400)
+    lab = client_for(w["lab_user"])
+    ids = lambda: [x["id"] for x in lab.get("/api/lab/orders/?online=1").json()]  # noqa: E731
+    assert o.id not in ids()  # a finished walk-in lives in Patients
+    client_for(w["patient"]).post(f"/api/labs/orders/{o.id}/messages/", {"body": "Is my report final?"}, format="json")
+    assert ids().count(o.id) == 1  # listed once, with its chat
+    assert o.id in [x["id"] for x in lab.get("/api/lab/orders/?online=1&status=report_ready").json()]

@@ -269,6 +269,16 @@ export function LabOrdersPage() {
             </button>
           ))}
         </div>
+        {(() => {
+          // New messages on orders this tab doesn't show (e.g. a finished order while on To do): say so.
+          const hidden = Object.keys(unread).filter((id) => !(orders ?? []).some((o) => String(o.id) === id)).length;
+          return orders !== null && hidden > 0 && (
+            <p role="status" className="flex flex-wrap items-center gap-3 rounded-xl bg-blue-50 px-4 py-3 text-sm text-[#00295c] ring-1 ring-blue-100">
+              <Icon name="chat" className="h-4 w-4" /> New messages on {hidden} order{hidden === 1 ? "" : "s"} not shown here.
+              <button type="button" onClick={() => { setSource(""); setQ(""); setTab("all"); }} className="font-[650] underline">Show all orders</button>
+            </p>
+          );
+        })()}
         <Panel title={`Orders${orders ? ` (${orders.length})` : ""}`}>
           <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
             <div role="group" aria-label="Show" className="inline-flex rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200">
