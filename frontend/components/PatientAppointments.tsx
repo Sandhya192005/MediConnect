@@ -18,8 +18,9 @@ import StatusBadge from "./StatusBadge";
 
 /**
  * My Appointments as one list (owner request 2026-12-23: "like My Payments", not three lists one after another).
- * Every kind together, sorted by date: MediConnect bookings, appointment requests (hospitals without online
- * booking) and visits booked directly with a hospital. One search, a Type filter with counts and Upcoming / Past.
+ * Every kind together, sorted by date: MediConnect bookings (requests to hospitals without online booking are shown
+ * as MediConnect bookings too, owner request 2026-12-23) and visits booked directly with a hospital. One search,
+ * a Type filter with counts and Upcoming / Past.
  * Each row keeps its old actions, `id` (#appointment-…, #request-…, #booked-direct-…) and name.
  */
 type Type = "booking" | "request" | "direct";
@@ -30,7 +31,8 @@ type Row =
 
 const TYPES: Record<Type, { label: string; plural: string; icon: string; tone: Tone; badge: string }> = {
   booking: { label: "MediConnect booking", plural: "MediConnect bookings", icon: "calendar", tone: "teal", badge: "bg-blue-50 text-[#1f4f9e] ring-blue-200" },
-  request: { label: "Appointment request", plural: "Requests", icon: "mail", tone: "orange", badge: "bg-orange-50 text-orange-800 ring-orange-200" },
+  // Requests are shown as MediConnect bookings (owner request 2026-12-23: no separate "Requests").
+  request: { label: "MediConnect booking", plural: "MediConnect bookings", icon: "calendar", tone: "teal", badge: "bg-blue-50 text-[#1f4f9e] ring-blue-200" },
   direct: { label: "Booked directly", plural: "Booked directly", icon: "hospital", tone: "indigo", badge: "bg-indigo-50 text-indigo-700 ring-indigo-200" },
 };
 const REQ_STYLES: Record<AppointmentRequest["status"], string> = {
@@ -104,7 +106,8 @@ export default function PatientAppointments() {
 
   const all = useMemo(() => rows ?? [], [rows]);
   const searched2 = useMemo(() => all.filter((r) => matchesSearch(q, searchParts(r))), [all, q]);
-  const shown = searched2.filter((r) => !type || r.type === type);
+  const kindOf = (r: Row): Type => (r.type === "direct" ? "direct" : "booking"); // requests count as MediConnect bookings
+  const shown = searched2.filter((r) => !type || kindOf(r) === type);
 
   return (
     <section aria-label="Appointments" className="dash-card p-5">
@@ -127,9 +130,9 @@ export default function PatientAppointments() {
         <ListSearch value={q} onChange={setQ} label="Search my appointments" placeholder="Search by doctor, hospital, specialty, reason or status" />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div role="group" aria-label="Type" className="flex flex-wrap gap-2">
-            {([["", "All"], ...(Object.keys(TYPES) as Type[]).map((t) => [t, TYPES[t].plural])] as ["" | Type, string][]).map(([t, label]) => (
+            {([["", "All"], ["booking", TYPES.booking.plural], ["direct", TYPES.direct.plural]] as ["" | Type, string][]).map(([t, label]) => (
               <button key={label} type="button" onClick={() => setType(t)} aria-pressed={type === t} className={type === t ? "chip chip-active" : "chip"}>
-                {label} ({t ? searched2.filter((r) => r.type === t).length : searched2.length})
+                {label} ({t ? searched2.filter((r) => kindOf(r) === t).length : searched2.length})
               </button>
             ))}
           </div>
@@ -224,7 +227,7 @@ function BookingRow({ a, upcoming, act }: { a: Appointment; upcoming: boolean; a
 function RequestRow({ r, act }: { r: AppointmentRequest; act: Act }) {
   const confirmed = r.status === "confirmed" && r.confirmed_date && r.confirmed_time;
   return (
-    <li id={`request-${r.id}`} aria-label={`Request to ${r.hospital_name}`} className={ROW}>
+    <li id={`request-${r.id}`} aria-label={`Booking at ${r.hospital_name}, ${fmtDay(reqDate(r))}`} className={ROW}>
       <DateTile date={new Date(reqDate(r) + "T00:00")} time={confirmed ? fmtHms(r.confirmed_time!) : undefined}
                 muted={r.status === "declined" || r.status === "cancelled"} />
       <div className="flex min-w-0 flex-1 items-start gap-3">
@@ -241,7 +244,7 @@ function RequestRow({ r, act }: { r: AppointmentRequest; act: Act }) {
                   {r.assigned_doctor_name ? ` · ${r.assigned_doctor_name}${r.assigned_department ? ` (${r.assigned_department})` : ""}` : ""}</span>
               : <span>{fmtDay(r.preferred_date)} · {r.preferred_time}{r.doctor_name ? ` · ${r.doctor_name}` : ""}{r.doctor_department ? ` (${r.doctor_department})` : ""}</span>}
           </p>
-          {r.status === "pending" && <p className="text-sm text-slate-500">Not a booking until the hospital confirms it.</p>}
+          {r.status === "pending" && <p className="text-sm text-slate-500">Waiting for the hospital to confirm the time.</p>}
           {r.reassigned && <p className="text-sm text-slate-600">You asked for {r.doctor_name}, who isn&apos;t available, so the hospital gave you {r.assigned_doctor_name}.</p>}
           {r.admin_note && <p className="text-sm text-slate-500">{r.status === "declined" ? "Reason" : "Note"}: {r.admin_note}</p>}
           {(r.status === "pending" || r.status === "confirmed") && (
