@@ -136,7 +136,7 @@ export default function MyPaymentsPage() {
                       </div>
                       <span className="text-right text-sm font-[650] tabular-nums text-[#00295c]">{fmtMoney(s.total)}</span>
                       <Link href={K.href(s.id)} aria-label={`${K.open} ${s.number}`} className="btn-outline justify-self-end px-3 py-1.5 text-xs">
-                        <Icon name="file" className="h-3.5 w-3.5" /> View
+                        <Icon name="file" className="h-3.5 w-3.5" /> Bill
                       </Link>
                     </li>
                   );
