@@ -197,6 +197,13 @@ Owner request: **one Connection Requests page** for hospitals, pharmacies, labs 
 - Fixed on the way: the doctor request list reused a shared queryset, so "All requests" kept showing its first answer until the server restarted (`REQ_QS.all()`; regression test `test_the_request_list_is_fresh_on_every_call`).
 - e2e: `platform.spec.ts` checks the Waiting, Accepted and All requests tabs.
 
+#### Chat between a patient and a lab about an order (2026-12-23)
+
+Owner request: a chat box between the patient and the lab, based on the tests. One conversation per lab order.
+- **Backend** (`labs/chat.py`, model `LabOrderMessage`, table `lab_order_message`, migration `labs/0009`): `GET/POST /api/labs/orders/<id>/messages/` (the order's patient only) and `/api/lab/orders/<id>/messages/` (the order's lab only); `GET /api/labs/chat-unread/` and `/api/lab/chat-unread/` give `{order_id: unread}`. Opening the chat marks the other side's messages read (`read_at`, shown as "Seen"). 1–1000 characters; a cancelled order's chat stays readable but closed. Each message notifies the other side in the app (`kind="lab_chat"`, "Message from …", "About <tests>: …"), but not again while the last one is unread. Doctors, hospitals and the platform admin never see it. Tests `apps/labs/test_chat.py`.
+- **Frontend** (`components/LabChat.tsx`: `LabChat`, `ChatButton`, `useChatUnread`): a **Chat** button with a red unread count on each order on My Lab Orders and on the lab's Test Orders; the box shows "About: <tests>", bubbles by day, Sent/Seen, Enter to send (Shift+Enter for a new line); it refreshes on live notifications and every 10 s while open. A chat notification opens that order (the lab's list switches to All).
+- e2e `lab-chat.spec.ts`. Database backup: `mediconnect-before-lab-chat-2026-12-23.dump`.
+
 #### My Lab Orders: search, and Open/Close for each order's tracking (2026-12-23)
 
 Owner request: a **search box** on Your orders (`ListSearch`, `labOrderSearchParts` in `lib/search.ts`: tests, lab, city, status, "completed", sample ID, who ordered, bill number, date, amount; every word must match; the count shows "(1 of 4)"). Each order now shows only its summary (tests, lab, amount, date, status); **Open** (`Open tracking: <tests>`, `aria-expanded`) shows the tracking (timeline, home visit, report link, bill, note, Cancel order) and **Close** hides it. A notification link to `#lab-order-<id>` opens that order. e2e `lab.spec.ts` checks the search and Open/Close; `lab-home.spec.ts` opens the order before checking the home visit.

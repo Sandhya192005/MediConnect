@@ -16,6 +16,8 @@ import Link from "next/link";
 import { EmptyState, IconTile, Panel, SkeletonRows } from "./DashboardShell";
 import Icon from "./Icons";
 import { HomeVisitLine, LabStatusPill, LabSteps, num, ResultsTable } from "./LabOrders";
+import { ChatButton, LabChat, useChatUnread } from "./LabChat";
+import { useHighlight } from "@/lib/highlight";
 import PageHeader from "./PageHeader";
 import RoleGuard from "./RoleGuard";
 
@@ -229,6 +231,9 @@ export function LabOrdersPage() {
   const [counts, setCounts] = useState<Record<"all" | "hospital" | "own", number> | null>(null);
   const [tab, setTab] = useState<Tab>("open");
   const [q, setQ] = useState("");
+  const { unread, reload: reloadUnread } = useChatUnread("lab");
+  // A chat notification links to one order (#lab-order-<id>): show All so it's on the list whatever its status.
+  useEffect(() => { if (window.location.hash.startsWith("#lab-order-")) setTab("all"); }, []);
   const [orders, setOrders] = useState<LabOrder[] | null>(null);
   const [staff, setStaff] = useState<ProviderStaffMember[]>([]);
   const [error, setError] = useState("");
@@ -245,6 +250,7 @@ export function LabOrdersPage() {
     const t = setTimeout(load, 250);
     return () => clearTimeout(t);
   }, [load]);
+  useHighlight(orders); // scroll to the order a notification links to
   useEffect(() => {
     api<ProviderStaffMember[]>("/api/provider/staff/?status=active").then(setStaff).catch(() => {});
   }, []);
@@ -279,7 +285,9 @@ export function LabOrdersPage() {
           {orders === null ? <SkeletonRows rows={3} /> : orders.length === 0 ? (
             <EmptyState icon="flask" title={q ? "No orders match" : tab === "open" ? "Nothing to do" : "No orders here"} />
           ) : (
-            <ul className="space-y-3">{orders.map((o) => <LabOrderRow key={o.id} order={o} staff={staff} onChange={load} />)}</ul>
+            <ul className="space-y-3">{orders.map((o) => (
+              <LabOrderRow key={o.id} order={o} staff={staff} onChange={load} unread={unread[String(o.id)] ?? 0} onChatRead={reloadUnread} />
+            ))}</ul>
           )}
         </Panel>
       </div>
@@ -291,8 +299,14 @@ const NEXT: Partial<Record<LabOrderStatus, string>> = {
   ordered: "Sample collected", sample_collected: "Start processing", processing: "Upload report",
 };
 
-function LabOrderRow({ order, staff, onChange }: { order: LabOrder; staff: ProviderStaffMember[]; onChange: () => void }) {
+function LabOrderRow({ order, staff, onChange, unread, onChatRead }: {
+  order: LabOrder; staff: ProviderStaffMember[]; onChange: () => void; unread: number; onChatRead: () => void;
+}) {
   const [open, setOpen] = useState(order.status !== "report_ready" && order.status !== "cancelled");
+  // The chat with the patient (2026-12-23); a notification link (#lab-order-<id>) opens it.
+  const [chat, setChat] = useState(false);
+  useEffect(() => { if (window.location.hash === `#lab-order-${order.id}`) setChat(true); }, [order.id]);
+  const tests = order.items.map((i) => i.name).join(", ");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [collector, setCollector] = useState("");
@@ -328,7 +342,7 @@ function LabOrderRow({ order, staff, onChange }: { order: LabOrder; staff: Provi
   }
 
   return (
-    <li aria-label={`Order for ${order.patient.name}`} className="rounded-xl border border-slate-100 p-4">
+    <li id={`lab-order-${order.id}`} aria-label={`Order for ${order.patient.name}`} className="rounded-xl border border-slate-100 p-4">
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="font-[650] text-[#00295c]">
@@ -344,8 +358,10 @@ function LabOrderRow({ order, staff, onChange }: { order: LabOrder; staff: Provi
           </p>
         </div>
         <LabStatusPill order={order} />
+        <ChatButton open={chat} unread={unread} onClick={() => setChat(!chat)} label={order.patient.name} />
         <button onClick={() => setOpen(!open)} aria-expanded={open} className="btn-outline px-3 py-1.5 text-xs">{open ? "Close" : "Open"}</button>
       </div>
+      {chat && <div className="mt-3"><LabChat orderId={order.id} side="lab" other={order.patient.name} tests={tests} onRead={onChatRead} /></div>}
 
       {open && (
         <div className="mt-4 space-y-4 border-t border-slate-100 pt-4">

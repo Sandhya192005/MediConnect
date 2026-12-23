@@ -370,3 +370,27 @@ class LabPatient(models.Model):
 
     def __str__(self):
         return f"{self.patient} at {self.lab.name}"
+
+
+class LabOrderMessage(models.Model):
+    """
+    The chat between a patient and the lab about one order's tests (owner request 2026-12-23). Only the order's
+    patient and the lab's own account write and read it; doctors, hospitals and the platform admin never see it.
+    `read_at` = when the other side opened the chat.
+    """
+
+    order = models.ForeignKey(LabOrder, on_delete=models.CASCADE, related_name="messages")
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    from_lab = models.BooleanField()
+    body = models.CharField(max_length=1000)
+    created_at = models.DateTimeField(auto_now_add=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "lab_order_message"
+        ordering = ["created_at", "id"]
+        indexes = [models.Index(fields=["order", "created_at"])]
+        constraints = [models.CheckConstraint(condition=~Q(body=""), name="lab_message_not_empty")]
+
+    def __str__(self):
+        return f"Message on order {self.order_id} from {'lab' if self.from_lab else 'patient'}"

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import { countLabel, labOrderSearchParts, matchesSearch } from "@/lib/search";
 import ListSearch from "./ListSearch";
+import { ChatButton, LabChat, useChatUnread } from "./LabChat";
 import {
   fmtDate,
   fmtDateTime,
@@ -136,11 +137,16 @@ export function ResultsTable({ order }: { order: LabOrder }) {
  * home visit, report, bill) and Close hides it again (owner request 2026-12-23). A notification link
  * (#lab-order-<id>) opens its order.
  */
-function OrderCard({ order, viewer, onChange }: { order: LabOrder; viewer: "patient" | "doctor"; onChange: () => void }) {
+function OrderCard({ order, viewer, onChange, unread = 0, onChatRead }: {
+  order: LabOrder; viewer: "patient" | "doctor"; onChange: () => void; unread?: number; onChatRead?: () => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
+  const [chat, setChat] = useState(false); // the chat with the lab (2026-12-23)
   useEffect(() => { if (window.location.hash === `#lab-order-${order.id}`) setOpen(true); }, [order.id]);
+  // A notification about a new message opens the chat too.
+  useEffect(() => { if (unread > 0 && window.location.hash === `#lab-order-${order.id}`) setChat(true); }, [unread, order.id]);
   const what = order.items.map((i) => i.name).join(", ");
 
   async function cancel() {
@@ -176,12 +182,16 @@ function OrderCard({ order, viewer, onChange }: { order: LabOrder; viewer: "pati
         </div>
         <div className="flex flex-col items-end gap-2">
           <LabStatusPill order={order} patient={viewer === "patient"} />
-          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={`lab-order-${order.id}-track`}
-                  aria-label={`${open ? "Close" : "Open"} tracking: ${what}`} className="btn-outline px-3 py-1 text-xs">
-            {open ? "Close" : "Open"}
-          </button>
+          <div className="flex gap-2">
+            {viewer === "patient" && <ChatButton open={chat} unread={unread} onClick={() => setChat(!chat)} label={what} />}
+            <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={`lab-order-${order.id}-track`}
+                    aria-label={`${open ? "Close" : "Open"} tracking: ${what}`} className="btn-outline px-3 py-1 text-xs">
+              {open ? "Close" : "Open"}
+            </button>
+          </div>
         </div>
       </div>
+      {chat && viewer === "patient" && <LabChat orderId={order.id} side="patient" other={order.lab.name} tests={what} onRead={onChatRead} />}
       {open && (
       <div id={`lab-order-${order.id}-track`} className="space-y-3">
       <LabSteps order={order} patient={viewer === "patient"} />
@@ -538,6 +548,7 @@ export function PatientLabTestsPage() {
   const open = (recs ?? []).filter((r) => r.status === "open");
   const [q, setQ] = useState("");
   const shown = (orders ?? []).filter((o) => matchesSearch(q, labOrderSearchParts(o)));
+  const { unread, reload: reloadUnread } = useChatUnread("patient");
   useHighlight(orders); // a notification may open one order (#lab-order-<id>)
   useHighlight(recs === null ? null : open); // … or one recommendation (#lab-rec-<id>)
   // My Lab Orders (owner request 2026-12-23): only what the patient ordered (and what a doctor recommends).
@@ -567,7 +578,9 @@ export function PatientLabTestsPage() {
               {shown.length === 0 ? (
                 <EmptyState icon="search" title="No orders match" text={`Nothing matches "${q.trim()}". Try another word, or clear the search.`} />
               ) : (
-                <ul className="space-y-3">{shown.map((o) => <OrderCard key={o.id} order={o} viewer="patient" onChange={load} />)}</ul>
+                <ul className="space-y-3">{shown.map((o) => (
+                  <OrderCard key={o.id} order={o} viewer="patient" onChange={load} unread={unread[String(o.id)] ?? 0} onChatRead={reloadUnread} />
+                ))}</ul>
               )}
             </div>
           )}
