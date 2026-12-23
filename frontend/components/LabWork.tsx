@@ -364,7 +364,7 @@ function LabOrderRow({ order, staff, onChange }: { order: LabOrder; staff: Provi
           )}
           {(order.collected_by_name || order.verified_by_name) && (
             <p className="text-xs text-slate-500">
-              {order.collected_by_name && `Sample by ${order.collected_by_name}. `}{order.verified_by_name && `Checked by ${order.verified_by_name}.`}
+              {order.collected_by_name && `Sample by ${order.collected_by_name}. `}{order.verified_by_name && `Handled by ${order.verified_by_name}.`}
             </p>
           )}
 
@@ -396,7 +396,7 @@ function LabOrderRow({ order, staff, onChange }: { order: LabOrder; staff: Provi
                        className="mt-1 block w-full text-sm text-slate-600 file:mr-3 file:rounded-full file:border-0 file:bg-teal-50 file:px-4 file:py-2 file:text-sm file:font-[650] file:text-teal-700" />
               </label>
               <label className="block text-sm font-medium text-slate-700">
-                Checked by <span className="font-normal text-slate-400">(optional)</span>
+                Handled by <span className="font-normal text-slate-400">(optional)</span>
                 <select className="input mt-1" value={verifier} onChange={(e) => setVerifier(e.target.value)}>
                   <option value="">Not recorded</option>
                   {staff.map((s) => <option key={s.id} value={s.id}>{s.full_name} · {s.kind_label}</option>)}

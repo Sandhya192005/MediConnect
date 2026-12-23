@@ -199,7 +199,7 @@ function OrderCard({ order, viewer, onChange }: { order: LabOrder; viewer: "pati
         <div className="space-y-2">
           <ResultsTable order={order} />
           <p className="text-xs text-slate-500">
-            {order.verified_by_name && `Checked by ${order.verified_by_name}. `}
+            {order.verified_by_name && `Handled by ${order.verified_by_name}. `}
             The full report is in the patient&apos;s records.
           </p>
         </div>
