@@ -203,11 +203,12 @@ function TestForm({ test, onClose, onSaved }: { test: LabTest; onClose: () => vo
 /* ---------- Orders ---------- */
 
 type Tab = "open" | "report_ready" | "cancelled" | "all";
+// Shown in this order (owner request 2026-12-23): All, To do, Report ready, Cancelled. "To do" stays the one selected first.
 const TABS: { key: Tab; label: string; status: string }[] = [
+  { key: "all", label: "All", status: "" },
   { key: "open", label: "To do", status: "ordered,sample_collected,processing" },
   { key: "report_ready", label: "Report ready", status: "report_ready" },
   { key: "cancelled", label: "Cancelled", status: "cancelled" },
-  { key: "all", label: "All", status: "" },
 ];
 
 type Source = "" | "hospital" | "own";
