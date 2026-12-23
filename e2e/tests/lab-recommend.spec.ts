@@ -103,7 +103,7 @@ test("a doctor adds a prescription and recommends tests; the patient books them 
   await recommended.getByRole("button", { name: "Book at a lab" }).click();
   await expect(page.getByText(/recommends: Complete blood count, Lipid profile/)).toBeVisible();
   await page.getByLabel("Find a lab").fill(lab.name);
-  await page.getByRole("radio", { name: new RegExp(lab.name) }).click();
+  await page.getByRole("button", { name: `Open ${lab.name}` }).click();
   await expect(page.getByRole("note")).toContainText("doesn't list Lipid profile");
   await expect(page.getByRole("checkbox", { name: /Complete blood count/ })).toBeChecked();
   await page.getByRole("button", { name: /^Order 1 test/ }).click();

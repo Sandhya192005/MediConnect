@@ -140,7 +140,13 @@ test("a patient books a lab test and sees the flagged result and trend", async (
   await login(page, e2e().patient.email);
   await page.goto("/patient/lab-tests");
   await page.getByLabel("Find a lab").fill(lab.name);
-  await page.getByRole("radio", { name: new RegExp(lab.name) }).click();
+  // Open shows the lab's own view (address, phone, tests); Close goes back to the results (2026-12-23).
+  await page.getByRole("button", { name: `Open ${lab.name}` }).click();
+  await expect(page.getByRole("region", { name: `Lab: ${lab.name}` })).toContainText("Chennai");
+  await page.getByRole("button", { name: "Close lab" }).click();
+  await expect(page.getByRole("region", { name: `Lab: ${lab.name}` })).toHaveCount(0);
+  await expect(page.getByLabel("Find a lab")).toHaveValue(lab.name); // the search is kept
+  await page.getByRole("button", { name: `Open ${lab.name}` }).click();
   await page.getByRole("checkbox").first().check();
   await page.getByRole("button", { name: /Order 1 test · ₹150/ }).click();
   await expect(page.getByRole("status")).toContainText(`Ordered at ${lab.name}`);

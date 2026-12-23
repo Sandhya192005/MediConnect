@@ -269,6 +269,12 @@ const sameTest = (a: string, b: string) => {
 };
 
 /** The patient picks a connected lab and its tests; with a doctor's recommendation, its tests are ticked for them. */
+/** "12, Swamy Nagar, Chennai": the address, plus the city only if the address doesn't already name it. */
+function placeLine(l: { address: string; city: string }) {
+  if (!l.address) return l.city;
+  return l.city && !l.address.toLowerCase().includes(l.city.toLowerCase()) ? `${l.address}, ${l.city}` : l.address;
+}
+
 function OrderForm({ onPlaced, rec, onClearRec }: { onPlaced: () => void; rec?: LabRecommendation | null; onClearRec?: () => void }) {
   const viewer = "patient" as const;
   const [labs, setLabs] = useState<ConnectedLab[] | null>(null);
@@ -337,25 +343,57 @@ function OrderForm({ onPlaced, rec, onClearRec }: { onPlaced: () => void; rec?: 
             <button type="button" onClick={onClearRec} className="text-xs font-medium text-teal-700 hover:underline">Book other tests instead</button>
           </div>
         )}
-        <label className="block text-sm font-medium text-slate-700">
-          Find a lab
-          <input className="input mt-1" placeholder="Lab name, city or test (e.g. thyroid)" value={q} onChange={(e) => setQ(e.target.value)} />
-        </label>
-        {labs === null ? (
-          <SkeletonRows rows={2} />
-        ) : labs.length === 0 ? (
-          <EmptyState icon="flask" title="No labs found" text="Only labs connected with MediConnect are listed." />
-        ) : (
-          <div role="radiogroup" aria-label="Lab" className="grid gap-2 sm:grid-cols-2">
-            {labs.map((l) => (
-              <button key={l.id} type="button" role="radio" aria-checked={labId === l.id}
-                      onClick={() => chooseLab(l.id)}
-                      className={`rounded-xl border p-3 text-left ${labId === l.id ? "border-teal-600 bg-teal-50 ring-1 ring-teal-600" : "border-slate-200 hover:bg-slate-50"}`}>
-                <span className="block text-sm font-[650] text-[#00295c]">{l.name}</span>
-                <span className="block text-xs text-slate-500">{[l.address, l.city].filter(Boolean).join(", ")} · {l.tests.length} tests</span>
+        {/* Search, then Open a lab to see its page and book; Close goes back to the results (owner request 2026-12-23). */}
+        {!lab && (
+          <>
+            <label className="block text-sm font-medium text-slate-700">
+              Find a lab
+              <input className="input mt-1" placeholder="Lab name, city or test (e.g. thyroid)" value={q} onChange={(e) => setQ(e.target.value)} />
+            </label>
+            {labs === null ? (
+              <SkeletonRows rows={2} />
+            ) : labs.length === 0 ? (
+              <EmptyState icon="flask" title="No labs found" text="Only labs connected with MediConnect are listed." />
+            ) : (
+              <ul aria-label="Labs" className="space-y-2">
+                {labs.map((l) => (
+                  <li key={l.id} aria-label={l.name} className="flex items-center gap-3 rounded-xl border border-slate-200 p-3">
+                    <IconTile icon="flask" size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-[650] text-[#00295c]">{l.name}</p>
+                      <p className="truncate text-xs text-slate-500">
+                        {placeLine(l)} · {l.tests.length} test{l.tests.length === 1 ? "" : "s"}
+                        {l.home_collection && " · Home collection"}
+                      </p>
+                    </div>
+                    <button type="button" onClick={() => chooseLab(l.id)} aria-label={`Open ${l.name}`}
+                            className="btn-outline shrink-0 px-3 py-1.5 text-xs">Open</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+        {lab && (
+          <section aria-label={`Lab: ${lab.name}`} className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
+            <div className="flex items-start gap-3">
+              <IconTile icon="flask" />
+              <div className="min-w-0 flex-1">
+                <h3 className="text-base font-[650] text-[#00295c]">{lab.name}</h3>
+                <p className="text-sm text-slate-600">{placeLine(lab)}</p>
+                <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500">
+                  {lab.phone && <span>Phone {lab.phone}</span>}
+                  <span>{lab.tests.length} test{lab.tests.length === 1 ? "" : "s"}</span>
+                  {lab.home_collection && <span className="font-medium text-teal-700">Home collection available</span>}
+                  {lab.hospital_name && <span>Part of {lab.hospital_name}</span>}
+                </p>
+              </div>
+              <button type="button" onClick={() => { setLabId(null); setPicked([]); setAtHome(false); setDone(""); setError(""); }}
+                      aria-label="Close lab" className="btn-outline shrink-0 px-3 py-1.5 text-xs">
+                <Icon name="close" className="h-3.5 w-3.5" /> Close
               </button>
-            ))}
-          </div>
+            </div>
+          </section>
         )}
         {lab && missing.length > 0 && (
           <p role="note" className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">

@@ -35,7 +35,7 @@ test("a patient books a home visit and the lab collects the sample", async ({ pa
   await login(page, e2e().patient.email);
   await page.goto("/patient/lab-tests");
   await page.getByLabel("Find a lab").fill(lab.name);
-  await page.getByRole("radio", { name: new RegExp(lab.name) }).click();
+  await page.getByRole("button", { name: `Open ${lab.name}` }).click();
   await page.getByRole("checkbox", { name: /Fasting blood sugar/ }).check();
   await page.getByLabel("Collect the sample at my home").check();
   await page.getByRole("radiogroup", { name: "Time" }).getByRole("radio").first().click();
