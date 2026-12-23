@@ -25,7 +25,8 @@ const KINDS: Record<Kind, { label: string; plural: string; icon: string; tone: T
               aria: "Pharmacy bill", open: "Open pharmacy bill", href: (id) => `/patient/payments/pharmacy/${id}` },
 };
 const STATUSES: { key: "" | PaymentStatus; label: string }[] = [
-  { key: "", label: "All" }, { key: "pending", label: "Waiting to be paid" }, { key: "completed", label: "Paid" }, { key: "cancelled", label: "Cancelled" },
+  // No "Cancelled" filter (owner request 2026-12-23); cancelled bills still show under All.
+  { key: "", label: "All" }, { key: "pending", label: "Waiting to be paid" }, { key: "completed", label: "Paid" },
 ];
 
 /**
