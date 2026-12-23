@@ -4,13 +4,27 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import { useHighlight } from "@/lib/highlight";
 import { NOTIFICATION_EVENT } from "@/lib/notifications";
-import { fmtDateTime, type Appointment } from "@/lib/types";
+import { fmtDateTime, fmtTime, type Appointment } from "@/lib/types";
+import { EmptyState, SkeletonRows } from "./DashboardShell";
 import HospitalPlace from "./HospitalPlace";
-import Icon from "./Icons";
 import { Avatar } from "./PageHeader";
 import StatusBadge from "./StatusBadge";
 
 type Viewer = "patient" | "doctor";
+
+/** A calendar-style date (month band, day, weekday and time), shared by every appointment list (2026-12-23). */
+export function DateTile({ date, time, muted = false }: { date: Date; time?: string; muted?: boolean }) {
+  return (
+    <div className="flex w-16 shrink-0 flex-col items-center overflow-hidden rounded-xl text-center ring-1 ring-blue-100">
+      <span className={`w-full py-0.5 text-[10px] font-[650] uppercase tracking-wide text-white ${muted ? "bg-slate-400" : "bg-[#1f4f9e]"}`}>
+        {date.toLocaleDateString(undefined, { month: "short" })}
+      </span>
+      <span className="pt-1 text-xl font-[650] leading-none text-[#00295c]">{date.getDate()}</span>
+      <span className={`text-[10px] text-slate-500 ${time ? "" : "pb-1"}`}>{date.toLocaleDateString(undefined, { weekday: "short" })}</span>
+      {time && <span className="w-full whitespace-nowrap border-t border-blue-50 py-0.5 text-[10px] font-[650] text-[#1f4f9e]">{time}</span>}
+    </div>
+  );
+}
 
 /** Upcoming/past appointment list with the actions each role is allowed. */
 export default function AppointmentList({ viewer, extraQuery = "" }: { viewer: Viewer; extraQuery?: string }) {
@@ -65,28 +79,32 @@ export default function AppointmentList({ viewer, extraQuery = "" }: { viewer: V
 
   return (
     <div>
-      <div className="mb-4 inline-flex rounded-xl bg-slate-100 p-1">
-        {(["upcoming", "past"] as const).map((w) => (
-          <button
-            key={w}
-            onClick={() => setWhen(w)}
-            aria-pressed={when === w}
-            className={`rounded-lg px-4 py-1.5 text-sm font-semibold capitalize transition ${when === w ? "bg-white text-navy-800 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
-          >
-            {w}
-          </button>
-        ))}
+      {/* One professional list (owner request 2026-12-23): a tab switch, then rows in one card. */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200">
+          {(["upcoming", "past"] as const).map((w) => (
+            <button
+              key={w}
+              onClick={() => setWhen(w)}
+              aria-pressed={when === w}
+              className={`rounded-lg px-4 py-1.5 text-sm capitalize transition ${when === w ? "bg-teal-600 font-[650] text-white" : "text-slate-600 hover:bg-slate-100"}`}
+            >
+              {w}
+            </button>
+          ))}
+        </div>
+        {items && items.length > 0 && (
+          <p className="text-sm text-slate-500">{items.length} {when} appointment{items.length === 1 ? "" : "s"}</p>
+        )}
       </div>
       {error && <p role="alert" className="mb-3 text-sm text-red-600">{error}</p>}
       {items === null ? (
-        <div className="space-y-3">{[0, 1].map((i) => <div key={i} className="card h-24 animate-pulse bg-slate-100/60" />)}</div>
+        <SkeletonRows rows={3} />
       ) : items.length === 0 ? (
-        <div className="card flex flex-col items-center p-10 text-center">
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400"><Icon name="calendar" /></span>
-          <p className="mt-3 font-medium text-navy-800">No {when} appointments.</p>
-        </div>
+        <EmptyState icon="calendar" title={`No ${when} appointments.`}
+                    text={viewer === "patient" && when === "upcoming" ? "Book a doctor at a MediConnect hospital and it shows here." : undefined} />
       ) : (
-        <ul className="space-y-3">
+        <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl ring-1 ring-slate-200">
           {items.map((a) => {
             const active = a.status === "booked" || a.status === "confirmed";
             const pending = a.status === "booked" && (a.awaiting_hospital || a.awaiting_doctor); // not accepted yet
@@ -95,16 +113,12 @@ export default function AppointmentList({ viewer, extraQuery = "" }: { viewer: V
             const who = viewer === "patient" ? a.doctor_name : a.patient_name;
             return (
               <li key={a.id} id={`appointment-${a.id}`} aria-label={`${who}, ${fmtDateTime(a.start)}`}
-                  className={`card flex flex-wrap items-center gap-4 p-4 ${a.status === "cancelled" ? "opacity-70" : ""} ${toAnswer ? "ring-2 ring-amber-200" : ""}`}>
-                <div className="flex w-14 shrink-0 flex-col items-center rounded-xl bg-teal-50 py-2 text-teal-800">
-                  <span className="text-[10px] font-semibold uppercase">{d.toLocaleDateString(undefined, { month: "short" })}</span>
-                  <span className="text-xl font-bold leading-none">{d.getDate()}</span>
-                  <span className="text-[10px] text-teal-700">{d.toLocaleDateString(undefined, { weekday: "short" })}</span>
-                </div>
+                  className={`flex flex-wrap items-center gap-4 bg-white px-4 py-4 sm:px-5 ${a.status === "cancelled" ? "opacity-70" : ""} ${toAnswer ? "bg-amber-50/50" : ""}`}>
+                <DateTile date={d} time={fmtTime(a.start)} />
                 <div className="flex min-w-0 flex-1 items-center gap-3">
                   <Avatar name={who} src={viewer === "patient" ? a.doctor_photo_url : null} />
                   <div className="min-w-0">
-                    <p className="flex flex-wrap items-center gap-2 font-semibold text-navy-800">
+                    <p className="flex flex-wrap items-center gap-2 font-[650] text-[#00295c]">
                       {who} <StatusBadge status={a.status} awaiting={a.awaiting_hospital} awaitingDoctor={a.awaiting_doctor} />
                     </p>
                     <p className="text-sm text-slate-600">

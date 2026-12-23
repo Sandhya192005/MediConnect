@@ -6,6 +6,7 @@ import { api, errorMessage } from "@/lib/api";
 import { useHighlight } from "@/lib/highlight";
 import { NOTIFICATION_EVENT } from "@/lib/notifications";
 import type { AppointmentRequest } from "@/lib/types";
+import { DateTile } from "./AppointmentList";
 import HospitalPlace from "./HospitalPlace";
 
 const STYLES: Record<AppointmentRequest["status"], string> = {
@@ -41,17 +42,22 @@ export default function RequestList() {
 
   if (!items || items.length === 0) return null;
   return (
-    <section className="mt-10">
-      <h2 className="section-title">Appointment Requests</h2>
-      <p className="mb-3 text-sm text-slate-500">Requests for doctors without online booking. They are not bookings until the hospital confirms them.</p>
+    <section aria-label="Appointment Requests" className="dash-card p-5">
+      <div className="mb-4">
+        <h2 className="text-base font-[650] text-[#00295c]">Appointment Requests <span className="font-normal text-slate-400">({items.length})</span></h2>
+        <p className="text-sm text-slate-500">Requests for doctors without online booking. They are not bookings until the hospital confirms them.</p>
+      </div>
       {error && <p className="mb-2 text-sm text-red-600">{error}</p>}
-      <ul className="space-y-3">
+      <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl ring-1 ring-slate-200">
         {items.map((r) => (
-          <li key={r.id} id={`request-${r.id}`} className="card flex flex-wrap items-center justify-between gap-3 p-4">
-            <div>
-              <p className="font-semibold text-navy-800">
-                <Link href={`/hospitals/${r.hospital}`} className="hover:text-teal-700">{r.hospital_name}</Link>{" "}
-                <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${STYLES[r.status]}`}>{r.status_label}</span>
+          <li key={r.id} id={`request-${r.id}`} className="flex flex-wrap items-center gap-4 bg-white px-4 py-4 sm:px-5">
+            <DateTile date={new Date((r.status === "confirmed" && r.confirmed_date ? r.confirmed_date : r.preferred_date) + "T00:00")}
+                      time={r.status === "confirmed" && r.confirmed_time ? fmtTime(r.confirmed_time) : undefined}
+                      muted={r.status === "declined" || r.status === "cancelled"} />
+            <div className="min-w-0 flex-1">
+              <p className="flex flex-wrap items-center gap-2 font-[650] text-[#00295c]">
+                <Link href={`/hospitals/${r.hospital}`} className="hover:text-teal-700">{r.hospital_name}</Link>
+                <span className={`rounded-full px-2.5 py-0.5 text-xs font-[650] ${STYLES[r.status]}`}>{r.status_label}</span>
               </p>
               {r.status === "confirmed" && r.confirmed_date && r.confirmed_time ? (
                 <p className="text-sm font-medium text-teal-800">
@@ -76,7 +82,7 @@ export default function RequestList() {
               )}
             </div>
             {r.status === "pending" && (
-              <button onClick={() => cancel(r.id)} className="btn border border-red-200 bg-white px-3 py-1.5 text-red-700 hover:bg-red-50">Cancel</button>
+              <button onClick={() => cancel(r.id)} className="btn border border-red-200 bg-white px-3 py-1.5 text-sm text-red-700 hover:bg-red-50">Cancel</button>
             )}
           </li>
         ))}

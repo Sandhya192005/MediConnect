@@ -197,6 +197,10 @@ Owner request: **one Connection Requests page** for hospitals, pharmacies, labs 
 - Fixed on the way: the doctor request list reused a shared queryset, so "All requests" kept showing its first answer until the server restarted (`REQ_QS.all()`; regression test `test_the_request_list_is_fresh_on_every_call`).
 - e2e: `platform.spec.ts` checks the Waiting, Accepted and All requests tabs.
 
+#### My Appointments, professional layout (2026-12-23)
+
+Owner request. Three matching panels: **MediConnect bookings** (Upcoming / Past switch and a count), **Appointment Requests** (only when there are any) and **Booked directly with hospitals** (+ Add one). Each panel's rows sit in one bordered list; every row starts with a calendar-style `DateTile` (month band, day, weekday, time; grey for declined/cancelled requests), then the doctor or hospital with its status, details, directions and the row's actions on the right. Empty lists use `EmptyState`. `AppointmentList` is shared with the doctor's Appointments page, so it got the same look; all actions, ids (`appointment-…`, `request-…`, `booked-direct-…`) and button names are unchanged.
+
 #### My Payments as one statement (2026-12-23)
 
 Owner request: the hospital slips, lab bills and pharmacy bills were three lists one after another; now one professional list (`app/patient/payments/page.tsx`). Every bill, newest first, in a table: Date · From (icon, name, a Hospital / Lab / Pharmacy badge) · Bill no. and items · Status (with the paid date and method) · Amount · **Bill** (opens it; the owner asked for "Bill", not "View"). Filters: **From** (All / Hospitals / Labs / Pharmacies, with counts) and **Status** (All / Waiting to be paid / Paid; no Cancelled filter at the owner's request, cancelled bills show under All), plus the one search; the title shows "Bills (1 of 4)" while filtering. No summary cards (the owner asked to remove them). Rows keep their names (`Slip …`, `Lab bill …`, `Pharmacy bill …`) and links (`Open slip …` etc.); the old `PatientLabBills` / `PatientPharmacyBills` lists were removed. e2e `patient-search.spec.ts` checks the filters.
