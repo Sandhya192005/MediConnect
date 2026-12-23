@@ -3,9 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import AppointmentList from "@/components/AppointmentList";
-import ExternalAppointmentList from "@/components/ExternalAppointmentList";
-import RequestList from "@/components/RequestList";
+import PatientAppointments from "@/components/PatientAppointments";
 import Icon from "@/components/Icons";
 import PageHeader from "@/components/PageHeader";
 import RoleGuard from "@/components/RoleGuard";
@@ -32,18 +30,7 @@ export default function PatientAppointmentsPage() {
       <div className="mb-6">
         <TodayVisit />
       </div>
-      {/* Three matching panels (owner request 2026-12-23: a professional page). */}
-      <div className="space-y-6">
-        <section aria-label="MediConnect bookings" className="dash-card p-5">
-          <div className="mb-4">
-            <h2 className="text-base font-[650] text-[#00295c]">MediConnect bookings</h2>
-            <p className="text-sm text-slate-500">Appointments you booked on MediConnect, with reminders, the queue and directions.</p>
-          </div>
-          <AppointmentList viewer="patient" />
-        </section>
-        <RequestList />
-        <ExternalAppointmentList />
-      </div>
+      <PatientAppointments />
     </RoleGuard>
   );
 }
