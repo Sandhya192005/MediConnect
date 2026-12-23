@@ -2,7 +2,7 @@
 Doctor-recommended lab tests (owner decision 2026-12-01, "option 2").
 
 In real life the doctor writes "take these tests" and the patient goes to a lab of their choice. So a doctor
-no longer places a lab order: they recommend tests, and the patient books them at any lab (Book Lab Test).
+no longer places a lab order: they recommend tests, and the patient books them at any lab (its page in Pharmacies & Labs).
 
   GET   /api/labs/recommendations/                 doctor: the ones they wrote; patient: their own
   POST  /api/labs/recommendations/ {patient_id, tests: [names], notes, place?}      doctor only; place (2026-12-22)
@@ -63,7 +63,7 @@ def recommend(*, doctor, patient, tests, notes="", place="hospital") -> LabRecom
     rec = LabRecommendation.objects.create(doctor=doctor, patient=patient, tests=names, notes=notes,
                                            hospital=staff_hospital(doctor) if place == "hospital" else None)
     _notify([patient], "lab_recommended", "Tests recommended",
-            f"{doctor_name(doctor)} recommends: {', '.join(names)}. Book them at any lab on Book Lab Test.", f"/patient/lab-tests#lab-rec-{rec.id}")
+            f"{doctor_name(doctor)} recommends: {', '.join(names)}. Find a lab in Pharmacies & Labs to book them.", f"/patient/lab-tests#lab-rec-{rec.id}")
     return rec
 
 
@@ -122,7 +122,7 @@ class LabRecommendationViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
 
     def create(self, request):
         if request.user.role != "doctor":
-            raise ValidationError({"detail": "Only a doctor recommends tests. Book them yourself on Book Lab Test."})
+            raise ValidationError({"detail": "Only a doctor recommends tests. Book them yourself at a lab in Pharmacies & Labs."})
         from .views import _patient_by_id
 
         rec = recommend(doctor=request.user, patient=_patient_by_id(request.data.get("patient_id")),

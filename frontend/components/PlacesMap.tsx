@@ -19,7 +19,7 @@ const HospitalMap = dynamic(() => import("./HospitalMap"), {
 
 /**
  * Pharmacies & Labs (owner request 2026-12-04, map phase B): every pharmacy and lab near the patient or in a
- * city, on an OpenStreetMap map. MediConnect-approved labs take test bookings online (Book Lab Test); pharmacies
+ * city, on an OpenStreetMap map. MediConnect-approved labs take test bookings online on their own page; pharmacies
  * (patients never see their stock, owner decision 2026-12-08) and every other place, signed up but not approved or only on OpenStreetMap, is "call or visit".
  */
 
@@ -87,6 +87,7 @@ export default function PlacesMapPage() {
   const [error, setError] = useState("");
   const [locating, setLocating] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
+  const [rec, setRec] = useState(""); // booking a doctor's recommended tests (?rec=<id>, from My Lab Orders)
   const polls = useRef(0);
   const restored = useRef(false);
 
@@ -98,6 +99,7 @@ export default function PlacesMapPage() {
     const r = Number(u.get("r"));
     if ([1, 2, 5, 10, 20].includes(r)) setRadius(r);
     if (["pharmacy", "lab"].includes(u.get("kind") || "")) setKind(u.get("kind")!);
+    if (/^\d+$/.test(u.get("rec") || "")) setRec(u.get("rec")!);
     const name = (u.get("q") || "").trim();
     if (name) { setQ(name); setSq(name); }
     if (near.length === 2 && near.every((n) => Number.isFinite(n))) { setHere({ lat: near[0], lng: near[1] }); setAsked("here"); }
@@ -113,9 +115,10 @@ export default function PlacesMapPage() {
     if (asked && sq) u.set("q", sq);
     if (kind) u.set("kind", kind);
     if (asked && asked !== "name") u.set("r", String(radius));
+    if (rec) u.set("rec", rec);
     const next = `${window.location.pathname}${u.toString() ? `?${u}` : ""}`;
     if (next !== `${window.location.pathname}${window.location.search}`) window.history.replaceState(window.history.state, "", next);
-  }, [asked, here, city, sq, kind, radius]);
+  }, [asked, here, city, sq, kind, radius, rec]);
 
   function locate() {
     if (!navigator.geolocation) return setError("This browser can't share your location. Type your city instead.");
@@ -181,8 +184,13 @@ export default function PlacesMapPage() {
   return (
     <RoleGuard role="patient">
       <PageHeader icon="pin" title="Pharmacies & Labs"
-                  subtitle="Every pharmacy and lab near you or in your city. Those on MediConnect take orders online; call or visit the others." />
+                  subtitle="Every pharmacy and lab near you or in your city. Open a lab on MediConnect to book its tests; call or visit the others." />
       <div className="mt-6 space-y-6">
+        {rec && (
+          <p role="note" className="rounded-xl bg-teal-50 px-4 py-3 text-sm text-[#00295c]">
+            Booking the tests your doctor recommended: find a lab, open it, and the matching tests are ticked for you.
+          </p>
+        )}
         <div className="dash-card space-y-4 p-5">
         <form onSubmit={searchName} role="search" aria-label="Search by name" className="flex flex-col gap-2 sm:flex-row">
           <input className="input flex-1 rounded-xl py-2.5" placeholder="Search a pharmacy or lab by name" aria-label="Pharmacy or lab name"
@@ -253,7 +261,7 @@ export default function PlacesMapPage() {
                           )}
                           <div className="min-w-0 flex-1">
                             {/* Opens its own page, like a hospital's (2026-12-04). */}
-                            <Link href={`/patient/places/${p.key}`} className="font-[650] text-[#00295c] hover:underline">{p.name}</Link>
+                            <Link href={`/patient/places/${p.key}${rec && p.kind === "lab" ? `?rec=${rec}` : ""}`} className="font-[650] text-[#00295c] hover:underline">{p.name}</Link>
                             <p className="text-xs text-slate-500">
                               {p.kind === "lab" ? "Lab" : "Pharmacy"} · {p.distance_km === null ? "No map pin yet" : `${p.distance_km} km away`}{(p.address || p.city) && ` · ${[p.address, p.city].filter(Boolean).join(", ")}`}
                             </p>
@@ -264,7 +272,9 @@ export default function PlacesMapPage() {
                         </div>
                         <div className="mt-3 flex flex-wrap gap-2">
                           {p.can_order && p.kind === "lab" && (
-                            <Link href="/patient/lab-tests" className="btn-solid px-3 py-1.5 text-xs">Book a test</Link>
+                            // Opens the lab's profile, where the booking is (2026-12-23).
+                            <Link href={`/patient/places/${p.key}${rec ? `?rec=${rec}` : ""}`} aria-label={`Book a test at ${p.name}`}
+                                  className="btn-solid px-3 py-1.5 text-xs">Book a test</Link>
                           )}
                           {phone ? (
                             // The first number only: OpenStreetMap often lists several.

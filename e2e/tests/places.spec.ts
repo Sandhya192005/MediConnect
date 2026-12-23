@@ -47,7 +47,7 @@ test("a patient sees every pharmacy and lab near them, and which ones take order
 
   const labRow = page.getByRole("listitem", { name: lab });
   await expect(labRow.getByTestId("place-badge")).toHaveText("On MediConnect");
-  await expect(labRow.getByRole("link", { name: "Book a test" })).toHaveAttribute("href", "/patient/lab-tests");
+  await expect(labRow.getByRole("link", { name: "Book a test" })).toHaveAttribute("href", /^\/patient\/places\/mc-\d+$/); // the lab's own page
   const shopRow = page.getByRole("listitem", { name: shop });
   await expect(shopRow.getByTestId("place-badge")).toHaveText("Not verified by MediConnect");
   await expect(shopRow.getByRole("link", { name: "Call 044 2000" })).toBeVisible();
@@ -73,10 +73,11 @@ test("a patient sees every pharmacy and lab near them, and which ones take order
   await page.getByRole("button", { name: "Near me" }).click();
 
   // Each place has its own page, like a hospital's (2026-12-04).
-  await labRow.getByRole("link", { name: lab }).click();
-  await expect(page.getByRole("heading", { name: lab })).toBeVisible();
+  await labRow.getByRole("link", { name: lab, exact: true }).click();
+  await expect(page.getByRole("heading", { name: lab, exact: true })).toBeVisible();
   await expect(page.getByRole("list", { name: "Tests" })).toContainText("Complete blood count");
-  await expect(page.getByRole("link", { name: "Book a test" })).toHaveAttribute("href", "/patient/lab-tests");
+  await expect(page.getByRole("heading", { name: `Tests Available in ${lab}` })).toBeVisible(); // booked right here (2026-12-23)
+  await expect(page.getByRole("button", { name: /^Order/ })).toBeDisabled(); // nothing ticked yet
   await page.goBack();
   await page.getByRole("listitem", { name: shop }).getByRole("link", { name: shop }).click();
   await expect(page.getByText("isn't verified by MediConnect yet")).toBeVisible();

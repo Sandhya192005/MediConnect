@@ -33,9 +33,9 @@ test("a patient books a home visit and the lab collects the sample", async ({ pa
 
   // The patient orders with a home visit tomorrow (the picker opens on tomorrow).
   await login(page, e2e().patient.email);
-  await page.goto("/patient/lab-tests");
-  await page.getByLabel("Find a lab").fill(lab.name);
-  await page.getByRole("button", { name: `Open ${lab.name}` }).click();
+  await page.goto(`/patient/places?q=${encodeURIComponent(lab.name)}`); // a name search, from the address
+  await page.getByRole("listitem", { name: lab.name }).getByRole("link", { name: lab.name, exact: true }).click();
+  await expect(page.getByRole("region", { name: "Home collection hours" })).toBeVisible();
   await page.getByRole("checkbox", { name: /Fasting blood sugar/ }).check();
   await page.getByLabel("Collect the sample at my home").check();
   await page.getByRole("radiogroup", { name: "Time" }).getByRole("radio").first().click();
@@ -43,7 +43,7 @@ test("a patient books a home visit and the lab collects the sample", async ({ pa
   await page.getByLabel("Phone for the collector").fill("98400 12345");
   await page.getByRole("button", { name: /Order 1 test/ }).click();
   await expect(page.getByRole("status")).toContainText("A collector will come");
-  await page.getByRole("button", { name: "Close lab" }).click(); // back to My lab orders
+  await page.getByRole("link", { name: "See it in My Lab Orders" }).click();
   const mine = page.getByRole("listitem").filter({ hasText: lab.name }).filter({ has: page.getByTestId("lab-status") }).first();
   await expect(mine.getByTestId("home-visit")).toContainText("Priya Home");
   await page.getByRole("button", { name: "Log out" }).click();

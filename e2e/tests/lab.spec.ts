@@ -138,25 +138,23 @@ test("a patient books a lab test and sees the flagged result and trend", async (
 
   // The patient books it.
   await login(page, e2e().patient.email);
-  // The menu item and the page are called "Book Lab Test" (renamed from "Lab Tests", 2026-12-23).
-  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Book Lab Test", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Book Lab Test", exact: true })).toBeVisible();
-  await page.getByLabel("Find a lab").fill(lab.name);
-  // Open shows the lab's own view (address, phone, tests); Close goes back to the results (2026-12-23).
-  await page.getByRole("button", { name: `Open ${lab.name}` }).click();
-  await expect(page.getByRole("region", { name: "Lab profile" })).toContainText("Chennai");
-  await page.getByRole("button", { name: "Close lab" }).click();
-  await expect(page.getByRole("region", { name: "Lab profile" })).toHaveCount(0);
-  await expect(page.getByLabel("Find a lab")).toHaveValue(lab.name); // the search is kept
-  await page.getByRole("button", { name: `Open ${lab.name}` }).click();
-  // The lab's profile (2026-12-23): its details, then "Tests Available in …" and Your booking.
-  await expect(page.getByRole("region", { name: "Lab profile" })).toContainText("On MediConnect");
+  // Booking is on the lab's page in Pharmacies & Labs; My Lab Orders lists only what was ordered (2026-12-23).
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "My Lab Orders", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "My Lab Orders", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Find a lab to book a test" }).click();
+  await expect(page).toHaveURL(/\/patient\/places\?kind=lab$/);
+  await page.getByLabel("Pharmacy or lab name").fill(lab.name);
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("listitem", { name: lab.name }).getByRole("link", { name: `Book a test at ${lab.name}` }).click();
+  // The lab's profile: its details and facts, then "Tests Available in …" and Your booking.
+  await expect(page.getByRole("region", { name: lab.name, exact: true })).toContainText("Chennai");
+  await expect(page.getByRole("region", { name: lab.name, exact: true }).getByTestId("place-badge")).toHaveText("On MediConnect");
   await expect(page.getByRole("heading", { name: `Tests Available in ${lab.name}` })).toBeVisible();
   await page.getByRole("checkbox").first().check();
   await expect(page.getByTestId("lab-booking-total")).toHaveText("₹150");
   await page.getByRole("button", { name: /Order 1 test · ₹150/ }).click();
   await expect(page.getByRole("status")).toContainText(`Ordered at ${lab.name}`);
-  await page.getByRole("button", { name: "Close lab" }).click(); // back to the list and My lab orders
+  await page.getByRole("link", { name: "See it in My Lab Orders" }).click();
   const myOrder = page.getByRole("listitem").filter({ hasText: lab.name }).filter({ has: page.getByTestId("lab-status") }).first();
   await expect(myOrder.getByTestId("lab-status")).toHaveText("Ordered");
   await page.getByRole("button", { name: "Log out" }).click();

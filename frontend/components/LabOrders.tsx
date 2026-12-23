@@ -4,7 +4,6 @@ import { useHighlight } from "@/lib/highlight";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
-import { directionsUrl } from "@/lib/directions";
 import { matchesSearch } from "@/lib/search";
 import {
   fmtDate,
@@ -12,7 +11,7 @@ import {
   fmtRupees,
   fmtTime,
   LAB_STEPS,
-  type ConnectedLab,
+  type LabTest,
   type LabOrder,
   type LabRecommendation,
   type LabResult,
@@ -20,11 +19,11 @@ import {
 import Icon from "./Icons";
 import { HomePicker, type HomeChoice } from "./LabHome";
 import { EmptyState, IconTile, Panel, SkeletonRows } from "./DashboardShell";
-import PageHeader, { Logo } from "./PageHeader";
+import PageHeader from "./PageHeader";
 import RoleGuard from "./RoleGuard";
 
 /**
- * Book Lab Test for patients (named Lab Tests until 2026-12-23; owner request 2026-11-30, lab & pharmacy Step 3), the doctor's Recommend Tests
+ * My Lab Orders for patients (named Lab Tests, then Book Lab Test, until 2026-12-23; booking moved to the lab's page in Pharmacies & Labs; owner request 2026-11-30, lab & pharmacy Step 3), the doctor's Recommend Tests
  * (owner decision 2026-12-01: the doctor names the tests, the patient picks the lab), and the pieces the lab's
  * own pages share: the status steps, the results table and the status pill.
  */
@@ -172,7 +171,7 @@ function OrderCard({ order, viewer, onChange }: { order: LabOrder; viewer: "pati
       <HomeVisitLine order={order} />
       {viewer === "patient" && <HomeVisitActions order={order} onChange={onChange} />}
       {order.status === "report_ready" && viewer === "patient" && (
-        // Book Lab Test is for booking and following tests (owner request 2026-12-07): the report itself is a file
+        // My Lab Orders is for following tests (owner request 2026-12-07): the report itself is a file
         // in My Medical Records, where the values are.
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-teal-50 px-3 py-2 text-sm text-teal-800">
           <Icon name="check" className="h-4 w-4" /> Completed{order.report_ready_at && ` on ${fmtDate(order.report_ready_at)}`}.
@@ -270,13 +269,6 @@ const sameTest = (a: string, b: string) => {
   return x === y || (x.length > 2 && y.length > 2 && (x.includes(y) || y.includes(x)));
 };
 
-/** The patient picks a connected lab and its tests; with a doctor's recommendation, its tests are ticked for them. */
-/** "12, Swamy Nagar, Chennai": the address, plus the city only if the address doesn't already name it. */
-function placeLine(l: { address: string; city: string }) {
-  if (!l.address) return l.city;
-  return l.city && !l.address.toLowerCase().includes(l.city.toLowerCase()) ? `${l.address}, ${l.city}` : l.address;
-}
-
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 /** "6:30 am": a lab's collection time for patients. */
@@ -285,13 +277,56 @@ function clock(hhmm: string) {
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
 }
 
-function OrderForm({ onPlaced, rec, onClearRec, onOpenChange }: {
-  onPlaced: () => void; rec?: LabRecommendation | null; onClearRec?: () => void; onOpenChange?: (open: boolean) => void;
-}) {
-  const viewer = "patient" as const;
-  const [labs, setLabs] = useState<ConnectedLab[] | null>(null);
-  const [q, setQ] = useState("");
-  const [labId, setLabId] = useState<number | null>(null);
+/** What a lab's page in Pharmacies & Labs needs to take a booking. */
+export type BookableLab = {
+  id: number;
+  name: string;
+  phone: string;
+  home_collection: boolean;
+  collection_hours: { weekday: number; start: string; end: string }[];
+  tests: LabTest[];
+};
+
+/** A doctor's open recommendation, for the lab page's booking (?rec=<id>). */
+export function useOpenRecommendation(id: number | null) {
+  const [rec, setRec] = useState<LabRecommendation | null>(null);
+  useEffect(() => {
+    if (!id) return setRec(null);
+    api<LabRecommendation[]>("/api/labs/recommendations/")
+      .then((all) => setRec(all.find((r) => r.id === id && r.status === "open") ?? null))
+      .catch(() => setRec(null));
+  }, [id]);
+  return rec;
+}
+
+/** The four quick facts on a lab's page: tests, prices from, fastest result, home collection. */
+export function LabFacts({ lab }: { lab: BookableLab }) {
+  const cheapest = lab.tests.length ? Math.min(...lab.tests.map((t) => Number(t.price))) : null;
+  const fastest = lab.tests.length ? Math.min(...lab.tests.map((t) => t.turnaround_hours)) : null;
+  return (
+    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {[
+        ["Tests available", String(lab.tests.length)],
+        ["Prices from", cheapest === null ? "—" : fmtRupees(cheapest)],
+        ["Fastest result", fastest === null ? "—" : `${fastest} hours`],
+        ["Home collection", lab.home_collection ? "Available" : "Not offered"],
+      ].map(([k, v]) => (
+        <div key={k} className="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-slate-100">
+          <dt className="text-xs text-slate-500">{k}</dt>
+          <dd className="mt-0.5 text-base font-[650] text-[#00295c]">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/**
+ * Booking on a lab's own page in Pharmacies & Labs (owner request 2026-12-23: the patient finds a lab there, opens
+ * its profile and books; My Lab Orders only lists what they ordered). "Tests Available in <lab>" on the left, a
+ * sticky "Your booking" card and the home collection hours on the right. With a doctor's recommendation, the
+ * matching tests are ticked for them.
+ */
+export function LabBooking({ lab, rec }: { lab: BookableLab; rec?: LabRecommendation | null }) {
   const [picked, setPicked] = useState<number[]>([]);
   const [testQ, setTestQ] = useState("");
   const [notes, setNotes] = useState("");
@@ -300,59 +335,38 @@ function OrderForm({ onPlaced, rec, onClearRec, onOpenChange }: {
   const [done, setDone] = useState("");
   const [atHome, setAtHome] = useState(false);
   const [home, setHome] = useState<HomeChoice | null>(null);
+  const [usedRec, setUsedRec] = useState<LabRecommendation | null>(null);
 
   useEffect(() => {
-    const t = setTimeout(() => {
-      api<ConnectedLab[]>(`/api/labs/${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`).then(setLabs).catch((e) => setError(errorMessage(e)));
-    }, 250);
-    return () => clearTimeout(t);
-  }, [q]);
-
-  const lab = labs?.find((l) => l.id === labId) ?? null;
-  const isOpen = lab !== null;
-  useEffect(() => { onOpenChange?.(isOpen); }, [isOpen, onOpenChange]);
-  // A recommendation: tick the lab's tests that match its names, and say which ones this lab doesn't offer.
-  const missing = rec && lab ? rec.tests.filter((n) => !lab.tests.some((t) => sameTest(t.name, n))) : [];
-  function chooseLab(id: number) {
-    setLabId(id);
-    setTestQ("");
-    setDone("");
-    setError("");
-    const l = labs?.find((x) => x.id === id);
-    setPicked(rec && l ? l.tests.filter((t) => rec.tests.some((n) => sameTest(t.name, n))).map((t) => t.id) : []);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-  function closeLab() {
-    setLabId(null);
-    setPicked([]);
-    setAtHome(false);
-    setDone("");
-    setError("");
-  }
-  const chosen = (lab?.tests ?? []).filter((t) => picked.includes(t.id));
+    if (!rec) return;
+    setUsedRec(rec);
+    setPicked(lab.tests.filter((t) => rec.tests.some((n) => sameTest(t.name, n))).map((t) => t.id));
+  }, [rec, lab.tests]);
+  const missing = usedRec ? usedRec.tests.filter((n) => !lab.tests.some((t) => sameTest(t.name, n))) : [];
+  const chosen = lab.tests.filter((t) => picked.includes(t.id));
   const total = useMemo(() => chosen.reduce((s, t) => s + Number(t.price), 0), [chosen]);
-  // Step 4: home collection is possible when the lab has hours and every picked test allows it.
-  const homeOk = viewer === "patient" && !!lab?.home_collection && picked.length > 0 && chosen.every((t) => t.home_collection);
+  // Home collection is possible when the lab has hours and every picked test allows it.
+  const homeOk = lab.home_collection && picked.length > 0 && chosen.every((t) => t.home_collection);
   const pickHome = useCallback((c: HomeChoice | null) => setHome(c), []);
+  const shownTests = lab.tests.filter((t) => matchesSearch(testQ, [t.name, t.code, t.sample_type_label, t.preparation]));
+  const hoursByDay = DAYS.map((d, i) => [d, lab.collection_hours.filter((h) => h.weekday === i)] as const).filter(([, hs]) => hs.length > 0);
 
   async function place(e: React.FormEvent) {
     e.preventDefault();
-    if (!lab) return;
     setBusy(true);
     setError("");
     setDone("");
     try {
       await api("/api/labs/orders/", {
         method: "POST",
-        body: JSON.stringify({ lab: lab.id, tests: picked, notes, ...(rec && { recommendation: rec.id }),
+        body: JSON.stringify({ lab: lab.id, tests: picked, notes, ...(usedRec && { recommendation: usedRec.id }),
                                ...(homeOk && atHome && home && { home }) }),
       });
-      setDone(`Ordered at ${lab.name}. ${homeOk && atHome ? "A collector will come at the time you picked." : "Go to the lab with your patient ID; they'll take it from there."} It's in My lab orders.`);
-      onClearRec?.();
+      setDone(`Ordered at ${lab.name}. ${homeOk && atHome ? "A collector will come at the time you picked." : "Go to the lab with your patient ID; they'll take it from there."}`);
+      setUsedRec(null);
       setAtHome(false);
       setPicked([]);
       setNotes("");
-      onPlaced();
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -360,136 +374,33 @@ function OrderForm({ onPlaced, rec, onClearRec, onOpenChange }: {
     }
   }
 
-  // ---- The search: every connected lab, each with Open ----
-  if (!lab) {
-    return (
-      <Panel title={rec ? "Book the recommended tests" : "Book a lab test"}>
-        <div className="space-y-4" id="book-lab-test">
-          {rec && (
-            <div className="flex flex-wrap items-start justify-between gap-2 rounded-xl bg-teal-50 px-3.5 py-3 text-sm text-[#00295c]">
-              <span><span className="font-[650]">{rec.doctor_name} recommends:</span> {rec.tests.join(", ")}. Open any lab below.</span>
-              <button type="button" onClick={onClearRec} className="text-xs font-medium text-teal-700 hover:underline">Book other tests instead</button>
-            </div>
-          )}
-          <label className="block text-sm font-medium text-slate-700">
-            Find a lab
-            <input className="input mt-1" placeholder="Lab name, city or test (e.g. thyroid)" value={q} onChange={(e) => setQ(e.target.value)} />
-          </label>
-          {labs === null ? (
-            <SkeletonRows rows={2} />
-          ) : labs.length === 0 ? (
-            <EmptyState icon="flask" title="No labs found" text="Only labs connected with MediConnect are listed." />
-          ) : (
-            <ul aria-label="Labs" className="space-y-2">
-              {labs.map((l) => (
-                <li key={l.id} aria-label={l.name} className="flex items-center gap-3 rounded-xl border border-slate-200 p-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-blue-50 text-[#1f4f9e]">
-                    {l.logo_url ? <Logo src={l.logo_url} /> : <Icon name="flask" className="h-5 w-5" />}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-[650] text-[#00295c]">{l.name}</p>
-                    <p className="truncate text-xs text-slate-500">
-                      {placeLine(l)} · {l.tests.length} test{l.tests.length === 1 ? "" : "s"}
-                      {l.home_collection && " · Home collection"}
-                    </p>
-                  </div>
-                  <button type="button" onClick={() => chooseLab(l.id)} aria-label={`Open ${l.name}`}
-                          className="btn-outline shrink-0 px-3 py-1.5 text-xs">Open</button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-        </div>
-      </Panel>
-    );
-  }
-
-  // ---- The lab's profile: who they are, their tests, and the booking (owner request 2026-12-23) ----
-  const cheapest = lab.tests.length ? Math.min(...lab.tests.map((t) => Number(t.price))) : null;
-  const fastest = lab.tests.length ? Math.min(...lab.tests.map((t) => t.turnaround_hours)) : null;
-  const shownTests = lab.tests.filter((t) => matchesSearch(testQ, [t.name, t.code, t.sample_type_label, t.preparation]));
-  const hoursByDay = DAYS.map((d, i) => [d, lab.collection_hours.filter((h) => h.weekday === i)] as const).filter(([, hs]) => hs.length > 0);
-  const directions = directionsUrl(lab.name, { address: lab.address, city: lab.city, latitude: lab.latitude, longitude: lab.longitude, location_verified: lab.location_verified });
-
   return (
-    <form onSubmit={place} id="book-lab-test" aria-label={`Lab: ${lab.name}`} className="space-y-6">
-      {/* Profile header */}
-      <section aria-label="Lab profile" className="dash-card overflow-hidden p-0">
-        <div className="h-20 bg-gradient-to-r from-[#00295c] via-[#1f4f9e] to-[#3b74c9]" />
-        <div className="px-6 pb-6">
-          <div className="-mt-10 flex flex-wrap items-end justify-between gap-4">
-            <span className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl bg-white text-[#1f4f9e] shadow-md ring-4 ring-white">
-              {lab.logo_url ? <Logo src={lab.logo_url} /> : <Icon name="flask" className="h-9 w-9" />}
-            </span>
-            <button type="button" onClick={closeLab} aria-label="Close lab" className="btn-outline bg-white px-4 py-2 text-sm">
-              <Icon name="close" className="h-4 w-4" /> Close
-            </button>
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <h2 className="text-2xl font-[650] text-[#00295c]">{lab.name}</h2>
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-[650] text-emerald-700 ring-1 ring-emerald-200">
-              <Icon name="shield" className="h-3.5 w-3.5" /> On MediConnect
-            </span>
-          </div>
-          <p className="mt-1 text-sm text-slate-600">
-            Diagnostic laboratory{lab.hospital_name && <> · Part of <span className="font-medium text-[#00295c]">{lab.hospital_name}</span></>}
-            {lab.connected_since && <> · On MediConnect since {new Date(lab.connected_since).toLocaleDateString("en-IN", { month: "long", year: "numeric" })}</>}
-          </p>
-          <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-700">
-            <span className="inline-flex items-center gap-1.5"><Icon name="pin" className="h-4 w-4 text-slate-400" /> {placeLine(lab)}</span>
-            {lab.phone && (
-              <a href={`tel:${lab.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1.5 hover:text-[#1f4f9e]">
-                <Icon name="phone" className="h-4 w-4 text-slate-400" /> {lab.phone}
-              </a>
-            )}
-            <a href={directions} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-medium text-[#1f4f9e] hover:underline">
-              <Icon name="map" className="h-4 w-4" /> Directions
-            </a>
-          </div>
-          <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {[
-              ["Tests available", String(lab.tests.length)],
-              ["Prices from", cheapest === null ? "—" : fmtRupees(cheapest)],
-              ["Fastest result", fastest === null ? "—" : `${fastest} hours`],
-              ["Home collection", lab.home_collection ? "Available" : "Not offered"],
-            ].map(([k, v]) => (
-              <div key={k} className="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-slate-100">
-                <dt className="text-xs text-slate-500">{k}</dt>
-                <dd className="mt-0.5 text-base font-[650] text-[#00295c]">{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </section>
-
-      {rec && (
+    <form onSubmit={place} id="book-lab-test" aria-label={`Book at ${lab.name}`} className="space-y-4">
+      {usedRec && (
         <div className="rounded-xl bg-teal-50 px-4 py-3 text-sm text-[#00295c]">
-          <span className="font-[650]">{rec.doctor_name} recommends:</span> {rec.tests.join(", ")}. The matching tests are ticked.
+          <span className="font-[650]">{usedRec.doctor_name} recommends:</span> {usedRec.tests.join(", ")}. The matching tests are ticked.
         </div>
       )}
       {missing.length > 0 && (
         <p role="note" className="rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
-          {lab.name} doesn&apos;t list {missing.join(", ")}. Tick the matching test yourself, or close and open another lab.
+          {lab.name} doesn&apos;t list {missing.join(", ")}. Tick the matching test yourself, or go back and open another lab.
         </p>
       )}
-
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        {/* Tests */}
-        <section aria-label={`Tests Available in ${lab.name}`} className="dash-card p-5">
+        <section aria-label={`Tests Available in ${lab.name}`} className="card p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-base font-[650] text-[#00295c]">Tests Available in {lab.name}</h3>
+            <h2 className="section-title">Tests Available in {lab.name}</h2>
             {lab.tests.length > 5 && (
               <input type="search" className="input w-full py-2 sm:w-60" placeholder="Search tests" aria-label="Search tests"
                      value={testQ} onChange={(e) => setTestQ(e.target.value)} />
             )}
           </div>
           {lab.tests.length === 0 ? (
-            <p className="text-sm text-slate-500">This lab hasn&apos;t listed its tests yet. Call them: {lab.phone || "no phone listed"}.</p>
+            <EmptyState icon="flask" title="No tests listed yet" text={lab.phone ? `Call them: ${lab.phone}.` : "Visit them to ask."} />
           ) : shownTests.length === 0 ? (
             <p className="text-sm text-slate-500">No test matches &quot;{testQ}&quot;.</p>
           ) : (
-            <ul className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-100">
+            <ul aria-label="Tests" className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-100">
               {shownTests.map((t) => {
                 const on = picked.includes(t.id);
                 return (
@@ -515,10 +426,9 @@ function OrderForm({ onPlaced, rec, onClearRec, onOpenChange }: {
           )}
         </section>
 
-        {/* Booking + hours */}
         <div className="space-y-6 lg:sticky lg:top-24 lg:self-start">
-          <section aria-label="Your booking" className="dash-card p-5">
-            <h3 className="mb-3 text-base font-[650] text-[#00295c]">Your booking</h3>
+          <section aria-label="Your booking" className="card p-5">
+            <h2 className="section-title mb-3">Your booking</h2>
             {chosen.length === 0 ? (
               <p className="text-sm text-slate-500">Tick the tests you need.</p>
             ) : (
@@ -549,7 +459,11 @@ function OrderForm({ onPlaced, rec, onClearRec, onOpenChange }: {
                      value={notes} onChange={(e) => setNotes(e.target.value)} />
             </label>
             {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
-            {done && <p role="status" className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{done}</p>}
+            {done && (
+              <p role="status" className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+                {done} <Link href="/patient/lab-tests" className="font-medium underline">See it in My Lab Orders</Link>
+              </p>
+            )}
             <button className="btn-solid mt-4 w-full rounded-xl px-5 py-2.5" disabled={busy || picked.length === 0 || (homeOk && atHome && !home)}>
               {busy ? "Ordering…" : `Order ${picked.length || ""} test${picked.length === 1 ? "" : "s"}${picked.length ? ` · ${fmtRupees(total)}` : ""}`}
             </button>
@@ -557,10 +471,10 @@ function OrderForm({ onPlaced, rec, onClearRec, onOpenChange }: {
           </section>
 
           {hoursByDay.length > 0 && (
-            <section aria-label="Home collection hours" className="dash-card p-5">
-              <h3 className="mb-3 flex items-center gap-2 text-base font-[650] text-[#00295c]">
+            <section aria-label="Home collection hours" className="card p-5">
+              <h2 className="section-title mb-3 flex items-center gap-2">
                 <Icon name="clock" className="h-4 w-4 text-slate-400" /> Home collection hours
-              </h3>
+              </h2>
               <dl className="space-y-1.5 text-sm">
                 {hoursByDay.map(([day, hs]) => (
                   <div key={day} className="flex justify-between gap-3">
@@ -587,7 +501,7 @@ function useOrders() {
   return { orders, error, load };
 }
 
-/* ---------- Patient: Book Lab Test ---------- */
+/* ---------- Patient: My Lab Orders ---------- */
 
 function useRecommendations() {
   const [recs, setRecs] = useState<LabRecommendation[] | null>(null);
@@ -602,48 +516,40 @@ function useRecommendations() {
 export function PatientLabTestsPage() {
   const { orders, error, load } = useOrders();
   const { recs, load: loadRecs } = useRecommendations();
-  const [booking, setBooking] = useState<LabRecommendation | null>(null);
-  const [bookKey, setBookKey] = useState(0); // a fresh form for each recommendation picked (not when one is done)
-  const [labOpen, setLabOpen] = useState(false); // a lab's profile fills the page (2026-12-23)
   const open = (recs ?? []).filter((r) => r.status === "open");
   useHighlight(orders); // a notification may open one order (#lab-order-<id>)
   useHighlight(recs === null ? null : open); // … or one recommendation (#lab-rec-<id>)
+  // My Lab Orders (owner request 2026-12-23): only what the patient ordered (and what a doctor recommends).
+  // Booking happens on a lab's page in Pharmacies & Labs.
   return (
     <RoleGuard role="patient">
-      <PageHeader icon="flask" title="Book Lab Test" subtitle="Book tests at a lab on MediConnect and follow each one until it's completed. Reports go to My Medical Records." />
+      <PageHeader icon="flask" title="My Lab Orders" subtitle="Every test you ordered, followed until it's completed. Reports go to My Medical Records.">
+        <Link href="/patient/places?kind=lab" className="btn-solid">Find a lab to book a test</Link>
+      </PageHeader>
       <div className="mt-6 space-y-6">
-        {open.length > 0 && !labOpen && (
+        {open.length > 0 && (
           <Panel title={`Recommended by your doctor (${open.length})`}>
             <ul className="space-y-3">
-              {open.map((r) => (
-                <RecommendationRow key={r.id} rec={r} onBook={() => {
-                  setBooking(r);
-                  setBookKey((k) => k + 1);
-                  setTimeout(() => document.getElementById("book-lab-test")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
-                }} onChange={loadRecs} />
-              ))}
+              {open.map((r) => <RecommendationRow key={r.id} rec={r} onChange={loadRecs} />)}
             </ul>
           </Panel>
         )}
-        <div className={labOpen ? "" : "grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"}>
-          <OrderForm key={bookKey} rec={booking} onClearRec={() => setBooking(null)} onOpenChange={setLabOpen}
-                     onPlaced={() => { load(); loadRecs(); }} />
-          <Panel title={`My lab orders${orders ? ` (${orders.length})` : ""}`} className={labOpen ? "hidden" : undefined}>
-            {error && <p role="alert" className="mb-3 text-sm text-red-600">{error}</p>}
-            {orders === null ? <SkeletonRows rows={3} /> : orders.length === 0 ? (
-              <EmptyState icon="flask" title="No lab orders yet" text="Tests a lab adds for you at its counter appear here too." />
-            ) : (
-              <ul className="space-y-3">{orders.map((o) => <OrderCard key={o.id} order={o} viewer="patient" onChange={load} />)}</ul>
-            )}
-          </Panel>
-        </div>
+        <Panel title={`Your orders${orders ? ` (${orders.length})` : ""}`}>
+          {error && <p role="alert" className="mb-3 text-sm text-red-600">{error}</p>}
+          {orders === null ? <SkeletonRows rows={3} /> : orders.length === 0 ? (
+            <EmptyState icon="flask" title="No lab orders yet"
+                        text="Find a lab in Pharmacies & Labs, open it and book. Tests a lab adds for you at its counter appear here too." />
+          ) : (
+            <ul className="space-y-3">{orders.map((o) => <OrderCard key={o.id} order={o} viewer="patient" onChange={load} />)}</ul>
+          )}
+        </Panel>
       </div>
     </RoleGuard>
   );
 }
 
-/** One open recommendation on the patient's Book Lab Test: book it at any lab, or say it was done elsewhere. */
-function RecommendationRow({ rec, onBook, onChange }: { rec: LabRecommendation; onBook: () => void; onChange: () => void }) {
+/** One open recommendation on My Lab Orders: find a lab in Pharmacies & Labs to book it, or say it was done elsewhere. */
+function RecommendationRow({ rec, onChange }: { rec: LabRecommendation; onChange: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function close() {
@@ -668,7 +574,7 @@ function RecommendationRow({ rec, onBook, onChange }: { rec: LabRecommendation; 
         {error && <p role="alert" className="mt-1 text-sm text-red-600">{error}</p>}
       </div>
       <div className="flex flex-wrap gap-2">
-        <button onClick={onBook} className="btn-solid px-4 py-2 text-sm">Book at a lab</button>
+        <Link href={`/patient/places?kind=lab&rec=${rec.id}`} className="btn-solid px-4 py-2 text-sm">Book at a lab</Link>
         <button onClick={close} disabled={busy} className="btn-outline px-4 py-2 text-sm">Done elsewhere</button>
       </div>
     </li>

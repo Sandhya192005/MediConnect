@@ -197,6 +197,14 @@ Owner request: **one Connection Requests page** for hospitals, pharmacies, labs 
 - Fixed on the way: the doctor request list reused a shared queryset, so "All requests" kept showing its first answer until the server restarted (`REQ_QS.all()`; regression test `test_the_request_list_is_fresh_on_every_call`).
 - e2e: `platform.spec.ts` checks the Waiting, Accepted and All requests tabs.
 
+#### Book a lab test from the lab's page; "My Lab Orders" (2026-12-23)
+
+Owner request: patients find a lab in **Pharmacies & Labs**, open its page and book there; the old Book Lab Test page becomes **My Lab Orders** and lists only what they ordered.
+- **A lab's page** (`/patient/places/mc-<id>`, approved labs): the header (logo, name, "On MediConnect", "Diagnostic laboratory · On MediConnect since …", address, phone, directions, website) with four facts (tests available, prices from, fastest result, home collection), then **Tests Available in <lab>** and a sticky **Your booking** card (ticked tests, total, home collection, note, Order), plus **Home collection hours**. After ordering: "See it in My Lab Orders". `GET /api/places/item/<key>/` now also returns `lab_id`, `collection_hours`, `connected_since` for approved labs.
+- In the results, a MediConnect lab's **Book a test** opens that page.
+- **My Lab Orders** (`/patient/lab-tests`, same address): "Recommended by your doctor", **Your orders**, and a **Find a lab to book a test** button (Pharmacies & Labs, Labs). A recommendation's **Book at a lab** opens Pharmacies & Labs with `?rec=<id>`; the lab opened from there ticks the matching tests (and says which it doesn't list).
+- The recommendation notification now says "Find a lab in Pharmacies & Labs to book them." The chatbot guide is updated. Shared code: `LabBooking`, `LabFacts`, `useOpenRecommendation` in `components/LabOrders.tsx` (the in-page lab search and Open/Close were removed).
+
 #### "Lab Tests" is now "Book Lab Test" (2026-12-23)
 
 Owner request: the patient's menu item and page are called **Book Lab Test** (same address, `/patient/lab-tests`). Renamed everywhere a user sees it: the sidebar (`lib/nav.ts`), the page title, the hint on a lab's page in Pharmacies & Labs, the doctor-recommendation notification ("Book them at any lab on Book Lab Test"), an error message, and the chatbot guide. e2e `lab.spec.ts` opens it from the menu by its new name.

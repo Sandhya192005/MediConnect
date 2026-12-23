@@ -210,7 +210,13 @@ def place_page(key: str) -> dict:
         from apps.labs.serializers import PublicLabTestSerializer
 
         row["tests"] = PublicLabTestSerializer(LabTest.objects.filter(lab=b, is_active=True).order_by("name"), many=True).data
-        row["home_collection"] = b.collection_hours.exists()
+        hours = list(b.collection_hours.order_by("weekday", "start_time"))
+        row["home_collection"] = bool(hours)
+        # Booking happens on this page (owner request 2026-12-23): the lab's id, collection hours and join date.
+        row["lab_id"] = b.id
+        row["collection_hours"] = [{"weekday": h.weekday, "start": h.start_time.strftime("%H:%M"),
+                                    "end": h.end_time.strftime("%H:%M")} for h in hours]
+        row["connected_since"] = b.approved_at
     return row
 
 

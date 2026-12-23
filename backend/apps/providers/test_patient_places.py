@@ -136,6 +136,9 @@ def test_a_place_page_like_a_hospitals(world):
     LabTest.objects.create(lab=world["lab"], name="Old test", price=1, is_active=False)
     lab = c.get(f"/api/places/item/mc-{world['lab'].id}/").json()
     assert (lab["name"], lab["can_order"], [t["name"] for t in lab["tests"]]) == ("City Diagnostics", True, ["CBC"])
+    # Patients book on this page (2026-12-23): the lab's id and its collection hours, never its email.
+    assert lab["lab_id"] == world["lab"].id and lab["collection_hours"] == [] and lab["home_collection"] is False
+    assert "connected_since" in lab and "email" not in lab
     # A pharmacy, approved or not: patients never see its stock (owner decision 2026-12-08).
     shop = world["shop"]
     m = Medicine.objects.create(pharmacy=shop, brand_name="Dolo", strength="650 mg", sale_price="2.00")

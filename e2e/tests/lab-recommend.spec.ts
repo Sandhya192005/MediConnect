@@ -100,15 +100,18 @@ test("a doctor adds a prescription and recommends tests; the patient books them 
   await page.goto("/patient/lab-tests");
   const recommended = page.getByRole("region", { name: /^Recommended by your doctor/ }).getByRole("listitem").filter({ hasText: `Fasting ${stamp}` });
   await expect(recommended).toContainText("Complete blood count, Lipid profile");
-  await recommended.getByRole("button", { name: "Book at a lab" }).click();
+  // Book at a lab opens Pharmacies & Labs (Labs); the lab opened from there ticks the recommended tests.
+  await recommended.getByRole("link", { name: "Book at a lab" }).click();
+  await expect(page.getByRole("note")).toContainText("Booking the tests your doctor recommended");
+  await page.getByLabel("Pharmacy or lab name").fill(lab.name);
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("listitem", { name: lab.name }).getByRole("link", { name: lab.name, exact: true }).click();
   await expect(page.getByText(/recommends: Complete blood count, Lipid profile/)).toBeVisible();
-  await page.getByLabel("Find a lab").fill(lab.name);
-  await page.getByRole("button", { name: `Open ${lab.name}` }).click();
   await expect(page.getByRole("note")).toContainText("doesn't list Lipid profile");
   await expect(page.getByRole("checkbox", { name: /Complete blood count/ })).toBeChecked();
   await page.getByRole("button", { name: /^Order 1 test/ }).click();
   await expect(page.getByRole("status")).toContainText(`Ordered at ${lab.name}`);
-  await page.getByRole("button", { name: "Close lab" }).click(); // back to the recommendations
+  await page.getByRole("link", { name: "See it in My Lab Orders" }).click(); // back to the recommendations
   await expect(page.getByRole("region", { name: /^Recommended by your doctor/ }).getByText(`Fasting ${stamp}`)).toHaveCount(0);
 
   // A pharmacy that enters the patient ID finds the doctor's prescription.

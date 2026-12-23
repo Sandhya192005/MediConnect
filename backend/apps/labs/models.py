@@ -315,7 +315,7 @@ class LabRecommendation(models.Model):
     """
     Tests a doctor recommends for a patient (owner decision 2026-12-01, "option 2"): like the line "take these
     tests" on a prescription. The doctor names the tests but never picks the lab: the patient books them at any
-    lab they choose (Book Lab Test), or has them done elsewhere. Booking one links the order, so the doctor sees its
+    lab they choose (its page in Pharmacies & Labs), or has them done elsewhere. Booking one links the order, so the doctor sees its
     progress and hears when the report is ready. Test names are free text: each lab names its tests its own way.
     """
 
