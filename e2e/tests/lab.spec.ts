@@ -138,7 +138,9 @@ test("a patient books a lab test and sees the flagged result and trend", async (
 
   // The patient books it.
   await login(page, e2e().patient.email);
-  await page.goto("/patient/lab-tests");
+  // The menu item and the page are called "Book Lab Test" (renamed from "Lab Tests", 2026-12-23).
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Book Lab Test", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Book Lab Test", exact: true })).toBeVisible();
   await page.getByLabel("Find a lab").fill(lab.name);
   // Open shows the lab's own view (address, phone, tests); Close goes back to the results (2026-12-23).
   await page.getByRole("button", { name: `Open ${lab.name}` }).click();

@@ -19,7 +19,7 @@ const HospitalMap = dynamic(() => import("./HospitalMap"), {
 
 /**
  * Pharmacies & Labs (owner request 2026-12-04, map phase B): every pharmacy and lab near the patient or in a
- * city, on an OpenStreetMap map. MediConnect-approved labs take test bookings online (Lab Tests); pharmacies
+ * city, on an OpenStreetMap map. MediConnect-approved labs take test bookings online (Book Lab Test); pharmacies
  * (patients never see their stock, owner decision 2026-12-08) and every other place, signed up but not approved or only on OpenStreetMap, is "call or visit".
  */
 

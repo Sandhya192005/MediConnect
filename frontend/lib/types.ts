@@ -914,7 +914,7 @@ export type ConnectedLab = {
   hospital_name: string | null;
   /** Step 4: the lab has home-collection hours. */
   home_collection: boolean;
-  /** The lab's profile on Lab Tests (2026-12-23). weekday 0 = Monday; times "HH:MM". */
+  /** The lab's profile on Book Lab Test (2026-12-23). weekday 0 = Monday; times "HH:MM". */
   collection_hours: { weekday: number; start: string; end: string }[];
   logo_url: string | null;
   connected_since: string | null;

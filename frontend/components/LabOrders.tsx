@@ -24,7 +24,7 @@ import PageHeader, { Logo } from "./PageHeader";
 import RoleGuard from "./RoleGuard";
 
 /**
- * Lab Tests for patients (owner request 2026-11-30, lab & pharmacy Step 3), the doctor's Recommend Tests
+ * Book Lab Test for patients (named Lab Tests until 2026-12-23; owner request 2026-11-30, lab & pharmacy Step 3), the doctor's Recommend Tests
  * (owner decision 2026-12-01: the doctor names the tests, the patient picks the lab), and the pieces the lab's
  * own pages share: the status steps, the results table and the status pill.
  */
@@ -172,7 +172,7 @@ function OrderCard({ order, viewer, onChange }: { order: LabOrder; viewer: "pati
       <HomeVisitLine order={order} />
       {viewer === "patient" && <HomeVisitActions order={order} onChange={onChange} />}
       {order.status === "report_ready" && viewer === "patient" && (
-        // Lab Tests is for booking and following tests (owner request 2026-12-07): the report itself is a file
+        // Book Lab Test is for booking and following tests (owner request 2026-12-07): the report itself is a file
         // in My Medical Records, where the values are.
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-teal-50 px-3 py-2 text-sm text-teal-800">
           <Icon name="check" className="h-4 w-4" /> Completed{order.report_ready_at && ` on ${fmtDate(order.report_ready_at)}`}.
@@ -587,7 +587,7 @@ function useOrders() {
   return { orders, error, load };
 }
 
-/* ---------- Patient: Lab Tests ---------- */
+/* ---------- Patient: Book Lab Test ---------- */
 
 function useRecommendations() {
   const [recs, setRecs] = useState<LabRecommendation[] | null>(null);
@@ -610,7 +610,7 @@ export function PatientLabTestsPage() {
   useHighlight(recs === null ? null : open); // … or one recommendation (#lab-rec-<id>)
   return (
     <RoleGuard role="patient">
-      <PageHeader icon="flask" title="Lab Tests" subtitle="Book tests at a lab on MediConnect and follow each one until it's completed. Reports go to My Medical Records." />
+      <PageHeader icon="flask" title="Book Lab Test" subtitle="Book tests at a lab on MediConnect and follow each one until it's completed. Reports go to My Medical Records." />
       <div className="mt-6 space-y-6">
         {open.length > 0 && !labOpen && (
           <Panel title={`Recommended by your doctor (${open.length})`}>
@@ -642,7 +642,7 @@ export function PatientLabTestsPage() {
   );
 }
 
-/** One open recommendation on the patient's Lab Tests: book it at any lab, or say it was done elsewhere. */
+/** One open recommendation on the patient's Book Lab Test: book it at any lab, or say it was done elsewhere. */
 function RecommendationRow({ rec, onBook, onChange }: { rec: LabRecommendation; onBook: () => void; onChange: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

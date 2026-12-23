@@ -18,7 +18,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { label: "My Medical Records", icon: "folder", href: "/patient/records" },
     // Doctors' prescriptions, what pharmacies see by patient ID (owner request 2026-12-07).
     { label: "My Prescriptions", icon: "file", href: "/patient/prescriptions" },
-    { label: "Lab Tests", icon: "flask", href: "/patient/lab-tests" }, // lab orders and results (2026-11-30)
+    { label: "Book Lab Test", icon: "flask", href: "/patient/lab-tests" }, // lab orders and results (2026-11-30; renamed 2026-12-23)
     { label: "Pharmacies & Labs", icon: "pin", href: "/patient/places" }, // every one on the map (2026-12-04)
     { label: "My Payments", icon: "rupee", href: "/patient/payments" }, // payment slips from hospitals (2026-11-21)
     // Profile = who you are; Settings = the account (owner request 2026-11-30: no detail shown in two places).

@@ -162,7 +162,7 @@ function PlaceView() {
                 <Link href="/patient/lab-tests" className="btn-solid px-4 py-2 text-sm">Book a test</Link>
               </div>
               <p className="mb-3 text-sm text-slate-500">
-                {`On MediConnect: book these on Lab Tests.${p.home_collection ? " Home sample collection available." : ""}`}
+                {`On MediConnect: book these on Book Lab Test.${p.home_collection ? " Home sample collection available." : ""}`}
               </p>
               {p.tests.length > 0 && (
                 <input className="input mb-3" placeholder="Search tests" aria-label="Search tests"

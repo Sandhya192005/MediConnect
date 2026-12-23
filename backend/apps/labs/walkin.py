@@ -9,7 +9,7 @@ uploads the report by patient ID and makes the bill.
 
 Behind the scenes it is an ordinary lab order that is already finished (status "report ready"), so everything
 else keeps working with it: the report is in the patient's My Medical Records and the lab's Patient Reports, the
-patient's Lab Tests timeline shows Completed, the bill is in the patient's My Payments, and a connected hospital
+patient's Book Lab Test timeline shows Completed, the bill is in the patient's My Payments, and a connected hospital
 named on the prescription sees it in its report and its profit share.
 """
 
