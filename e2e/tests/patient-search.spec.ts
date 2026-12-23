@@ -49,12 +49,22 @@ test("a patient searches their records, prescriptions and payments", async ({ pa
   await page.getByRole("link", { name: "My Payments", exact: true }).click();
   const pay = page.getByRole("searchbox", { name: "Search my payments" });
   await pay.fill("physio");
-  await expect(page.getByText("Payment slips (1 of 1)")).toBeVisible();
+  await expect(page.getByText(/^Bills \(1 of \d+\)$/)).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "Physiotherapy" })).toBeVisible();
   await pay.fill("e2e partner pending"); // hospital name + status
-  await expect(page.getByText("Payment slips (1 of 1)")).toBeVisible();
+  await expect(page.getByText(/^Bills \(1 of \d+\)$/)).toBeVisible();
   await pay.fill("insulin");
-  await expect(page.getByText("No payment slips match")).toBeVisible();
+  await expect(page.getByText("No bills match")).toBeVisible();
   await pay.press("Escape");
-  await expect(page.getByText("Payment slips (1)")).toBeVisible();
+  await expect(page.getByText(/^Bills \(\d+\)$/)).toBeVisible();
+  // One statement (2026-12-23): filters by where it's from and by status.
+  await page.getByRole("group", { name: "From" }).getByRole("button", { name: /^Hospitals/ }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "Physiotherapy" })).toBeVisible();
+  await page.getByRole("group", { name: "From" }).getByRole("button", { name: /^Labs/ }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "Physiotherapy" })).toHaveCount(0);
+  await page.getByRole("group", { name: "From" }).getByRole("button", { name: /^All/ }).click();
+  await page.getByRole("group", { name: "Status" }).getByRole("button", { name: "Paid", exact: true }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "Physiotherapy" })).toHaveCount(0); // it's pending
+  await page.getByRole("group", { name: "Status" }).getByRole("button", { name: "Waiting to be paid" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "Physiotherapy" })).toBeVisible();
 });

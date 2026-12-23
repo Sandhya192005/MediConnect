@@ -2,10 +2,9 @@
 
 import Link from "next/link";
 import { Fragment, useEffect, useState } from "react";
-import { billSearchParts, countLabel, matchesSearch } from "@/lib/search";
 import { api, errorMessage } from "@/lib/api";
 import { fmtDate, fmtDateTime, fmtMoney, PAYMENT_METHODS, type FoundMedicine, type PaymentMethod, type PaymentSlip } from "@/lib/types";
-import { EmptyState, Panel, SkeletonRows, StatCard } from "./DashboardShell";
+import { Panel, StatCard } from "./DashboardShell";
 import Icon from "./Icons";
 import { SlipStatus } from "./PaymentSlipView";
 import PlaceBadge from "./PlaceBadge";
@@ -339,41 +338,6 @@ export function Counter({ onSold, customer = {}, rx = null, onClearRx }: {
 }
 
 /* ---------- The patient's pharmacy bills (on My Payments) ---------- */
-
-/** The patient's pharmacy bills; `q` filters them (My Payments search, 2026-12-22). */
-export function PatientPharmacyBills({ q = "" }: { q?: string }) {
-  const [sales, setSales] = useState<PharmacySale[] | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    api<{ sales: PharmacySale[] }>("/api/pharmacy/my-bills/").then((d) => setSales(d.sales)).catch((e) => setError(errorMessage(e)));
-  }, []);
-  const shown = sales?.filter((s) => matchesSearch(q, billSearchParts(s))) ?? [];
-  return (
-    <Panel title={`Pharmacy bills${sales ? countLabel(q, shown.length, sales.length) : ""}`}>
-      {error && <p role="alert" className="mb-3 text-sm text-red-600">{error}</p>}
-      {sales === null ? <SkeletonRows rows={2} /> : sales.length === 0 ? (
-        <EmptyState icon="pill" title="No pharmacy bills yet" text="When you give your patient ID at a pharmacy on MediConnect, the bill appears here." />
-      ) : shown.length === 0 ? (
-        <EmptyState icon="search" title="No pharmacy bills match" text={`Nothing matches "${q.trim()}".`} />
-      ) : (
-        <ul className="divide-y divide-slate-100">
-          {shown.map((s) => (
-            <li key={s.id} aria-label={`Pharmacy bill ${s.number}`} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
-              <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-center gap-2 text-sm font-[650] text-[#00295c]">{s.hospital.name} <SlipStatus s={s} /></p>
-                <p className="text-xs text-slate-500"><span className="font-mono">{s.number}</span> · {fmtDate(s.issued_on)} · {s.items.map((i) => i.description).join(", ")}</p>
-              </div>
-              <span className="text-sm font-bold tabular-nums text-[#00295c]">{fmtMoney(s.total)}</span>
-              <Link href={`/patient/payments/pharmacy/${s.id}`} className="btn-outline px-3 py-1.5 text-xs" aria-label={`Open pharmacy bill ${s.number}`}>
-                <Icon name="file" className="h-3.5 w-3.5" /> Bill
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Panel>
-  );
-}
 
 /** Sales numbers for the pharmacy dashboard. */
 export function PharmacySalesCards({ today, month }: { today: { count: number; total: number }; month: { count: number; total: number } }) {

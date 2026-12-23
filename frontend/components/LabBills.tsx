@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useState } from "react";
-import { billSearchParts, countLabel, matchesSearch } from "@/lib/search";
 import { api, errorMessage } from "@/lib/api";
-import { fmtDate, fmtMoney, fmtRupees, PAYMENT_METHODS, type PaymentMethod, type PaymentSlip } from "@/lib/types";
+import { fmtDate, fmtMoney, PAYMENT_METHODS, type PaymentMethod, type PaymentSlip } from "@/lib/types";
 import { BarChart } from "./Charts";
 import { EmptyState, Panel, SkeletonRows, StatCard } from "./DashboardShell";
 import Icon from "./Icons";
@@ -382,39 +381,3 @@ export function LabDashboardBlocks() {
 
 /* ---------- The patient's lab bills (on My Payments) ---------- */
 
-/** The patient's lab bills; `q` filters them (My Payments search, 2026-12-22). */
-export function PatientLabBills({ q = "" }: { q?: string }) {
-  const [data, setData] = useState<BillList | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    api<BillList>("/api/labs/bills/").then(setData).catch((e) => setError(errorMessage(e)));
-  }, []);
-  const shown = data?.bills.filter((b) => matchesSearch(q, billSearchParts(b))) ?? [];
-  return (
-    <Panel title={`Lab bills${data ? countLabel(q, shown.length, data.bills.length) : ""}`}>
-      {error && <p role="alert" className="mb-3 text-sm text-red-600">{error}</p>}
-      {data === null ? <SkeletonRows rows={2} /> : data.bills.length === 0 ? (
-        <EmptyState icon="flask" title="No lab bills yet" text="When a lab bills you for tests, the bill appears here." />
-      ) : shown.length === 0 ? (
-        <EmptyState icon="search" title="No lab bills match" text={`Nothing matches "${q.trim()}".`} />
-      ) : (
-        <ul className="divide-y divide-slate-100">
-          {shown.map((b) => (
-            <li key={b.id} aria-label={`Lab bill ${b.number}`} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
-              <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-center gap-2 text-sm font-[650] text-[#00295c]">{b.hospital.name} <SlipStatus s={b} /></p>
-                <p className="text-xs text-slate-500">
-                  <span className="font-mono">{b.number}</span> · {fmtDate(b.issued_on)} · {b.items.map((i) => i.description).join(", ")}
-                </p>
-              </div>
-              <span className="text-sm font-bold tabular-nums text-[#00295c]">{fmtRupees(b.total)}</span>
-              <Link href={`/patient/payments/lab/${b.id}`} className="btn-outline px-3 py-1.5 text-xs" aria-label={`Open lab bill ${b.number}`}>
-                <Icon name="file" className="h-3.5 w-3.5" /> Bill
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Panel>
-  );
-}
