@@ -9,14 +9,18 @@ import { PatientLabBills } from "@/components/LabBills";
 import { PatientPharmacyBills } from "@/components/PharmacySales";
 import { SlipStatus } from "@/components/PaymentSlipView";
 import RoleGuard from "@/components/RoleGuard";
+import ListSearch from "@/components/ListSearch";
 import { api, errorMessage } from "@/lib/api";
 import { NOTIFICATION_EVENT } from "@/lib/notifications";
+import { billSearchParts, countLabel, matchesSearch } from "@/lib/search";
 import { fmtDate, fmtMoney, type PaymentList } from "@/lib/types";
 
 /** The patient's payment slips from every hospital (owner request 2026-11-21). Read-only; each one printable. */
 export default function MyPaymentsPage() {
   const [data, setData] = useState<PaymentList | null>(null);
   const [error, setError] = useState("");
+  const [q, setQ] = useState(""); // one search for slips, lab bills and pharmacy bills (owner request 2026-12-22)
+  const slips = data?.slips.filter((s) => matchesSearch(q, billSearchParts(s))) ?? [];
 
   useEffect(() => {
     const load = () => api<PaymentList>("/api/payments/").then(setData).catch((e) => setError(errorMessage(e)));
@@ -29,14 +33,20 @@ export default function MyPaymentsPage() {
     <RoleGuard role="patient">
       <div className="mb-6"><PageHeader icon="rupee" title="My Payments" subtitle="Payment slips from your hospitals, and bills from your labs and pharmacies." /></div>
       {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
-      <Panel title={`Payment slips${data ? ` (${data.slips.length})` : ""}`}>
+      <div className="mb-6">
+        <ListSearch value={q} onChange={setQ} label="Search my payments"
+                   placeholder="Search by hospital, lab, pharmacy, bill number, item, status or date" />
+      </div>
+      <Panel title={`Payment slips${data ? countLabel(q, slips.length, data.slips.length) : ""}`}>
         {data === null ? (
           <SkeletonRows rows={3} />
         ) : data.slips.length === 0 ? (
           <EmptyState icon="rupee" title="No payment slips yet" text="When a hospital bills you on MediConnect, the slip appears here." />
+        ) : slips.length === 0 ? (
+          <EmptyState icon="search" title="No payment slips match" text={`Nothing matches "${q.trim()}".`} />
         ) : (
           <ul className="divide-y divide-slate-100">
-            {data.slips.map((s) => (
+            {slips.map((s) => (
               <li key={s.id} aria-label={`Slip ${s.number}`} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 text-sm font-[650] text-[#00295c]">
@@ -56,8 +66,8 @@ export default function MyPaymentsPage() {
           </ul>
         )}
       </Panel>
-      <div className="mt-6"><PatientLabBills /></div>
-      <div className="mt-6"><PatientPharmacyBills /></div>
+      <div className="mt-6"><PatientLabBills q={q} /></div>
+      <div className="mt-6"><PatientPharmacyBills q={q} /></div>
     </RoleGuard>
   );
 }

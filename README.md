@@ -197,6 +197,14 @@ Owner request: **one Connection Requests page** for hospitals, pharmacies, labs 
 - Fixed on the way: the doctor request list reused a shared queryset, so "All requests" kept showing its first answer until the server restarted (`REQ_QS.all()`; regression test `test_the_request_list_is_fresh_on_every_call`).
 - e2e: `platform.spec.ts` checks the Waiting, Accepted and All requests tabs.
 
+#### Patients search their records, prescriptions and payments (2026-12-22)
+
+Owner request: a search box on **My Medical Records**, **My Prescriptions** and **My Payments**.
+- Any words, any order, any case ("chest x-ray", "apollo cbc"). Records and prescriptions are found by title, type, doctor, hospital, lab, file name or date; My Payments has one box for hospital slips, lab bills and pharmacy bills (place, bill number, items, status, payment method, date or amount).
+- Panel titles show "(1 of 3)" while searching; "No … match" when nothing fits; ✕ or Esc clears it. The box shows only when there is something to search.
+- It filters the list already on the page (these lists are loaded whole), so there is no new API. `lib/search.ts` (`matchesSearch`, `recordSearchParts`, `billSearchParts`, `countLabel`) and `components/ListSearch.tsx` (not `SearchBox.tsx`, which is Book Appointment's search with suggestions). `PatientLabBills` / `PatientPharmacyBills` take the search as `q`.
+- e2e `patient-search.spec.ts`.
+
 #### Calculator for every role (patients: on their bills) (2026-12-22)
 
 Owner request: a calculator button floats at the bottom right, next to the chatbot (`components/CalculatorWidget.tsx`, mounted in `app/layout.tsx`), for doctor, hospital, lab, pharmacy and platform admin accounts everywhere, and for **patients only on their bills** (My Payments and each hospital, lab or pharmacy bill, `/patient/payments*`); leaving those pages closes it (both added the same day).

@@ -7,8 +7,10 @@ import Icon from "@/components/Icons";
 import RecordList from "@/components/RecordList";
 import RecordUploadForm from "@/components/RecordUploadForm";
 import RoleGuard from "@/components/RoleGuard";
+import ListSearch from "@/components/ListSearch";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { matchesSearch, recordSearchParts } from "@/lib/search";
 import { RECORD_TYPES, timeAgo, type MedicalRecord, type RecordAccess } from "@/lib/types";
 
 // Only doctors add prescriptions (owner rule 2026-12-07): they reach the patient's Prescriptions page and pharmacies.
@@ -18,6 +20,8 @@ export default function PatientRecordsPage() {
   const [records, setRecords] = useState<MedicalRecord[] | null>(null);
   const [log, setLog] = useState<RecordAccess[] | null>(null);
   const [error, setError] = useState("");
+  const [q, setQ] = useState(""); // search (owner request 2026-12-22)
+  const shown = records?.filter((r) => matchesSearch(q, recordSearchParts(r))) ?? null;
 
   const load = useCallback(() => {
     api<MedicalRecord[]>("/api/records/").then(setRecords).catch((e) => {
@@ -44,14 +48,20 @@ export default function PatientRecordsPage() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
-          <Panel title={`My records${records ? ` (${records.length})` : ""}`}>
+          <Panel title={`My records${records ? (q.trim() ? ` (${shown!.length} of ${records.length})` : ` (${records.length})`) : ""}`}>
+            {records !== null && records.length > 0 && (
+              <div className="mb-4">
+                <ListSearch value={q} onChange={setQ} label="Search my records" placeholder="Search by title, type, doctor, hospital, lab or date" />
+              </div>
+            )}
             {records === null ? (
               <SkeletonRows rows={3} />
             ) : (
               <RecordList
-                records={records}
+                records={shown!}
                 onDelete={remove}
-                empty={{ title: "No records yet", text: "Upload your first report, scan or X-ray with the form." }}
+                empty={q.trim() ? { title: "No records match", text: `Nothing matches "${q.trim()}". Try another word.` }
+                  : { title: "No records yet", text: "Upload your first report, scan or X-ray with the form." }}
               />
             )}
           </Panel>

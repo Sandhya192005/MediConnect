@@ -6,8 +6,10 @@ import { Panel, SkeletonRows } from "@/components/DashboardShell";
 import PageHeader from "@/components/PageHeader";
 import RecordList from "@/components/RecordList";
 import RoleGuard from "@/components/RoleGuard";
+import ListSearch from "@/components/ListSearch";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { matchesSearch, recordSearchParts } from "@/lib/search";
 import type { MedicalRecord } from "@/lib/types";
 
 /**
@@ -26,6 +28,8 @@ function Prescriptions() {
   const { user } = useAuth();
   const [rx, setRx] = useState<MedicalRecord[] | null>(null);
   const [error, setError] = useState("");
+  const [q, setQ] = useState(""); // search (owner request 2026-12-22)
+  const shown = rx?.filter((r) => matchesSearch(q, recordSearchParts(r))) ?? null;
 
   useEffect(() => {
     api<MedicalRecord[]>("/api/records/my-prescriptions/").then(setRx).catch((e) => setError(errorMessage(e)));
@@ -37,12 +41,18 @@ function Prescriptions() {
                   subtitle="Prescriptions your doctors added for you. A pharmacy on MediConnect sees these when you give it your patient ID." />
       {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
       <div className="space-y-6">
-        <Panel title={`Prescriptions${rx ? ` (${rx.length})` : ""}`}>
+        <Panel title={`Prescriptions${rx ? (q.trim() ? ` (${shown!.length} of ${rx.length})` : ` (${rx.length})`) : ""}`}>
+          {rx && rx.length > 0 && (
+            <div className="mb-4">
+              <ListSearch value={q} onChange={setQ} label="Search my prescriptions" placeholder="Search by doctor, hospital, title or date" />
+            </div>
+          )}
           {!rx ? (
             !error && <SkeletonRows rows={3} />
           ) : (
-            <RecordList records={rx}
-                        empty={{ title: "No prescriptions yet", text: "When a doctor adds a prescription for you, it shows here and in My Medical Records." }} />
+            <RecordList records={shown!}
+                        empty={q.trim() ? { title: "No prescriptions match", text: `Nothing matches "${q.trim()}". Try another word.` }
+                          : { title: "No prescriptions yet", text: "When a doctor adds a prescription for you, it shows here and in My Medical Records." }} />
           )}
         </Panel>
         {user?.patient_id && (
