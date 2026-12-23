@@ -47,7 +47,7 @@ PURPOSE = {
 
 GUIDE = {
     PATIENT: """Sidebar: Dashboard · Notifications · Book Appointment · My Appointments · My Medical Records · My Prescriptions · Lab Tests · Pharmacies & Labs · My Payments · My Profile · Settings.
-- Every notification: Notifications (filters All / Recent = last 7 days / Past, and a Date; open one to go to it; Mark all read, Clear all). The bell at the top shows the latest ones.
+- Every notification: Notifications (a search box for any word in a notification; filters All / Recent = last 7 days / Past, and a Date; open one to go to it; Mark all read, Clear all). The bell at the top shows the latest ones.
 - Search: My Medical Records, My Prescriptions and My Payments each have a search box at the top of the list (any words: title, doctor, hospital, lab, pharmacy, bill number, item or date).
 - Calculator for your bills: on My Payments and on each bill, the round calculator button at the bottom right, next to this chat (tap or type; Enter for =; 1200 - 10% = 1,080).
 - Profile photo (a business: its logo): My Profile → Edit profile → Upload photo (JPG, PNG or WEBP, up to 5 MB; cropped to a square), Change photo or Remove at the top. It shows in the top bar at once.
@@ -61,7 +61,7 @@ GUIDE = {
 - Bills from hospitals, labs and pharmacies: My Payments (each one can be opened and printed). A pharmacy bill appears when you give your patient ID at the counter.
 - Your name, phone, health details and emergency contact: My Profile (Edit). Your login email and password: Settings.""",
     DOCTOR: """Sidebar: Dashboard · Notifications · Duty Schedule · Appointments · Patient Queue · Patient Records · Patient Prescription & Tests · My Profile · Settings.
-- Every notification: Notifications (filters All / Recent = last 7 days / Past, and a Date; open one to go to it; Mark all read, Clear all). The bell at the top shows the latest ones.
+- Every notification: Notifications (a search box for any word in a notification; filters All / Recent = last 7 days / Past, and a Date; open one to go to it; Mark all read, Clear all). The bell at the top shows the latest ones.
 - Calculator (bills, fees, salaries, GST, discounts): the round calculator button at the bottom right, next to this chat. Tap or type; % after + or - is a percentage (1000 + 18% = 1,180); Enter for =, Esc closes it.
 - Profile photo (a business: its logo): My Profile → Edit profile → Upload photo (JPG, PNG or WEBP, up to 5 MB; cropped to a square), Change photo or Remove at the top. It shows in the top bar at once.
 - Prescriptions: Patient Prescription & Tests → patient ID → Add a prescription: Write it (one row per medicine: name, dose, morning / afternoon / night, before or after food, days, instructions; plus advice), and MediConnect makes the PDF; or Upload a file (your PDF or photo). Optional title and note. At the top, under the Patient ID, choose where you are seeing the patient: your hospital (it gets the pharmacy's and lab's profit share for this prescription and these tests) or My own clinic (no hospital share; the clinic name is printed on a written prescription). It goes into the patient's medical records as a prescription ("Uploaded by Dr. …"); pharmacies see it when the patient gives them their ID.
@@ -74,7 +74,7 @@ GUIDE = {
 - Your name, phone, hospital, department, specialization, qualification, fee and slot length: My Profile (Edit profile). Your login email and password: Settings.
 - Connect with MediConnect (new doctor accounts must, before patients can book them or they can open patients' records): Settings → MediConnect connection → Request connection → upload Medical council registration, Medical degree certificate and Government photo ID (Specialist degree is optional) → Send request. While it waits: Withdraw request. If MediConnect asks for changes: Fix and send again. Once connected: Leave MediConnect (a reason is needed).""",
     HOSPITAL: """Sidebar: Dashboard · Notifications · Doctor Management · Nurse Management · Staff Management · Patient Management · Appointments · Staff & Salary · Reports · Connect Pharmacy · Connect Labs · Hospital Profile · Settings.
-- Every notification: Notifications (filters All / Recent = last 7 days / Past, and a Date; open one to go to it; Mark all read, Clear all). The bell at the top shows the latest ones.
+- Every notification: Notifications (a search box for any word in a notification; filters All / Recent = last 7 days / Past, and a Date; open one to go to it; Mark all read, Clear all). The bell at the top shows the latest ones.
 - Calculator (bills, fees, salaries, GST, discounts): the round calculator button at the bottom right, next to this chat. Tap or type; % after + or - is a percentage (1000 + 18% = 1,180); Enter for =, Esc closes it.
 - Profile photo (a business: its logo): Hospital Profile → Edit profile → Upload photo (JPG, PNG or WEBP, up to 5 MB; cropped to a square), Change photo or Remove at the top. It shows in the top bar at once.
 - Connect with a pharmacy or lab: Connect Pharmacy / Connect Labs → Find a pharmacy (or lab) → Connect (optional message); one that asks you shows under Requests for you → Accept, or Decline with a note. Withdraw a request still waiting; Disconnect with a reason. Every pharmacy and lab signed up on MediConnect is listed, approved by MediConnect or not.
@@ -90,7 +90,7 @@ GUIDE = {
 - Name, address, phone, departments, map pin: Hospital Profile.
 - Numbers and trends: Dashboard and Reports.""",
     LAB: """Sidebar: Dashboard · Notifications · Test Orders · Revenue · Patients · Home Collection · Connected Hospitals · Employees · Lab Profile · Settings.
-- Every notification: Notifications (filters All / Recent = last 7 days / Past, and a Date; open one to go to it; Mark all read, Clear all). The bell at the top shows the latest ones.
+- Every notification: Notifications (a search box for any word in a notification; filters All / Recent = last 7 days / Past, and a Date; open one to go to it; Mark all read, Clear all). The bell at the top shows the latest ones.
 - Calculator (bills, fees, salaries, GST, discounts): the round calculator button at the bottom right, next to this chat. Tap or type; % after + or - is a percentage (1000 + 18% = 1,180); Enter for =, Esc closes it.
 - Profile photo (a business: its logo): Lab Profile → Edit profile → Upload photo (JPG, PNG or WEBP, up to 5 MB; cropped to a square), Change photo or Remove at the top. It shows in the top bar at once.
 - Two simple jobs: Test Orders = tests patients booked online (and from their doctors' recommendations); Patients = every patient with their reports and bills together, like a hospital's Patient Management (a walk-in: Find patient → Add report and bill).
@@ -114,7 +114,7 @@ GUIDE = {
 - Employees: Add employee (lab technicians, phlebotomists, pathologists, receptionists, delivery, other). The list shows name, role, join date and status; Open a person for all their details, Edit (e.g. Left on when they leave) or Delete.
 - An employee's Aadhaar, PAN or degree certificate copies: Employees → Open the person → ID proofs and certificates → pick the document, choose a PDF, JPG or PNG → Add document (Open, Remove). Only your lab sees them.""",
     PHARMACY: """Sidebar: Dashboard · Notifications · Medicines · Shelves · Revenue · Customers · Connected Hospitals · Employees · Pharmacy Profile · Settings.
-- Every notification: Notifications (filters All / Recent = last 7 days / Past, and a Date; open one to go to it; Mark all read, Clear all). The bell at the top shows the latest ones.
+- Every notification: Notifications (a search box for any word in a notification; filters All / Recent = last 7 days / Past, and a Date; open one to go to it; Mark all read, Clear all). The bell at the top shows the latest ones.
 - Calculator (bills, fees, salaries, GST, discounts): the round calculator button at the bottom right, next to this chat. Tap or type; % after + or - is a percentage (1000 + 18% = 1,180); Enter for =, Esc closes it.
 - Profile photo (a business: its logo): Pharmacy Profile → Edit profile → Upload photo (JPG, PNG or WEBP, up to 5 MB; cropped to a square), Change photo or Remove at the top. It shows in the top bar at once.
 - Revenue: Total revenue (every sale, cancelled left out) in the middle with your profit under it (only you see it), a bar showing how it splits between your pharmacy and each hospital you share profit with, and a "Who gets what" table (agreed %, sales on their prescriptions, amount, % of total, View details). A hospital's amount is its agreed % of the profit on sales made on its prescriptions after the agreement; the pharmacy keeps the rest.
@@ -135,7 +135,7 @@ GUIDE = {
 - Employees: Add employee (pharmacists, assistants, cashiers, receptionists, delivery, other). The list shows name, role, join date and status; Open a person for all their details, Edit (e.g. Left on when they leave) or Delete.
 - An employee's Aadhaar, PAN or degree certificate copies: Employees → Open the person → ID proofs and certificates → pick the document, choose a PDF, JPG or PNG → Add document (Open, Remove). Only your pharmacy sees them.""",
     PLATFORM: """Sidebar: Dashboard · Notifications · Reports & Analytics · Connection Requests · Connected Doctors · Connected Hospitals · Connected Pharmacies · Connected Labs · Support Inbox · Django Admin.
-- Every notification: Notifications (filters All / Recent = last 7 days / Past, and a Date; open one to go to it; Mark all read, Clear all). The bell at the top shows the latest ones.
+- Every notification: Notifications (a search box for any word in a notification; filters All / Recent = last 7 days / Past, and a Date; open one to go to it; Mark all read, Clear all). The bell at the top shows the latest ones.
 - Calculator (bills, fees, salaries, GST, discounts): the round calculator button at the bottom right, next to this chat. Tap or type; % after + or - is a percentage (1000 + 18% = 1,180); Enter for =, Esc closes it.
 - Profile photo (a business: its logo): Settings → Upload photo (JPG, PNG or WEBP, up to 5 MB; cropped to a square), Change photo or Remove at the top. It shows in the top bar at once.
 - Hospitals, pharmacies, labs and doctors asking to join: Connection Requests (buttons Doctors, Hospitals, Pharmacies, Labs, each with a red badge of how many are waiting; only waiting requests are shown, accepted ones move to Connected Doctors, Connected Hospitals, Connected Pharmacies or Connected Labs) → View details or open each document they sent (licence, registrations) → Approve (only when every required document is there), Ask for changes with a note (they fix the documents and send the same request again), or Decline with a note.

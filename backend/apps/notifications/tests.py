@@ -205,3 +205,31 @@ def test_the_notifications_page_filters_by_recent_past_and_date(patient):
     for bad in ("?when=soon", "?date=17-12-2026", "?date=2026-02-30", "?limit=x"):
         assert c.get(f"/api/notifications/{bad}").status_code == 400, bad
     assert APIClient().get("/api/notifications/").status_code == 401
+
+
+@pytest.mark.django_db
+def test_the_notifications_page_searches_title_and_message(patient):
+    """?q= (owner request 2026-12-22): every word, in the title or the message, any order and case; only yours."""
+    from .models import Notification
+
+    other = User.objects.create_user("other@example.com", "pw", role="doctor")
+    Notification.objects.create(user=patient, kind="test", title="Appointment confirmed", message="Dr. Meena Rao on 24 Dec at 10:30")
+    Notification.objects.create(user=patient, kind="test", title="Lab report ready", message="Your CBC from City Labs is ready")
+    old = Notification.objects.create(user=patient, kind="test", title="Payment slip", message="City Care Hospital billed you")
+    Notification.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(days=30))
+    Notification.objects.create(user=other, kind="test", title="Appointment confirmed", message="Meena")
+    c = APIClient()
+    c.force_authenticate(patient)
+
+    def titles(query):
+        r = c.get(f"/api/notifications/{query}")
+        assert r.status_code == 200, r.data
+        return sorted(n["title"] for n in r.data["results"]), r.data["total"]
+
+    assert titles("?q=meena") == (["Appointment confirmed"], 1)  # the message counts; never someone else's
+    assert titles("?q=CITY") == (["Lab report ready", "Payment slip"], 2)  # any case
+    assert titles("?q=labs%20city") == (["Lab report ready"], 1)  # every word, any order
+    assert titles("?q=city&when=past") == (["Payment slip"], 1)  # combined with the other filters
+    assert titles("?q=dental") == ([], 0)
+    assert titles("?q=%20%20")[1] == 3  # blank = no search
+    assert c.get("/api/notifications/?q=" + "a" * 5000).status_code == 200  # very long input is cut, not an error

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { EmptyState } from "@/components/DashboardShell";
 import Icon from "@/components/Icons";
+import ListSearch from "@/components/ListSearch";
 import PageHeader from "@/components/PageHeader";
 import RoleGuard from "@/components/RoleGuard";
 import { api, errorMessage } from "@/lib/api";
@@ -12,7 +13,7 @@ import { NOTIFICATION_EVENT, useNotifications, type Notification } from "@/lib/n
 
 /**
  * Notifications (owner request 2026-12-17): every notification of the signed-in user, the same page for every
- * role, in the sidebar. Filters: All / Recent (last 7 days) / Past (older), and one day. Opening one marks it read
+ * role, in the sidebar. Filters: All / Recent (last 7 days) / Past (older), one day, and a search (2026-12-22). Opening one marks it read
  * and goes to its page with the item outlined, like the bell.
  */
 
@@ -40,17 +41,25 @@ function Notifications() {
   const bell = useNotifications(); // keeps the bell's list and unread count in step with this page
   const [when, setWhen] = useState<When>("");
   const [date, setDate] = useState("");
+  const [typed, setTyped] = useState(""); // the search box
+  const [q, setQ] = useState(""); // what is searched: the box after a short pause in typing
+  useEffect(() => {
+    const t = setTimeout(() => setQ(typed.trim()), 300);
+    return () => clearTimeout(t);
+  }, [typed]);
   const [items, setItems] = useState<Notification[] | null>(null);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const search = q;
   const query = useCallback((offset: number) => {
     const q = new URLSearchParams({ limit: String(PAGE), offset: String(offset) });
     if (when) q.set("when", when);
     if (date) q.set("date", date);
+    if (search) q.set("q", search);
     return api<Page>(`/api/notifications/?${q}`);
-  }, [when, date]);
+  }, [when, date, search]);
 
   const load = useCallback(() => {
     setError("");
@@ -99,7 +108,7 @@ function Notifications() {
     }
   }
 
-  const filtered = Boolean(when || date);
+  const filtered = Boolean(when || date || q);
   const groups: [string, Notification[]][] = [];
   for (const n of items ?? []) {
     const label = dayLabel(n.created_at);
@@ -114,6 +123,10 @@ function Notifications() {
                   subtitle="Everything MediConnect told you: bookings, requests, reports, connections and messages. Open one to go to it." />
 
       <div className="dash-card mb-6 flex flex-wrap items-end justify-between gap-4 p-4">
+        <div className="w-full">
+          <ListSearch value={typed} onChange={setTyped} label="Search notifications"
+                      placeholder="Search by name, doctor, hospital, patient ID, bill number or any word" />
+        </div>
         <div className="flex flex-wrap items-end gap-4">
           <div role="group" aria-label="Show" className="inline-flex rounded-xl bg-white p-1 ring-1 ring-slate-200">
             {WHEN.map(([v, label]) => (
@@ -157,7 +170,7 @@ function Notifications() {
       ) : items.length === 0 ? (
         <EmptyState icon="bell"
                     title={filtered ? "No notifications match" : "No notifications yet"}
-                    text={filtered ? "Try another date, or show All." : "When something happens, you'll see it here and on the bell."} />
+                    text={filtered ? (q ? `Nothing matches "${q}". Try another word, date, or show All.` : "Try another date, or show All.") : "When something happens, you'll see it here and on the bell."} />
       ) : (
         <div className="space-y-6">
           <p className="text-sm text-slate-500" aria-live="polite">

@@ -197,6 +197,10 @@ Owner request: **one Connection Requests page** for hospitals, pharmacies, labs 
 - Fixed on the way: the doctor request list reused a shared queryset, so "All requests" kept showing its first answer until the server restarted (`REQ_QS.all()`; regression test `test_the_request_list_is_fresh_on_every_call`).
 - e2e: `platform.spec.ts` checks the Waiting, Accepted and All requests tabs.
 
+#### Search on the Notifications page, every role (2026-12-22)
+
+Owner request: a search box on top of **Notifications** for every role. Any words, any order and case, matched in the title or the message ("accepted confirmed", a name, a bill number); it combines with All / Recent / Past and the Date, and "Load more" pages through the matches. The page waits 300 ms after typing before searching. The list is paged (30 at a time), so the search runs on the server: `GET /api/notifications/?q=` (each word `icontains` title or message, at most 10 words of 100 characters; only your own notifications). Tests: `notifications/tests.py::test_the_notifications_page_searches_title_and_message`, e2e `notifications-page.spec.ts`.
+
 #### Patients search their records, prescriptions and payments (2026-12-22)
 
 Owner request: a search box on **My Medical Records**, **My Prescriptions** and **My Payments**.
